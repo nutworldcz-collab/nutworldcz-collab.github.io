@@ -333,6 +333,7 @@ details.gift-prehled[open] > summary::before { content: "▾ "; }
   <button class="view-btn active" id="view-druh"   onclick="setView('druh',this)">🌰 Druh</button>
   <button class="view-btn"        id="view-vyroba" onclick="setView('vyroba',this)">🏭 Výroba</button>
   <button class="view-btn" id="btn-dofas" onclick="dofasDen()" hidden title="Suroviny na balírnu pro celý den (nebo vybraný den) — které pytle vydat">🥜 Dofas na den</button>
+  <button class="view-btn" id="btn-archiv-df" onclick="NWDofas.archiv()" hidden title="Všechny dofasy, vrácení, převody a opravy — kdo, kdy, co, šarže">📜 Archiv dofasů</button>
   <button class="view-btn" id="btn-dilna" onclick="NWDofas.dilna('BALIRNA')" hidden title="Co u nás na balírně / v dárkovně leží (zbylo po výrobě) — než pošleš dofas">📦 Sklad balírny</button>
 </div>
 
@@ -751,9 +752,13 @@ function skladBadges(shopKey) {
 function dofasPolozky(shops) {
   const pol = {};
   const add = (c, q) => { if (c && q > 0 && !c.startsWith('giftslozka_')) pol[c] = (pol[c] || 0) + q; };
+  // gift components come as the bare product code („89“ + „Mandle uzené 50g“) → our variant code 89/50 (≥1 kg → 89/1 K)
+  const kodVarianty = it => { const c = String(it.code || ''); if (!c || c.includes('/') || !/^\d+$/.test(c)) return c;
+    const kg = String(it.name || '').match(/(\d+(?:[.,]\d+)?)\s*kg\b/i), g = String(it.name || '').match(/(\d+)\s*g\b/i);
+    if (kg) return `${c}/${kg[1].replace('.', ',')} K`; if (g) return +g[1] >= 1000 ? `${c}/${+g[1] / 1000} K` : `${c}/${g[1]}`; return c; };
   for (const s of shops) {
     const R = REPORT && REPORT[s]; if (!R) continue;
-    (R.rozklad || []).forEach(p => p.groups.forEach(g => g.variants.forEach(v => v.items.forEach(it => add(it.code, getQty(it, activeDate))))));
+    (R.rozklad || []).forEach(p => p.groups.forEach(g => g.variants.forEach(v => v.items.forEach(it => add(kodVarianty(it), getQty(it, activeDate))))));
     (R.darky_kombinovane || []).forEach(x => add(x.gift_code, getQty(x, activeDate)));
   }
   return pol;
@@ -763,7 +768,7 @@ function dofasDen() {
   const den = activeDate === 'all' ? 'všechny dny v přehledu' : new Date(activeDate).toLocaleDateString('cs-CZ');
   NWDofas.open({ polozky: dofasPolozky(['cz', 'sk']), titulek: `Dofas na den — ${den} (CZ + SK)`, typ: 'hromadny' });
 }
-if (SKLAD_ON) document.addEventListener('DOMContentLoaded', () => { ['btn-dofas', 'btn-dilna'].forEach(i => { const b = document.getElementById(i); if (b) b.hidden = false; }); });
+if (SKLAD_ON) document.addEventListener('DOMContentLoaded', () => { ['btn-dofas', 'btn-dilna', 'btn-archiv-df'].forEach(i => { const b = document.getElementById(i); if (b) b.hidden = false; }); });
 
 /* ── Done stav ───────────────────────────────────────────── */
 const TODAY = new Date().toISOString().slice(0, 10);
