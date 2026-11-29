@@ -1,4 +1,11 @@
 (function(){
+  // search + AI assistant widget on every internal page of the tools server (nw-asistent.js decides itself where to show)
+  if (!/github\.io$/.test(location.hostname) && /^https?:$/.test(location.protocol) && !window.NWAsistent
+      && !document.querySelector('script[src*="nw-asistent.js"]')) {
+    const s = document.createElement('script'); s.src = '/nw-asistent.js'; s.defer = true; document.head.appendChild(s);
+  }
+})();
+(function(){
   // On the tools server the login (nw_auth) already guards every page and fills the name — no PIN box there.
   if (!/github\.io$/.test(location.hostname) && /^https?:$/.test(location.protocol)
       && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') return;

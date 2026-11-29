@@ -175,6 +175,7 @@ select.find{appearance:auto}
 .rule summary{cursor:pointer;color:var(--hn);font-size:14px;margin-top:4px}
 .chips{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0;font-size:14px}
 </style>
+<style>.nwa-fab{bottom:calc(84px + env(safe-area-inset-bottom))!important}</style>
 </head>
 <body>
 <div id="load"><div style="text-align:center"><img src="/pwa/ikona-192.png" alt=""><div>Nutworld</div></div></div>
@@ -488,6 +489,7 @@ async function drawDay() {
 }
 
 // any link of ours (push, banner) opens INSIDE the app shell, never as a bare page
+window.NWAsistentOpenLink = u => openInApp(u);   // search + AI assistant widget (nw-asistent.js)
 function openInApp(u) {
   const x = new URL(u || '/aplikace.html', location.origin);
   if (x.origin !== location.origin) { location.href = x.href; return; }
