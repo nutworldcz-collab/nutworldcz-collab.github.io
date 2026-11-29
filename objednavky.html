@@ -526,7 +526,14 @@ function getAllItems(shopKey) {
   return out;
 }
 
-function druhKlic(it) { const c = String(it.code || '').replace(/^SKX/i, ''), m = c.match(/^\d+/); return m ? m[0] : c; }
+// kind = product number; a single-product gift counts as the product inside it (darky.csv obsah, from the server) —
+// never guessed from the name (3669 „Lískové ořechy tříbarevné v celofánu“ holds 3108, not 2504)
+function druhKlic(it) {
+  const c = String(it.code || '').replace(/^SKX/i, ''), DD = (SKLAD_HOT && SKLAD_HOT._darek_druh) || {};
+  const g = DD[c] || DD[c.split('/')[0]];
+  if (g) return String(g);
+  const m = c.match(/^\d+/); return m ? m[0] : c;
+}
 function druhNazev(it) { return String(it.name || '').split(' — ')[0].replace(/\s*\d+(?:[.,]\d+)?\s*(g|kg)\b.*$/i, '').trim() || it.code; }
 function renderProcessView(shopKey) {
   const allItems  = getAllItems(shopKey);
@@ -788,7 +795,9 @@ function skladBadges(shopKey) {
   if (!SKLAD_ON) return;
   if (!SKLAD_HOT) {
     if (SKLAD_HOT === null) { SKLAD_HOT = false; fetch('/api/sklad/hotove', {credentials: 'same-origin'}).then(r => r.ok ? r.json() : null)
-      .then(d => { if (d) { SKLAD_HOT = d; skladBadges('cz'); skladBadges('sk'); } }).catch(() => {}); }
+      .then(d => { if (d) { SKLAD_HOT = d;
+        if (activeView === 'vyroba') { renderCurrentView('cz'); renderCurrentView('sk'); applyDoneState(); }   // kinds of gifts known now
+        else { skladBadges('cz'); skladBadges('sk'); skladBadges('cs'); } } }).catch(() => {}); }
     return;
   }
   document.querySelectorAll(`#${shopKey}-sections .product-row[data-code], #${shopKey}-panel .product-row[data-code], .product-row[data-shop="${shopKey}"][data-code]`).forEach(row => {
