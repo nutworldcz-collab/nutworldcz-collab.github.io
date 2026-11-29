@@ -701,9 +701,12 @@ function setView(view, btn) {
 
 let VU_SHOP = 'cz';     // which shop the rows being drawn belong to (production tasks, vukoly.js)
 function vuRef(shop, code) { return `eshop:${shop}:${code}`; }
+// gift bags share the bare product code („89“ = Mandle uzené 50 g AND 80 g) → own key with grams (89/80), so a task,
+// a tick and the dárkovna see exactly that bag (Jan 2026-11-29 „zkontroluj, jestli se to propisuje“)
+function vuKod(it) { return it.is_gift ? kodVarianty(it) : it.code; }
 function vuHtml(it, qty) {          // 📋 „🙋 Beru si“ + who is doing it (Jan 2026-11-28); hidden until launched
   if (!window.NWUkoly || !NWUkoly.on()) return '';
-  const ref = vuRef(VU_SHOP, it.code), gm = it.name.match(/(\d+(?:[.,]\d+)?)\s?(g|kg)\b/i);
+  const ref = vuRef(VU_SHOP, vuKod(it)), gm = it.name.match(/(\d+(?:[.,]\d+)?)\s?(g|kg)\b/i);
   NWUkoly.meta[ref] = {zdroj: 'eshop', ref, firma: 'E-shop ' + VU_SHOP.toUpperCase(), produkt: it.name, kod: it.code,
     gram: gm ? gm[1] + gm[2].toLowerCase() : '', ks: qty, dilna: it.is_gift ? 'darkovna' : 'balirna', sam: true};
   return NWUkoly.html(ref, NWUkoly.meta[ref], TODAY);
@@ -824,7 +827,7 @@ async function renderDarkovna() {
         ${x.starsi ? `<div style="font-size:13px;color:#b45309">⏮ + ${x.starsi} ks ze starších dnů ještě čeká (sáčky dostávají nejdřív starší objednávky)</div>` : ''}
         <div style="font-size:13px;color:#a07850;margin-top:4px">${x.rollup ? '1 sáček podle druhu, který si zákazník vybral' : 'Komponenty — kdo dělá a kolik je v dárkovně'}:</div>
         <table style="width:100%;border-collapse:collapse;font-size:14px;margin:2px 0 6px">${x.slozky.map(c => {
-          const kdoDela = dkKdoDela(c), kdoPred = Object.entries(c.kdo || {}).map(([k, v]) => `${h(k.split(' ')[0])} ${v}`).join(', ');
+          const kdoDela = dkKdoDela(c, x), kdoPred = Object.entries(c.kdo || {}).map(([k, v]) => `${h(k.split(' ')[0])} ${v}`).join(', ');
           const ok = x.rollup ? c.predano > 0 : c.predano >= c.na_kus * Math.max(x.zbyva, 1);
           return `<tr style="border-bottom:1px solid #efe5da"><td style="padding:4px 6px;width:24px">${ok ? '✅' : c.predano > 0 ? '🟡' : '⏳'}</td>
             <td style="padding:4px 6px"><b>${h(c.nazev)}</b> ${c.g} g <span class="prod-code-inline">${h(c.key)}</span></td>
@@ -840,9 +843,10 @@ async function renderDarkovna() {
     if (!Object.keys(pol).length) return alert('Nic nezbývá dokončit.');
     NWDofas.open({polozky: pol, titulek: `Dofas obalů na dárky — ${den}`, typ: 'hromadny', kam: 'DARKOVNA', bez_surovin: true, odecist_hotove: false}); };
 }
-function dkKdoDela(c) {   // who works on this bag right now (production tasks „🙋 Beru si“ on the balírna rows, vukoly.js)
+function dkKdoDela(c, x) {   // who works on this bag right now (production tasks „🙋 Beru si“ on the balírna rows, vukoly.js)
   if (!window.NWUkoly || !NWUkoly.on()) return '';
-  const refs = ['cz', 'sk'].flatMap(sh => [`eshop:${sh}:${c.kod}`, `eshop:${sh}:${c.key}`]);
+  const refs = ['cz', 'sk'].flatMap(sh => [`eshop:${sh}:${c.key}`, ...(x && x.slozky.length === 1
+    ? [`eshop:${sh}:${x.kod}`, `eshop:${sh}:${kodVarianty({code: x.kod, name: x.nazev})}`] : [])]);
   const t = refs.flatMap(r => NWUkoly.byRef(r)).filter(u => ['bezi', 'pauza', 'zadano'].includes(u.stav));
   return t.map(u => `${u.stav === 'bezi' ? '▶' : u.stav === 'pauza' ? '⏸' : '📋'} <b>${String(u.osoba).split(' ')[0]}</b> ${u.ks} ks`).join(', ');
 }
@@ -973,9 +977,10 @@ setInterval(syncDone, 10000);
 document.addEventListener('visibilitychange', syncDone);
 function applyDoneState() {
   document.querySelectorAll('.product-row[data-code]').forEach(row => {
-    const done = doneSet.has(row.dataset.code) || !!(window.NWUkoly && NWUkoly.refDone(vuRef(row.dataset.shop || 'cz', row.dataset.code), TODAY, +row.dataset.qty || 0));
+    const dk = row.dataset.vref || row.dataset.code;    // gift bags tick by code + grams (89/80 ≠ 89/50)
+    const done = doneSet.has(dk) || !!(window.NWUkoly && NWUkoly.refDone(vuRef(row.dataset.shop || 'cz', row.dataset.vref || row.dataset.code), TODAY, +row.dataset.qty || 0));
     row.classList.toggle('done', done);
-    const who = done ? ROZ_KDO[row.dataset.code] : null;
+    const who = done ? ROZ_KDO[dk] : null;
     row.title = who && who.kdo ? `✓ ${who.kdo}${who.cas ? ' · ' + who.cas : ''}` : '';
     // who ticked it, right on the row (phones have no hover) — first name + time
     let w = row.querySelector(':scope > .done-who');
@@ -1058,7 +1063,7 @@ function makeProductRow(it, qty, color, giftSrc) {
   }
   const giftBadge = it.is_gift ? ' <span class="gift-badge">🎁</span>' : '';
   if (src) {
-    return `<div class="product-row ing-row" data-code="${it.code}" data-shop="${VU_SHOP}" data-qty="${qty}" onclick="toggleDone('${it.code}')">
+    return `<div class="product-row ing-row" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" onclick="toggleDone('${vuKod(it)}')">
       <span class="done-check">✓</span>
       <span class="qty-badge" style="color:${color}">${qty}×</span>
       <div class="ing-name-wrap">
@@ -1069,7 +1074,7 @@ function makeProductRow(it, qty, color, giftSrc) {
       </div>
     </div>`;
   }
-  return `<div class="product-row" data-code="${it.code}" data-shop="${VU_SHOP}" data-qty="${qty}" onclick="toggleDone('${it.code}')">
+  return `<div class="product-row" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" onclick="toggleDone('${vuKod(it)}')">
     <span class="done-check">✓</span>
     <span class="qty-badge" style="color:${color}">${qty}×</span>
     <span class="prod-name">${it.name}${giftBadge}${vuHtml(it, qty)}</span>
