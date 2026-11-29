@@ -88,9 +88,8 @@
     S.vyp = S.vyp || new Set();                       // raw materials unticked by hand (Jan 2026-11-29: tick each, then bulk)
     const fas = r => Math.max(r.potreba - r.na_balirne, 0), zap = r => !S.vyp.has(r.kod) && fas(r) > 0;
     const kg = R.filter(zap).reduce((a, r) => a + fas(r), 0), maly = S.typ !== 'hromadny', nZap = R.filter(zap).length, nFas = R.filter(r => fas(r) > 0).length;
-    S.vypOb = S.vypOb || new Set();                   // packaging of the chosen workshop (Jan 2026-11-29)
-    const O = ((d.obaly || {})[S.kam] || []).filter(o => o.potreba > 0), zapO = o => !S.vypOb.has(o.kod) && o.fasovat > 0;
-    const nOb = O.filter(zapO).length;
+    S.vypOb = S.vypOb || new Set();
+    const O = [], zapO = () => false, nOb = 0;      // packaging is NOT issued per production — workshop stock, refilled in bulk (Jan 2026-11-29)
     const b = S.bg.querySelector('#nwdf-main') || S.bg.querySelector('.nwdf-b');
     b.innerHTML = `<p class="nwdf-muted" style="margin-bottom:8px">Vyrobit <b>${d.vyrobit.length}</b> výrobků (objednáno − hotové ve skladu) · surovin <b>${R.filter(r => fas(r) > 0).length}</b> · fasovat <b>${fmt(kg, 1)} kg</b>.
       Odešle se skladníkovi do aplikace, ten přinese pytle. Co už leží u nás, se odečítá samo (sloupec „Už na balírně“). <a href="/sklad.html#dofas" target="_blank" style="color:#83502e">Fronta dofasů →</a></p>
@@ -101,7 +100,7 @@
         <div id="nwdf-jm" style="padding-bottom:10px;font-size:14px"></div>
         <div><label>Kam</label><select id="nwdf-kam"><option value="BALIRNA">🏭 Balírna</option><option value="DARKOVNA"${S.kam === 'DARKOVNA' ? ' selected' : ''}>🎁 Dárkovna</option></select></div>
         <div><label>Poznámka</label><input id="nwdf-pozn" placeholder="linka, spěchá…" style="width:170px" value="${esc(S.pozn)}"></div>
-        <button class="nwdf-btn" id="nwdf-send" ${kg > 0 || nOb ? '' : 'disabled'}>📤 Odeslat skladníkovi (${S.bez_surovin ? '' : (nZap === nFas ? 'vše' : nZap + ' z ' + nFas) + ' · ' + fmt(kg, 1) + ' kg · '}${nOb} obalů)</button></div>
+        <button class="nwdf-btn" id="nwdf-send" ${kg > 0 ? '' : 'disabled'}>📤 Odeslat skladníkovi (${nZap === nFas ? 'vše' : nZap + ' z ' + nFas} · ${fmt(kg, 1)} kg)</button></div>
       <div id="nwdf-msg">${S.msg}</div>
       <div class="nwdf-row" style="margin-bottom:4px"><span class="nwdf-muted">Zaškrtni, co se má fasovat:</span>
         <a href="#" data-vse="1" style="color:#83502e">☑ vše</a><a href="#" data-vse="0" style="color:#83502e">☐ nic</a>
@@ -110,18 +109,10 @@
       (R.map(r => `<tr data-sk="${esc(r.kod)}" data-t="${esc((r.kod + ' ' + r.nazev).toLowerCase())}" style="${zap(r) ? '' : 'opacity:.45'}"><td>${fas(r) > 0 ? `<input type="checkbox" ${zap(r) ? 'checked' : ''}>` : ''}</td><td><span class="k">${esc(r.kod)}</span> ${esc(r.nazev)}</td><td class="num">${fmt(r.potreba)}</td><td class="num">${r.na_balirne ? fmt(r.na_balirne) : '<span class="nwdf-muted">0</span>'}</td>
         <td class="num">${fas(r) > 0 ? '<b>' + fmt(fas(r)) + '</b>' : '<span style="color:#2d5a1b;font-weight:700">✓ stačí</span>'}</td>
         <td class="num" style="${r.chybi ? 'color:#b91c1c;font-weight:700' : ''}">${r.chybi ? fmt(r.chybi) : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="nwdf-muted">Nic není potřeba — všechno je vyrobené.</td></tr>') +
-      `</tbody></table></div>` +
-      `<h3 style="font-family:'Exo 2',sans-serif;color:#5c381f;margin:14px 0 6px">📦 Obaly → ${S.kam === 'DARKOVNA' ? '🎁 dárkovna (dárkové obaly)' : '🏭 balírna (doypacky, celofány, skleničky, sáčky)'}</h3>
-      <div style="overflow-x:auto;max-height:40vh"><table><thead><tr><th style="width:28px"></th><th>Obal</th><th class="num">Potřeba ks</th><th class="num">Už na dílně</th><th class="num">Fasovat ks</th><th class="num">Ve skladu chybí</th></tr></thead><tbody>` +
-      (O.map(o => `<tr data-ob="${esc(o.kod)}" style="${zapO(o) ? '' : 'opacity:.45'}"><td>${o.fasovat > 0 ? `<input type="checkbox" ${zapO(o) ? 'checked' : ''}>` : ''}</td>
-        <td><span class="k">${esc(o.kod)}</span> ${esc(o.nazev)}${o.znamy ? '' : ' <span style="color:#b45309" title="Komponenta nemá položku skladu — 🗂 Kmenová data">❔</span>'}</td>
-        <td class="num">${fmt(o.potreba, 0)}</td><td class="num">${o.na_dilne ? fmt(o.na_dilne, 0) : '<span class="nwdf-muted">0</span>'}</td>
-        <td class="num">${o.fasovat > 0 ? '<b>' + fmt(o.fasovat, 0) + '</b>' : '<span style="color:#2d5a1b;font-weight:700">✓ stačí</span>'}</td>
-        <td class="num" style="${o.chybi ? 'color:#b91c1c;font-weight:700' : ''}">${o.chybi ? fmt(o.chybi, 0) : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="nwdf-muted">Žádné obaly pro tuto dílnu.</td></tr>') +
-      `</tbody></table></div>`;
-    b.querySelectorAll('tr[data-ob] input[type=checkbox]').forEach(c => c.onchange = () => { const k = c.closest('tr').dataset.ob;
-      c.checked ? S.vypOb.delete(k) : S.vypOb.add(k); uloz(); draw(); });
-    b.querySelector('#nwdf-kam').onchange = () => { uloz(); S.vypOb = new Set(); draw(); };
+      `</tbody></table></div>
+      <p class="nwdf-muted" style="margin-top:8px">📦 Obaly se tu nefasují — dílna má svou zásobu a doplňuje se hromadně: <a href="#" id="nwdf-obaly" style="color:#83502e">Obaly na dílně →</a></p>`;
+    b.querySelector('#nwdf-obaly').onclick = e => { e.preventDefault(); dilna(S.kam); };
+    b.querySelector('#nwdf-kam').onchange = () => { uloz(); };
     const uloz = () => { S.pozn = b.querySelector('#nwdf-pozn').value; S.kam = b.querySelector('#nwdf-kam').value; if (S.jiny) S.prac = b.querySelector('#nwdf-prac').value; };
     const filtrS = () => { const q = (b.querySelector('#nwdf-sq').value || '').trim().toLowerCase(); S.sq = q;
       b.querySelectorAll('tr[data-sk]').forEach(tr => tr.hidden = q && !tr.dataset.t.includes(q)); };
@@ -149,7 +140,6 @@
       const r = await fetch('/api/sklad/dofas/pozadavek', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ polozky: aktPolozky(), odecist_hotove: aktOdecist(), typ: S.typ,
           jen_suroviny: S.vyp && S.vyp.size ? S.data.radky.filter(r => !S.vyp.has(r.kod)).map(r => r.kod) : undefined,
-          jen_obaly: S.vypOb && S.vypOb.size ? ((S.data.obaly || {})[S.kam] || []).filter(o => !S.vypOb.has(o.kod)).map(o => o.kod) : undefined,
           bez_surovin: S.bez_surovin || (S.vyp && S.data.radky.length && S.data.radky.every(r => S.vyp.has(r.kod))) || undefined,
           titulek: (S.titulek + (vsechnyVybrane() ? '' : ` — ${S.vyb.size} výrobků`)).slice(0, 80), pracovnik: S.prac, kam: S.kam, pozn: S.pozn }) });
       const j = await r.json(); if (!r.ok) throw new Error(j.chyba || r.status);
@@ -180,8 +170,22 @@
         <td>${x.jednotky.map(u => `<div><span class="k j">${esc(u.jednotka)}</span> ${fmt(u.mn)} · šarže <b>${esc(u.sarze) || '<span style="color:#b91c1c">⚠ chybí</span>'}</b> · DMT <span style="${dmtCls(u.dmt)}">${fdate(u.dmt) || '<span style="color:#b91c1c">⚠ chybí</span>'}</span></div>`).join('')}</td>
         <td style="white-space:nowrap">${x.sklad === 'SUROVINY' ? `<input type="number" min="0" step="any" data-zb="${i}" placeholder="kg" style="width:80px;padding:5px"> <button class="nwdf-btn" data-zbok="${i}" style="padding:6px 10px">✓</button>` : ''}</td>
         <td style="white-space:nowrap"><select data-vm="${i}" style="padding:5px">${d.vratit_mista.map(m => `<option>${esc(m)}</option>`).join('')}</select> <button class="nwdf-btn" data-vr="${i}" style="padding:6px 10px;background:#83502e">↩</button></td></tr>`;
-    const druhy = [...new Set(P.map(x => x.druh))];
-    b.innerHTML = `<div class="nwdf-row" style="justify-content:space-between"><p class="nwdf-muted" style="margin:0">Co u nás leží (zbylo po výrobě) — <b>${P.length}</b> položek · <b>${fmt(kg, 1)} kg</b>.
+    const druhy = [...new Set(P.filter(x => x.sklad !== 'OBALY').map(x => x.druh))];
+    const OB = d.obaly || [], ro = d.upravy ? '' : 'disabled';
+    const obBlok = `<details id="nwdl-ob" ${S.obOpen || OB.some(o => o.doplnit) ? 'open' : ''} style="border:2px solid #f7ab31;border-radius:10px;padding:8px 12px;margin-bottom:12px;background:#fffaf0">
+      <summary style="cursor:pointer;font-weight:800;color:#5c381f;font-family:'Exo 2',sans-serif">📦 Obaly na dílně — doplnění z hlavního skladu ${OB.filter(o => o.doplnit).length ? `<span style="color:#b91c1c">(${OB.filter(o => o.doplnit).length} pod minimem)</span>` : ''}</summary>
+      <p class="nwdf-muted" style="margin:6px 0">Obaly se nefasují na každou výrobu: dílna má svou zásobu a doplňuje se hromadně. Minimum = kdy doplnit, cíl = na kolik. Výroba bere obaly nejdřív odsud.</p>
+      <div style="overflow-x:auto;max-height:40vh"><table><thead><tr><th>Obal</th><th class="num">Na dílně</th><th class="num">Objednávky potřebují</th><th class="num">Minimum</th><th class="num">Cíl</th><th class="num">Doplnit ks</th><th class="num">Hl. sklad</th></tr></thead><tbody>` +
+      (OB.map((o, i) => `<tr style="${o.doplnit ? 'background:#fdf0f0' : ''}"><td><span class="k">${esc(o.kod)}</span> ${esc(o.nazev)}${o.znamy ? '' : ' <span title="Bez položky skladu (Kmenová data)">❔</span>'}</td>
+        <td class="num"><b>${fmt(o.na_dilne, 0)}</b></td><td class="num">${o.potreba ? fmt(o.potreba, 0) : ''}</td>
+        <td class="num"><input type="number" min="0" data-omin="${i}" value="${o.min ?? ''}" ${ro} style="width:80px;padding:5px"></td>
+        <td class="num"><input type="number" min="0" data-ocil="${i}" value="${o.cil ?? ''}" ${ro} style="width:80px;padding:5px"></td>
+        <td class="num"><input type="number" min="0" data-odo="${i}" value="${o.doplnit || ''}" style="width:80px;padding:5px"></td>
+        <td class="num" style="${o.skladem < (o.doplnit || 0) ? 'color:#b91c1c;font-weight:700' : ''}">${fmt(o.skladem, 0)}</td></tr>`).join('') || '<tr><td colspan="7" class="nwdf-muted">Žádné obaly.</td></tr>') +
+      `</tbody></table></div>
+      <div class="nwdf-row" style="margin-top:8px">${d.upravy ? '<button class="nwdf-btn" id="nwdl-ulozmin" style="background:#83502e">💾 Uložit minima</button>' : ''}
+        <button class="nwdf-btn" id="nwdl-doplnit">📤 Poslat skladníkovi doplnění</button></div></details>`;
+    b.innerHTML = obBlok + `<div class="nwdf-row" style="justify-content:space-between"><p class="nwdf-muted" style="margin:0">Co u nás leží (zbylo po výrobě) — <b>${P.length}</b> položek · <b>${fmt(kg, 1)} kg</b>.
         Než pošleš dofas, podívej se sem; dofas to odečítá sám. Výroba bere nejdřív odsud (nejkratší DMT první).</p>
         <select id="nwdl-z"><option value="BALIRNA">🏭 Balírna</option><option value="DARKOVNA"${zona === 'DARKOVNA' ? ' selected' : ''}>🎁 Dárkovna</option></select></div>
       <div class="nwdf-row"><input id="nwdl-q" placeholder="🔍 hledat surovinu, kód, šarži…" style="width:280px" value="${esc(S.q || '')}">
@@ -189,7 +193,7 @@
       <div id="nwdl-msg">${S.msg}</div>
       <div id="nwdl-box" style="overflow-x:auto;max-height:62vh"><table><thead><tr><th>Položka</th><th class="num">Má být</th><th>Pytle (pytel · kg · šarže · DMT)</th><th>⚖ Zbylo skutečně</th><th>↩ Vrátit do skladu</th></tr></thead>` +
       (druhy.map(dr => `<tbody data-druh="${esc(dr)}"><tr class="nwdl-h"><td colspan="5" id="nwdl-${esc(dr)}" style="background:#f1e6da;font-weight:800;color:#5c381f;font-family:'Exo 2',sans-serif">${esc(dr)}</td></tr>` +
-        P.map((x, i) => x.druh === dr ? radek(x, i) : '').join('') + '</tbody>').join('') || '<tbody><tr><td colspan="5" class="nwdf-muted">Na dílně nic neleží.</td></tr></tbody>') + `</table></div>
+        P.map((x, i) => x.druh === dr && x.sklad !== 'OBALY' ? radek(x, i) : '').join('') + '</tbody>').join('') || '<tbody><tr><td colspan="5" class="nwdf-muted">Na dílně nic neleží.</td></tr></tbody>') + `</table></div>
       <p class="nwdf-muted" style="margin-top:8px">⚖ Zbylo = převážíš, co opravdu zbylo; rozdíl se odepíše jako ztráta (s tvým jménem). ↩ = celé pytle zpátky do skladu surovin (regál vyber). Šarže a DMT zůstávají u každého pytle.</p>`;
     const filtr = () => { const q = (b.querySelector('#nwdl-q').value || '').trim().toLowerCase(); S.q = q;
       b.querySelectorAll('#nwdl-box tbody[data-druh]').forEach(tb => { let n = 0;
@@ -199,6 +203,16 @@
     if (matchMedia('(min-width: 700px)').matches) b.querySelector('#nwdl-q').focus();
     b.querySelectorAll('[data-skok]').forEach(a => a.onclick = e => { e.preventDefault(); const t = b.querySelector(`tbody[data-druh="${CSS.escape(a.dataset.skok)}"]`); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     b.querySelector('#nwdl-z').onchange = e => { S.dilna = e.target.value; S.msg = ''; loadDilna(); };
+    b.querySelector('#nwdl-ob').addEventListener('toggle', e => { S.obOpen = e.target.open; });
+    if (b.querySelector('#nwdl-ulozmin')) b.querySelector('#nwdl-ulozmin').onclick = () => {
+      const limity = {}; OB.forEach((o, i) => { limity[o.kod] = { min: +b.querySelector(`[data-omin="${i}"]`).value || 0, cil: +b.querySelector(`[data-ocil="${i}"]`).value || 0 }; });
+      S.obOpen = true; post('/api/sklad/dilna/minimum', { zona: S.dilna, limity }, () => '✓ Minima uložena.'); };
+    b.querySelector('#nwdl-doplnit').onclick = () => {
+      const obaly = {}; OB.forEach((o, i) => { const v = +b.querySelector(`[data-odo="${i}"]`).value || 0; if (v > 0) obaly[o.kod] = v; });
+      if (!Object.keys(obaly).length) return alert('Zadej, kolik kterého obalu doplnit.');
+      S.obOpen = true;
+      post('/api/sklad/dofas/pozadavek', { obaly, typ: 'obaly', kam: S.dilna, titulek: `Doplnění obalů — ${S.dilna === 'DARKOVNA' ? 'dárkovna' : 'balírna'}` },
+        j => `✓ Doplnění odesláno skladníkovi — <b>${esc(j.pozadavek.id)}</b> (${Object.keys(obaly).length} obalů). Skladník to má v aplikaci.`); };
     const post = async (url, body, ok) => {
       try { const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
         const j = await r.json(); if (!r.ok) throw new Error(j.chyba || r.status); beep(true); S.msg = `<div class="nwdf-msg ok">${ok(j)}</div>`; }
