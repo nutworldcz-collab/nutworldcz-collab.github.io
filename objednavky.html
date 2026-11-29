@@ -1004,7 +1004,10 @@ async function dkHotovo(x) {
   }
 }
 function dkDone(j) {
-  alert(`✓ Hotovo${j.doklad ? ' — odepsáno, doklad ' + j.doklad : ''}${(j.upozorneni || []).length ? '\n\n⚠️ ' + j.upozorneni.slice(0, 4).join('\n⚠️ ') : ''}`);
+  const dmt = j.dmt ? j.dmt.split('-').reverse().map(x => +x).join('. ') : 'neznámé';
+  alert(`✓ Hotovo${j.doklad ? ' — odepsáno, doklad ' + j.doklad : ''}` +
+    (j.sarze ? `\n\n🏷 NAPIŠ NA ŠTÍTKY:\nŠarže: ${j.sarze}\nMin. trvanlivost do: ${dmt}\n(štítky s šarží: Sklad → 📍 Místa & bedny → pípni bednu)` : '') +
+    `${(j.upozorneni || []).filter(x => !/nafasovaný/.test(x)).length ? '\n\n⚠️ ' + j.upozorneni.filter(x => !/nafasovaný/.test(x)).slice(0, 4).join('\n⚠️ ') : ''}`);
   renderDarkovna();
 }
 

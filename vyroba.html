@@ -1749,7 +1749,8 @@ async function dkToggle(cid,pi){   // ✓ = write-off of the whole gift + finish
     try{ const j=await post('/api/sklad/darkovna/firma',{karta:cid,pi,firma:card.firma,nazev:prod.nazev,ks:prod.ks,slozeni,
         sablona:(typeof obProductKey==='function'&&obProductKey(prod))||''});
       const u=(j.upozorneni||[]).filter(x=>!/nafasovaný/.test(x));
-      if(u.length) alert('🎁 Zkompletováno, odepsáno ('+j.doklad+') → expediční sklad.\n\n⚠️ '+u.slice(0,5).join('\n⚠️ '));
+      const dmt=j.dmt?j.dmt.split('-').reverse().map(x=>+x).join('. '):'neznámé';
+      alert('🎁 Zkompletováno, odepsáno ('+j.doklad+') → expediční sklad.'+(j.sarze?'\n\n🏷 NAPIŠ NA ŠTÍTKY:\nŠarže: '+j.sarze+'\nMin. trvanlivost do: '+dmt:'')+(u.length?'\n\n⚠️ '+u.slice(0,5).join('\n⚠️ '):''));
     }catch(e){ if(!confirm('Odpis ze skladu se nepovedl ('+e.message+').\nOznačit i tak jako zkompletované?')) return; }
   }
   progress[k]=true; saveProg(); render();
