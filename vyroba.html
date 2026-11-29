@@ -1732,7 +1732,28 @@ function renderStejne(cards){
    (key {karta}_p{produkt}_cdk, same shared data as all other ticks). Doypack-only products stay at the balírna. ═══ */
 let dkFilter='pripravene';
 function dkSetFilter(f){ dkFilter=f; render(); }
-function dkToggle(cid,pi){ const k=pKey(cid,pi,'dk'); progress[k]=!progress[k]; saveProg(); render(); }
+async function dkToggle(cid,pi){   // ✓ = write-off of the whole gift + finished to the expediční sklad (server only); ↩ = storno
+  const k=pKey(cid,pi,'dk'), card=parsedCards.find(c=>c.id===cid), prod=card&&card.produkty[pi];
+  const onServer=!/github\.io$/.test(location.hostname), post=(u,b)=>fetch(u,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)})
+    .then(async r=>{const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.chyba||r.status);return j;});
+  if(progress[k]){
+    if(!confirm('Vrátit jako nezkompletované? Odpis ze skladu se stornuje.')) return;
+    if(onServer){ try{ await post('/api/sklad/darkovna/firma/storno',{karta:cid,pi}); }catch(e){ alert('Storno se nepovedlo: '+e.message); return; } }
+    progress[k]=false; saveProg(); render(); return;
+  }
+  if(onServer&&prod){
+    const DD=(typeof DARKY_DATA!=='undefined')?DARKY_DATA:{}, slozeni=[];
+    prod.slozeni.forEach(c=>{ const dk=getDarkyKod(c);
+      if(dk&&DD[dk]) (DD[dk].obsah||[]).forEach(x=>slozeni.push({kod:String(x.kod),gram:+x.gram||0}));
+      else slozeni.push({kod:c.kod||'',gram:parseFloat(c.gram)||0}); });
+    try{ const j=await post('/api/sklad/darkovna/firma',{karta:cid,pi,firma:card.firma,nazev:prod.nazev,ks:prod.ks,slozeni,
+        sablona:(typeof obProductKey==='function'&&obProductKey(prod))||''});
+      const u=(j.upozorneni||[]).filter(x=>!/nafasovaný/.test(x));
+      if(u.length) alert('🎁 Zkompletováno, odepsáno ('+j.doklad+') → expediční sklad.\n\n⚠️ '+u.slice(0,5).join('\n⚠️ '));
+    }catch(e){ if(!confirm('Odpis ze skladu se nepovedl ('+e.message+').\nOznačit i tak jako zkompletované?')) return; }
+  }
+  progress[k]=true; saveProg(); render();
+}
 function dkKrabicka(prod){   // „do jaké krabičky“ (Jan 2026-11-29): box template of the gift + its parts from obaly-data.js
   if(typeof NW_OBALY==='undefined'||typeof obProductKey!=='function') return '';
   const bk=obProductKey(prod), S=bk&&NW_OBALY.sablony[bk];
