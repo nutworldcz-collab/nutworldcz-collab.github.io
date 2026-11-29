@@ -340,7 +340,7 @@ tbody td { padding: 7px 10px; vertical-align: middle; }
         i.nazev.toLowerCase().includes(q) ||
         (i.sarze||'').toLowerCase().includes(q) ||
         (i.kod||'').toLowerCase().includes(q) ||
-        (i.nw_kod||'').toLowerCase().includes(q) ||
+        (i.nw_kod||'').toLowerCase().includes(q) || (i.k2_kod||'').toLowerCase().includes(q) ||
         d.dodavatel.toLowerCase().includes(q) ||
         d.cislo_dodavky.toLowerCase().includes(q)
       );
@@ -422,7 +422,7 @@ tbody td { padding: 7px 10px; vertical-align: middle; }
         const dc = dmtClass(i.dmt);
         const stavCls = i.stav === 'OK' ? 'stav-ok' : i.stav === 'NOK' ? 'stav-nok' : 'stav-q';
         // Price delta
-        let nwCell = i.nw_kod ? `<span class="nw-kod">${i.nw_kod}</span>` : '<span class="price-none">—</span>';
+        let nwCell = i.nw_kod ? `<span class="nw-kod">${i.nw_kod}</span>` : (i.k2_kod ? `<span class="nw-kod" title="${(i.k2_nazev||'').replace(/"/g,'&quot;')}">📦 ${i.k2_kod}</span>` : '<span class="price-none">—</span>');
         let cenikCell = '—', deltaCell = '';
         if (i.nw_kod && CENIK[i.nw_kod]) {
           const cp = CENIK[i.nw_kod];
@@ -576,8 +576,8 @@ tbody td { padding: 7px 10px; vertical-align: middle; }
     const products = {};
     deliveries.forEach(d => {
       d.items.forEach(i => {
-        const prodKey = i.nw_kod ? String(i.nw_kod) : (i.nazev || '?');
-        if (!products[prodKey]) products[prodKey] = { nazev: i.nazev, nw_kod: i.nw_kod, entries: [] };
+        const prodKey = i.nw_kod ? String(i.nw_kod) : (i.k2_kod || i.nazev || '?');
+        if (!products[prodKey]) products[prodKey] = { nazev: i.nazev, nw_kod: i.nw_kod || i.k2_kod, entries: [] };
         products[prodKey].entries.push({
           datum: d.datum, sarze: i.sarze, dmt: i.dmt,
           mnozstvi: i.mnozstvi, mj: i.mj || (i.druh === 'obal' ? 'ks' : 'kg'), dodavka: d.cislo_dodavky, did: d.id
