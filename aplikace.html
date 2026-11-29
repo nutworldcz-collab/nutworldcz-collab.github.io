@@ -201,6 +201,7 @@ select.find{appearance:auto}
   <section class="view" id="v-smeny"><div class="wrap" id="smeny"></div></section>
   <section class="view" id="v-ukoly"><div class="wrap" id="ukoly"></div></section>
   <section class="view" id="v-pracovnik"><div class="wrap" id="pracovnik"></div></section>
+  <section class="view" id="v-appka"><div class="wrap" id="appka"></div></section>
   <section class="view tk" id="v-tymk"><div id="tk-list" class="tk-list"></div><div id="tk-mention" class="tk-mention" hidden></div>
     <div id="tk-reply" class="tk-reply" hidden></div>
     <div id="tk-recbar" class="tk-reply tk-rec" hidden><span class="dot"></span><b id="tk-rect">0:00</b><span>Nahrávám…</span>
@@ -310,7 +311,7 @@ function route() {
   let h = decodeURIComponent(location.hash.replace(/^#\/?/, '')) || (ME.role === 'brigadnik' ? 'pich' : 'domu');
   if (h.startsWith('pich?')) { const m = h.match(/nahled=([\w-]+)/); PICH_NAHLED = m && ME.role === 'admin' ? m[1] : null; h = 'pich'; }
   else if (h === 'pich') PICH_NAHLED = PICH_NAHLED || null;
-  if (ME.role === 'brigadnik' && !['pich', 'ukoly', 'smeny', 'vice', 'instalace', 'ucet', 'upozorneni'].includes(h)) h = 'pich';
+  if (ME.role === 'brigadnik' && !['pich', 'ukoly', 'smeny', 'vice', 'instalace', 'ucet', 'upozorneni', 'vykaz'].includes(h)) h = 'pich';
   if (h.startsWith('stranka/')) h = 's/' + h.slice(8);     // manifest shortcuts
   if (h.startsWith('pracovnik/')) { PRAC_KOD = h.slice(10); h = 'pracovnik'; }   // worker's card scanned by the phone camera
   CUR = h;
@@ -342,6 +343,7 @@ function route() {
     markNav(file);
     return;
   }
+  if (window.APPKA && APPKA.routes[h]) { showView('appka'); markNav(''); $('#zpet').hidden = false; APPKA.routes[h](); return; }   // appka.js (Jan 2026-11-29)
   const v = ['domu', 'skenovat', 'vice', 'instalace', 'ucet', 'upozorneni', 'pich', 'smeny', 'ukoly', 'pracovnik'].includes(h) ? h : 'domu';
   showView(v); markNav(v);
   ({domu: drawHome, skenovat: drawScan, vice: drawMore, instalace: drawInstall, ucet: drawAccount, upozorneni: drawPush, pich: drawPich, smeny: drawSmeny, ukoly: drawUkoly, pracovnik: drawPracovnik})[v]();
@@ -396,6 +398,7 @@ function drawHome() {
   $('#domu').innerHTML = `${installHint()}
     <div id="pushhint"></div>
     <div class="hello"><img src="/pwa/ikona-192.png" alt=""><div><div class="g">${esc(greeting())}</div><div class="d">${today()}${ME.role === 'admin' ? ' · <span class="tag t-z">Jednatel</span>' : ''}</div></div></div>
+    ${ON_SERVER ? '<div id="appka-home"></div>' : ''}
     ${ME.role === 'admin' ? '<div id="jan"></div>' : ''}
     ${ON_SERVER ? '<div id="den"></div><div id="dnes-prace"></div><div id="moje-pohl"></div><div id="kal"></div>' : ''}
     ${ON_SERVER && ME.role !== 'brigadnik' ? `<h2 class="sek">Zeptej se / zadej úkol</h2>
@@ -410,7 +413,7 @@ function drawHome() {
     $('#q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ask(); } });
   }
   if (ME.role === 'admin') drawJan();
-  if (ON_SERVER) { drawDay(); drawKal(); drawDnesPrace(); drawMojePohl(); }
+  if (ON_SERVER) { drawDay(); drawKal(); drawDnesPrace(); drawMojePohl(); if (window.APPKA) APPKA.home(); }
   pushHint();
 }
 
@@ -584,6 +587,7 @@ function drawMore() {
     <div class="list">
       <div class="it" onclick="go('pich')"><span class="i">⏱</span><div><div class="n">Moje píchačka</div><div class="p">příchod / odchod, moje hodiny</div></div></div>
       ${UK_OK ? `<div class="it" onclick="go('ukoly')"><span class="i">📋</span><div><div class="n">Moje úkoly ve výrobě</div><div class="p">▶ začínám · ✅ hotovo · můj výkon</div></div></div>` : ''}
+      ${window.APPKA ? APPKA.more() : ''}
       <div class="it" onclick="go('skenovat')"><span class="i">📷</span><div><div class="n">Skenovat</div><div class="p">QR na krabici, fotka dokladu</div></div></div>
       <div class="it" onclick="go('upozorneni')"><span class="i">🔔</span><div><div class="n">Upozornění</div><div class="p">zprávy do telefonu — co ti má chodit</div></div></div>
       <div class="it" onclick="go('instalace')"><span class="i">📲</span><div><div class="n">Instalace na telefon a počítač</div><div class="p">iPhone, iPad, Android, Windows, Mac</div></div></div>
@@ -1419,6 +1423,7 @@ $('#kalb').onclick = () => openPage('kalendar.html');
   $('#load').style.opacity = 0; setTimeout(() => $('#load').remove(), 300);
 })();
 </script>
+<script src="appka.js"></script>
 <script src="pin-guard.js"></script>
 </body>
 </html>
