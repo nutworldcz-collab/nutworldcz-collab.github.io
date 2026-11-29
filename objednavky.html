@@ -821,8 +821,15 @@ async function renderDarkovna() {
         <div style="background:#fff8e6;border:1.5px solid #f7ab31;border-radius:10px;padding:8px 12px;margin:8px 0;font-size:15px">
           📦 Do: <b style="font-size:17px">${h(x.krabicka)}</b>${x.rozmery ? ` <span style="color:#a07850">${h(x.rozmery)} mm</span>` : ''}
           ${(x.kompletace || []).length ? `<div style="font-size:13.5px;margin-top:3px">Dárkovna přidá na 1 ks: ${x.kompletace.map(c => `<b>${h(c.nazev)}</b>${c.ks !== 1 ? ' ' + c.ks + '×' : ''}`).join(' · ')}</div>` : ''}</div>
-        <div style="font-size:14px;margin:6px 0">${x.rollup ? '<span style="color:#a07850">1 sáček podle druhu, který si zákazník vybral:</span> ' : ''}${x.slozky.map(c =>
-          `<span style="display:inline-block;margin:2px 10px 2px 0">${c.predano >= c.na_kus * Math.max(x.zbyva, 1) && !x.rollup ? '✅' : c.predano > 0 ? '🟡' : '⏳'} ${h(c.nazev)} ${c.g} g <b>${c.predano}</b>${x.rollup ? '' : '/' + c.na_kus * x.zbyva}</span>`).join('')}</div>
+        ${x.starsi ? `<div style="font-size:13px;color:#b45309">⏮ + ${x.starsi} ks ze starších dnů ještě čeká (sáčky dostávají nejdřív starší objednávky)</div>` : ''}
+        <div style="font-size:13px;color:#a07850;margin-top:4px">${x.rollup ? '1 sáček podle druhu, který si zákazník vybral' : 'Komponenty — kdo dělá a kolik je v dárkovně'}:</div>
+        <table style="width:100%;border-collapse:collapse;font-size:14px;margin:2px 0 6px">${x.slozky.map(c => {
+          const kdoDela = dkKdoDela(c), kdoPred = Object.entries(c.kdo || {}).map(([k, v]) => `${h(k.split(' ')[0])} ${v}`).join(', ');
+          const ok = x.rollup ? c.predano > 0 : c.predano >= c.na_kus * Math.max(x.zbyva, 1);
+          return `<tr style="border-bottom:1px solid #efe5da"><td style="padding:4px 6px;width:24px">${ok ? '✅' : c.predano > 0 ? '🟡' : '⏳'}</td>
+            <td style="padding:4px 6px"><b>${h(c.nazev)}</b> ${c.g} g <span class="prod-code-inline">${h(c.key)}</span></td>
+            <td style="padding:4px 6px;white-space:nowrap">v dárkovně <b>${c.predano}</b>${x.rollup ? '' : ' / potřeba ' + c.na_kus * x.zbyva}</td>
+            <td style="padding:4px 6px;color:#5c381f">${kdoDela || '<span style="color:#a07850">nikdo nedělá</span>'}${kdoPred ? `<br><span style="font-size:12px;color:#a07850">předali: ${kdoPred}</span>` : ''}</td></tr>`; }).join('')}</table>
         ${hot ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${window.NWUkoly && NWUkoly.on() ? dkUkol(x) : ''}
           <button class="view-btn" data-dk="${i}" ${x.lze ? '' : 'title="Od balírny ještě nic nepřišlo — jde dokončit i tak (potvrdíš)"'}>✅ Hotovo</button></div>`}
       </div>`; }).join('') || '<div class="state-msg">Žádné dárky v tomto dni.</div>'}
@@ -832,6 +839,12 @@ async function renderDarkovna() {
   box.querySelector('#dk-dofas').onclick = () => { const pol = {}; D.filter(x => x.zbyva > 0).forEach(x => pol[x.kod] = x.zbyva);
     if (!Object.keys(pol).length) return alert('Nic nezbývá dokončit.');
     NWDofas.open({polozky: pol, titulek: `Dofas obalů na dárky — ${den}`, typ: 'hromadny', kam: 'DARKOVNA', bez_surovin: true, odecist_hotove: false}); };
+}
+function dkKdoDela(c) {   // who works on this bag right now (production tasks „🙋 Beru si“ on the balírna rows, vukoly.js)
+  if (!window.NWUkoly || !NWUkoly.on()) return '';
+  const refs = ['cz', 'sk'].flatMap(sh => [`eshop:${sh}:${c.kod}`, `eshop:${sh}:${c.key}`]);
+  const t = refs.flatMap(r => NWUkoly.byRef(r)).filter(u => ['bezi', 'pauza', 'zadano'].includes(u.stav));
+  return t.map(u => `${u.stav === 'bezi' ? '▶' : u.stav === 'pauza' ? '⏸' : '📋'} <b>${String(u.osoba).split(' ')[0]}</b> ${u.ks} ks`).join(', ');
 }
 function dkUkol(x) {
   const ref = 'eshop:dk:' + x.kod;
@@ -1146,10 +1159,44 @@ function buildDatePills() {
   bar.hidden = false;
   bar.innerHTML =
     `<button class="date-pill active" onclick="selectDate('all',this)">📅 Vše (${days.length} dny)</button>` +
-    days.map(d => `<button class="date-pill" onclick="selectDate('${d}',this)">${fmtDate(d)}</button>`).join('');
+    days.map(d => `<button class="date-pill" onclick="selectDate('${d}',this)">${fmtDate(d)}</button>`).join('') +
+    (SKLAD_ON ? `<button class="date-pill" id="pill-starsi" onclick="starsiDen(this)" title="Libovolný starší den (historie od 10. 11. 2026)">🗓 Starší…</button>` : '');
+}
+/* ── 🗓 older days (server history, Jan 2026-11-29): the report holds 7 days, the server keeps every day ── */
+let REPORT_LIVE = null;
+async function starsiDen(btn) {
+  let dny = [];
+  try { dny = (await (await fetch('/api/sklad/historie', {credentials: 'same-origin'})).json()).dny || []; } catch (e) {}
+  const live = new Set((REPORT_LIVE || REPORT).days || []);
+  const old = dny.filter(d => !live.has(d));
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;background:rgba(40,20,5,.45);z-index:9998;display:flex;align-items:center;justify-content:center';
+  box.innerHTML = `<div style="background:#fff;border-radius:12px;padding:16px 18px;max-width:420px;width:92%;max-height:80vh;overflow:auto;font-family:'Source Sans 3',Arial">
+    <b style="font-family:'Exo 2';font-size:17px;color:#5c381f">🗓 Starší den</b>
+    <div style="margin:8px 0"><input type="date" id="sd-in" max="${new Date().toISOString().slice(0, 10)}" style="font-size:17px;padding:8px;border:1.5px solid #d9c9b8;border-radius:8px"> <button class="view-btn" id="sd-ok">Zobrazit</button></div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">${old.map(d => `<button class="date-pill" data-d="${d}">${fmtDate(d)}</button>`).join('') || '<span style="color:#a07850">Zatím žádné starší dny.</span>'}</div>
+    <div style="font-size:12px;color:#a07850;margin-top:8px">Historie je od 10. 11. 2026, každý další den se ukládá sám.</div></div>`;
+  document.body.appendChild(box);
+  const go = async d => { if (!d) return; box.remove(); await zobrazDen(d, btn); };
+  box.onclick = e => { if (e.target === box) box.remove(); const b = e.target.closest('[data-d]'); if (b) go(b.dataset.d); };
+  box.querySelector('#sd-ok').onclick = () => go(box.querySelector('#sd-in').value);
+}
+async function zobrazDen(d, btn) {
+  let h; try { const r = await fetch('/api/sklad/historie?d=' + d, {credentials: 'same-origin'}); h = await r.json(); if (!r.ok) throw new Error(h.chyba); }
+  catch (e) { alert('Den nejde načíst: ' + e.message); return; }
+  if (!h.cz && !h.sk) { alert(`Pro ${fmtDate(d)} nemám uložené objednávky.`); return; }
+  REPORT_LIVE = REPORT_LIVE || REPORT;
+  const L = REPORT_LIVE;
+  REPORT = {...L, cz: {...L.cz, rozklad: (h.cz || {}).rozklad || [], darky_kombinovane: (h.cz || {}).darky_kombinovane || [], velke_objednavky: []},
+                  sk: {...L.sk, rozklad: (h.sk || {}).rozklad || [], darky_kombinovane: (h.sk || {}).darky_kombinovane || [], velke_objednavky: []}};
+  activeDate = d;
+  document.querySelectorAll('.date-pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active'); btn.textContent = '🗓 ' + fmtDate(d);
+  renderCurrentView('cz'); renderCurrentView('sk'); applyDoneState();
 }
 
 function selectDate(date, btn) {
+  if (REPORT_LIVE) { REPORT = REPORT_LIVE; REPORT_LIVE = null; const sp = document.getElementById('pill-starsi'); if (sp) sp.textContent = '🗓 Starší…'; }
   activeDate = date;
   document.querySelectorAll('.date-pill').forEach(p => p.classList.remove('active'));
   btn.classList.add('active');
