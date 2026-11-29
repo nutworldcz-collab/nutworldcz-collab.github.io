@@ -163,6 +163,11 @@ details summary { cursor: pointer; }
     <details id="df-vyber" style="margin-bottom:10px"><summary><b>Pro které výrobky</b> <span class="muted" id="df-vyber-info">(vše z plánu)</span></summary>
       <div class="tbl" style="max-height:320px;overflow:auto;margin-top:8px"><table><tbody id="tb-df-vyber"></tbody></table></div>
       <div class="row" style="margin-top:8px"><button class="btn lite" id="df-spocitat">↻ Spočítat pro vybrané</button><button class="btn lite" id="df-vse">Vše z plánu</button></div></details>
+    <div class="row" style="background:var(--brown-soft);border-radius:10px;padding:8px 10px">
+      <div class="f"><label>Jednotlivě — kód výrobku</label><input id="df-1kod" autocomplete="off" placeholder="110/200" style="width:150px"></div>
+      <div class="f"><label>Kusů</label><input id="df-1ks" type="number" min="1" value="1" style="width:90px"></div>
+      <button class="btn lite" id="df-1go">🥜 Dofas jen pro tento</button>
+      <span class="muted" id="df-rezim">Režim: celý plán</span></div>
     <div class="row">
       <div class="f"><label>Pípni pytel</label><input id="df-scan" class="scan" autocomplete="off" placeholder="P000045"></div>
       <div class="f"><label>Kam</label><select id="df-kam"><option value="BALIRNA">🏭 Balírna</option><option value="DARKOVNA">🎁 Dárkovna</option></select></div>
@@ -189,7 +194,7 @@ details summary { cursor: pointer; }
 
   <!-- BALENÍ -->
   <div class="panel" id="p-baleni" hidden>
-    <p class="muted" style="margin-bottom:10px">Balicí stůl: pípni číslo objednávky (nebo přihrádku z hromadného vychystání) → zkontroluj obsah → <b>📦 Zabaleno</b>. Kontrolní pípnutí je pro dražší / velké objednávky (zapne se samo od 10 ks).</p>
+    <p class="muted" style="margin-bottom:10px">Balicí stůl: pípni číslo objednávky (nebo přihrádku z hromadného vychystání) → zkontroluj obsah → <b>📦 Zabaleno</b> → štítek dopravce vytiskneš v Shoptetu jako dnes. Kontrolní pípnutí je pro dražší / velké objednávky (zapne se samo od 10 ks).</p>
     <div class="row"><div class="f"><label>Objednávka</label><input id="bl-q" class="scan" autocomplete="off" placeholder="pípni číslo objednávky"></div>
       <span class="muted" id="bl-info"></span></div>
     <div id="bl-detail"></div>
@@ -589,7 +594,7 @@ details summary { cursor: pointer; }
     try {
       const r = await post('vydej', { objednavka: AKT.o.klic, polozky: pol, ulozit: true });
       beep(true); AKT.o.vychystano = { doklad: r.doklad.cislo };
-      $('pk-msg').innerHTML = `<div class="msg ok">✓ Výdej <b>${esc(r.doklad.cislo)}</b> uložen.${r.chybi.length ? '<br>⚠️ ' + r.chybi.map(esc).join('<br>⚠️ ') : ''}<br><span class="muted">${esc(r.shoptet || '')} Štítek dopravce by vyjel na tiskárně expedice.</span></div>`;
+      $('pk-msg').innerHTML = `<div class="msg ok">✓ Výdej <b>${esc(r.doklad.cislo)}</b> uložen.${r.chybi.length ? '<br>⚠️ ' + r.chybi.map(esc).join('<br>⚠️ ') : ''}<br><span class="muted">${esc(r.shoptet || '')} Štítek dopravce se tiskne v Shoptetu jako dnes (📮 Balení).</span></div>`;
       $('pk-ulozit').disabled = true; DATA = null;
     } catch (e) { $('pk-msg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
   }
@@ -686,10 +691,11 @@ details summary { cursor: pointer; }
       Object.entries(o.polozky).map(([k, q]) => `<tr class="${BA.kontrola && (BA.mam[k] || 0) >= q ? 'hotovo' : ''}"><td><span class="kod">${esc(k)}</span></td><td>${esc(o.nazvy?.[k] || k)}</td><td class="num big">${fmt(q, 0)}</td>
         ${BA.kontrola ? `<td class="num big">${BA.mam[k] || 0}</td>` : ''}</tr>`).join('') + `</tbody></table></div>
       <div class="row" style="margin-top:10px"><div class="f"><label>Balíků</label><input id="bl-bal" type="number" min="1" value="1" style="width:80px"></div>
-        <button class="btn ok" id="bl-ok" ${ok ? '' : 'disabled'}>📦 Zabaleno → štítek dopravce</button><button class="btn lite" id="bl-zrus">Zrušit</button></div>
+        <button class="btn ok" id="bl-ok" ${ok ? '' : 'disabled'}>📦 Zabaleno</button><button class="btn lite" id="bl-copy" title="Zkopíruje číslo pro vyhledání v Shoptetu">🏷 Štítek v Shoptetu (zkopírovat ${esc(o.cislo)})</button><button class="btn lite" id="bl-zrus">Zrušit</button></div>
       <div id="bl-msg"></div></div>`;
     $('bl-kon').onchange = e => { BA.kontrola = e.target.checked; kresliBal(); };
     $('bl-zrus').onclick = () => { BA = null; $('bl-detail').innerHTML = ''; };
+    $('bl-copy').onclick = () => { navigator.clipboard?.writeText(o.cislo).then(() => { $('bl-msg').innerHTML = `<div class="msg ok">Číslo ${esc(o.cislo)} zkopírováno — v Shoptetu vlož do hledání objednávek a vytiskni štítek jako dnes.</div>`; }).catch(() => {}); };
     $('bl-ok').onclick = async () => {
       try { const r = await post('zabaleno', { objednavka: o.klic, baliku: +$('bl-bal').value || 1, kontrola: BA.kontrola });
         beep(true); $('bl-detail').innerHTML = `<div class="msg ok">✓ ${esc(o.cislo)} zabaleno.<br><span class="muted">${esc(r.shoptet)}</span></div>`; BA = null; LOAD.baleni(); }
@@ -721,7 +727,18 @@ details summary { cursor: pointer; }
     if (!$('df-msg').dataset.keep) $('df-msg').innerHTML = R.some(r => r.chybi) ? `<div class="msg warn">⚠️ U ${R.filter(r => r.chybi).length} surovin nestačí ani celý sklad → nákup (📋 Plán).</div>` : '';
   }
   $('tb-df-vyber').addEventListener('change', e => { const c = e.target.closest('.df-ch'); if (c) c.checked ? DFVYB.add(c.value) : DFVYB.delete(c.value); });
-  $('df-spocitat').onclick = () => { DFK.clear(); LOAD.dofas(); };
+  $('df-spocitat').onclick = () => { DFK.clear(); $('df-rezim').textContent = DFVYB.size ? 'Režim: vybrané výrobky' : 'Režim: celý plán'; LOAD.dofas(); };
+  async function dofas1() {
+    const kod = $('df-1kod').value.trim(), ks = +$('df-1ks').value || 1; if (!kod) return;
+    try { const r = await post('dofas', { polozky: { [kod]: ks }, odecist_hotove: false });
+      if (!r.radky.length) { msg('df-msg', 'err', `Pro ${esc(kod)} neznám recepturu (🗂 Kmenová data).`); $('df-msg').dataset.keep = 1; return; }
+      DF = { ...(DF || { vyrobit: [] }), radky: r.radky }; DFK.clear(); delete $('df-msg').dataset.keep;
+      $('df-rezim').innerHTML = `Režim: <b>jednotlivě ${esc(kod)} × ${ks}</b> · <a href="#" id="df-zpet" style="color:var(--brown)">zpět na plán</a>`;
+      $('df-zpet').onclick = e => { e.preventDefault(); $('df-rezim').textContent = 'Režim: celý plán'; DFVYB.clear(); LOAD.dofas(); };
+      kresliDf(); $('df-scan').focus();
+    } catch (e) { msg('df-msg', 'err', esc(e.message)); $('df-msg').dataset.keep = 1; }
+  }
+  $('df-1go').onclick = dofas1; $('df-1kod').addEventListener('keydown', e => { if (e.key === 'Enter') dofas1(); });
   $('df-vse').onclick = () => { DFVYB.clear(); DFK.clear(); LOAD.dofas(); };
   $('df-scan').addEventListener('keydown', e => {
     if (e.key !== 'Enter') return; e.preventDefault(); const j = $('df-scan').value.trim().toUpperCase(); $('df-scan').value = '';
@@ -734,7 +751,7 @@ details summary { cursor: pointer; }
     const kam = $('df-kam').value, pro = $('df-pro').value.trim();
     try { const r = await post('premistit', { jednotky: [...DFK], misto: kam, pozn: 'Dofas' + (pro ? ' pro ' + pro : '') });
       beep(true); msg('df-msg', 'ok', `✓ Vydáno ${r.presuny.length} pytlů na ${esc(ZONY[kam] || kam)}${r.doklad ? ' — doklad <b>' + esc(r.doklad.cislo) + '</b>' : ''}. Odepíše se až při 🏭 Vyrobeno.`);
-      $('df-msg').dataset.keep = 1; DFK.clear(); DATA = null; LOAD.dofas(); }
+      $('df-msg').dataset.keep = 1; DFK.clear(); DATA = null; if ($('df-zpet')) { const m = $('df-msg').innerHTML; await dofas1(); $('df-msg').innerHTML = m; $('df-msg').dataset.keep = 1; } else LOAD.dofas(); }
     catch (e) { msg('df-msg', 'err', esc(e.message)); }
   };
 

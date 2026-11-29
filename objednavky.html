@@ -332,6 +332,7 @@ details.gift-prehled[open] > summary::before { content: "▾ "; }
 <div class="view-bar">
   <button class="view-btn active" id="view-druh"   onclick="setView('druh',this)">🌰 Druh</button>
   <button class="view-btn"        id="view-vyroba" onclick="setView('vyroba',this)">🏭 Výroba</button>
+  <button class="view-btn" id="btn-dofas" onclick="dofasDen()" hidden title="Suroviny na balírnu pro celý den (nebo vybraný den) — které pytle vydat">🥜 Dofas na den</button>
 </div>
 
 <div class="tab-bar">
@@ -735,8 +736,33 @@ function skladBadges(shopKey) {
     b.textContent = mn >= qty && qty ? `📦 ${mn} ✓` : mn > 0 ? `📦 ${mn} · chybí ${qty - mn}` : '📦 vyrobit';
     b.onclick = e => e.stopPropagation();
     (row.querySelector('.prod-name') || row).appendChild(b);
+    if (window.NWDofas && NWDofas.on && qty > mn) {
+      const d = document.createElement('a');
+      d.className = 'sklad-badge nic'; d.href = '#'; d.textContent = '🥜 dofas'; d.title = 'Suroviny na balírnu jen pro tento výrobek';
+      d.onclick = e => { e.preventDefault(); e.stopPropagation();
+        NWDofas.open({ polozky: { [code]: qty }, titulek: `Dofas — ${(row.querySelector('.prod-name') || row).firstChild.textContent.trim().slice(0, 50)} (${qty} ks)` }); };
+      (row.querySelector('.prod-name') || row).appendChild(d);
+    }
   });
 }
+
+/* ── Dofas (dofas-modal.js): raw materials for the whole day or one product (Jan 2026-11-29) ── */
+function dofasPolozky(shops) {
+  const pol = {};
+  const add = (c, q) => { if (c && q > 0 && !c.startsWith('giftslozka_')) pol[c] = (pol[c] || 0) + q; };
+  for (const s of shops) {
+    const R = REPORT && REPORT[s]; if (!R) continue;
+    (R.rozklad || []).forEach(p => p.groups.forEach(g => g.variants.forEach(v => v.items.forEach(it => add(it.code, getQty(it, activeDate))))));
+    (R.darky_kombinovane || []).forEach(x => add(x.gift_code, getQty(x, activeDate)));
+  }
+  return pol;
+}
+function dofasDen() {
+  if (!window.NWDofas || !NWDofas.on) return;
+  const den = activeDate === 'all' ? 'všechny dny v přehledu' : new Date(activeDate).toLocaleDateString('cs-CZ');
+  NWDofas.open({ polozky: dofasPolozky(['cz', 'sk']), titulek: `Dofas na den — ${den} (CZ + SK)` });
+}
+if (SKLAD_ON) document.addEventListener('DOMContentLoaded', () => { const b = document.getElementById('btn-dofas'); if (b) b.hidden = false; });
 
 /* ── Done stav ───────────────────────────────────────────── */
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -1265,5 +1291,6 @@ NWUkoly.load('eshop', () => { if (!REPORT) return; renderCurrentView('cz'); rend
   .then(d => { if (d && d.smi && REPORT) { renderCurrentView('cz'); renderCurrentView('sk'); applyDoneState(); } });
 </script>
 <script src="nw-asistent.js" defer></script>
+<script src="dofas-modal.js"></script>
 </body>
 </html>
