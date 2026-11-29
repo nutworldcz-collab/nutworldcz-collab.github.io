@@ -739,11 +739,14 @@ function skladBadges(shopKey) {
     const code = row.dataset.code, qty = +row.dataset.qty || 0;
     if (code.startsWith('giftslozka_')) return;
     predatBadge(row, code, qty);
+    // a bag of a gift (component „89“ = Mandle uzené 50 g) is not finished stock — only 📤 do dárkovny (Jan 2026-11-29)
+    const darky = new Set(SKLAD_HOT._darky || []), base = code.replace(/^SKX/, '');
+    if (row.querySelector('.gift-badge') && !darky.has(code) && !darky.has(base) && !darky.has(base.split('/')[0])) return;
     const x = SKLAD_HOT[code] || SKLAD_HOT['SKX' + code];
     const mn = x ? x.mn : 0;
     const b = document.createElement('a');
     b.className = 'sklad-badge ' + (mn >= qty && qty ? 'ok' : mn > 0 ? 'cast' : 'nic');
-    b.href = '/sklad.html?q=' + encodeURIComponent(x && !SKLAD_HOT[code] ? 'SKX' + code : code);
+    b.href = '/sklad.html?kod=' + encodeURIComponent(x && !SKLAD_HOT[code] ? 'SKX' + code : code);   // exact code, not „contains“
     b.target = '_blank';
     b.title = x ? `Hotové: ${mn} ks · rezervováno ${x.rez} · volné ${x.volne}${x.mista.length ? ' · ' + x.mista.join(', ') : ''}` : 'Ve skladu není';
     b.textContent = mn >= qty && qty ? `📦 ${mn} ✓` : mn > 0 ? `📦 ${mn} · chybí ${qty - mn}` : '📦 vyrobit';
