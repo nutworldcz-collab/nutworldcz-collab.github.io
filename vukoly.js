@@ -244,7 +244,7 @@
     if (ved && t.stav === 'ke_kontrole') { b.push(['vratit', '↩ Vrátit']); b.push(['potvrdit', '✔ Potvrdit']); }
     if (ved && ['zadano', 'bezi', 'pauza'].includes(t.stav)) b.push(['predat', '↪ Předat']);
     if ((ja || ved) && t.stav === 'hotovo') b.push(['znovu', '↩ Není hotovo']);
-    if (S.data.statistiky && (t.varovani || t.stav === 'hotovo')) b.push(['oprava', '✏️ Opravit čas']);
+    if (S.data.oprava_casu && (t.varovani || t.stav === 'hotovo')) b.push(['oprava', '✏️ Opravit čas']);   // Jan + vedoucí balírny only
     const del = ved || (ja && t.zdroj === 'eshop') ? `<button class="del" type="button" data-a="zrusit">Zrušit úkol</button>` : '';
     const ov = overlay(`<h3>${esc(t.ukon)} · ${t.stav === 'hotovo' ? t.ks_hotovo : t.ks} ks</h3><div class="sub">${esc(t.firma || '')}</div>
       <div class="ukol">${esc(t.text || t.produkt)}</div>
