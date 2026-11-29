@@ -609,7 +609,7 @@ details summary { cursor: pointer; }
       <div id="pk-msg"></div>
       <div class="tbl"><table class="pick"><thead><tr><th>Kde</th><th>Kód</th><th>Výrobek</th><th class="num">Objednáno</th><th class="num">Napípáno</th><th></th></tr></thead><tbody>` +
       poradi.map(k => { const q = o.polozky[k], w = kde(k);
-        const kdeHtml = w.map(x => x.chybi ? '<span class="chip red">není vyrobeno</span>' : `${mTag(x.misto)} ${jTag(x.jednotka)}${x.mimo ? ' <span class="chip amb">není v exp. skladu</span>' : ''} <span class="muted">${fmt(x.ks, 0)}×</span>`).join('<br>');
+        const kdeHtml = w.map(x => x.chybi ? '<span class="chip red">není vyrobeno</span>' : `${mTag(x.misto)} ${jTag(x.jednotka)}${x.mimo ? ' <span class="chip amb">není v exp. skladu</span>' : ''} <span class="muted">${fmt(x.ks, 0)}×</span>${x.dmt ? ` <span class="${dmtCls(x.dmt)}" title="šarže ${esc(x.sarze || '')}">DMT ${fdate(x.dmt)}</span>` : ''}`).join('<br>');
         return `<tr data-k="${esc(k)}" class="${AKT.mam[k] >= q ? 'hotovo' : ''}"><td>${kdeHtml}</td><td><span class="kod">${esc(k)}</span></td><td>${esc(o.nazvy?.[k] || k)}</td>
         <td class="num big">${fmt(q, 0)}</td><td class="num big ${AKT.mam[k] >= q ? 'plus' : ''}">${AKT.mam[k]}</td>
         <td style="white-space:nowrap"><button class="btn lite" data-d="-1">−</button> <button class="btn lite" data-d="1">+</button></td></tr>`; }).join('') + '</tbody></table></div>';
@@ -655,7 +655,7 @@ details summary { cursor: pointer; }
     const hotovo = kody.every(k => mamVlny(k) >= potrebaVlny(k));
     const nazev = k => { for (const s of VL.slot) if (s.o.nazvy?.[k]) return s.o.nazvy[k]; return k; };
     const kde = k => VL.nv.filter(x => x.kod === k).map(x => x.chybi ? '<span class="chip red">není vyrobeno</span>'
-      : `${mTag(x.misto)} ${jTag(x.jednotka)}${x.mimo ? ' <span class="chip amb">není v exp. skladu</span>' : ''} <span class="muted">${fmt(x.ks, 0)}×</span>`).join('<br>');
+      : `${mTag(x.misto)} ${jTag(x.jednotka)}${x.mimo ? ' <span class="chip amb">není v exp. skladu</span>' : ''} <span class="muted">${fmt(x.ks, 0)}×</span>${x.dmt ? ` <span class="${dmtCls(x.dmt)}" title="šarže ${esc(x.sarze || '')}">DMT ${fdate(x.dmt)}</span>` : ''}`).join('<br>');
     const rozd = k => VL.slot.filter(s => s.o.polozky[k]).map(s => `<span class="chip ${(s.mam[k] || 0) >= s.o.polozky[k] ? 'green' : ''}">P${s.n} ${s.mam[k] || 0}/${fmt(s.o.polozky[k], 0)}</span>`).join(' ');
     $('vy-detail').innerHTML = `<div class="row"><button class="btn lite" id="vl-zpet">← Zpět</button>
       <div><b style="font-size:18px">🌊 Hromadné vychystání — ${VL.slot.length} objednávek</b> <span class="muted">${kody.length} výrobků · ${fmt(kody.reduce((a, k) => a + potrebaVlny(k), 0), 0)} ks · cesta regály seřazená</span></div></div>
