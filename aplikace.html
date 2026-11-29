@@ -539,9 +539,10 @@ async function drawJan() {
   const n = x => Number(x || 0).toLocaleString('cs-CZ');
   if (cz || m) {
     h += `<h2 class="sek">Čísla · posledních 7 dní</h2><div class="nums">
-      ${cz ? `<div class="card"><div class="i">📦</div><b>${n(cz.count)}</b><div class="s">objednávek CZ</div></div>` : ''}
-      ${sk ? `<div class="card"><div class="i">🇸🇰</div><b>${n(sk.count)}</b><div class="s">objednávek SK</div></div>` : ''}
-      ${cz ? `<div class="card"><div class="i">💰</div><b>${n(Math.round(cz.total / 1000))} tis.</b><div class="s">obrat CZ (Kč)</div></div>` : ''}
+      ${cz ? `<div class="card click" data-u="objednavky.html"><div class="i">🇨🇿</div><b>${n(cz.count)}</b><div class="s">objednávek CZ</div></div>` : ''}
+      ${sk ? `<div class="card click" data-u="objednavky.html"><div class="i">🇸🇰</div><b>${n(sk.count)}</b><div class="s">objednávek SK</div></div>` : ''}
+      ${cz ? `<div class="card"><div class="i">💰🇨🇿</div><b>${n(Math.round(cz.total / 1000))} tis.</b><div class="s">obrat CZ (Kč s DPH)</div></div>` : ''}
+      ${sk ? `<div class="card"><div class="i">💰🇸🇰</div><b>${n(Math.round(sk.total))} €</b><div class="s">obrat SK (s DPH)</div></div>` : ''}
       ${m && m.spend ? `<div class="card"><div class="i">📈</div><b>${(m.revenue / m.spend).toFixed(1).replace('.', ',')}×</b><div class="s">ROAS Meta CZ</div></div>` : ''}
     </div>`;
   }
