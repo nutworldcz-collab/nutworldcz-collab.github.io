@@ -584,7 +584,9 @@ td.td-del { width: 32px; }
           <div class="zdroj">${esc(ZDROJ[p.dmt_zdroj] || '')}</div>
           <label class="bez-dmt"><input type="checkbox" data-f="bez_dmt"> bez DMT (obal)</label></td>
         <td><input data-f="mnozstvi" type="number" step="0.01" min="0" value="${esc(p.mnozstvi)}" style="width:80px" class="${nej('mnozstvi')}">
-          <span class="zdroj">${esc(p.mj)}</span></td>
+          <span class="zdroj">${esc(p.mj)}</span>
+          <div class="zdroj" title="Kolik kg je v jednom pytli / kartonu — podle dokladu; když nesedí, přepiš (dofas se dělá na celá balení)">balení
+            <input data-f="baleni_kg" type="number" step="0.01" min="0" value="${esc(p.baleni_kg || '')}" placeholder="kg" style="width:62px;${p.baleni_kg ? '' : 'border-color:#f7ab31'}"> kg${p.pocet_baleni ? ` · ${esc(p.pocet_baleni)}×` : ''}</div></td>
         <td class="zdroj">${p.darkove ? '<b style="color:#da1668">🎁 Dárkovna</b><br>+ obchodníci' : 'surovina'}</td>
         <td class="td-ok"><select data-f="stav">${['OK', 'NOK', '?', 'ATESTY'].map(s =>
           `<option${(p.stav === s || (s === 'OK' && !['NOK', '?', 'ATESTY'].includes(p.stav))) ? ' selected' : ''}>${s}</option>`).join('')}</select></td>
@@ -660,7 +662,8 @@ td.td-del { width: 32px; }
       return { rid: +tr.dataset.rid, smazat: !!tr.dataset.smazat, nazev: tr.querySelector('.nazev-dod').textContent,
         druh: tr.dataset.druh || 'surovina', nw_kod: v('nw_kod')?.value.trim() || '', k2_kod: v('k2_kod')?.value.trim() || '',
         sekce: v('sekce')?.value || '', mj: v('mj')?.value || '', sarze: v('sarze').value.trim(), dmt: v('dmt').value,
-        bez_dmt: v('bez_dmt').checked, mnozstvi: parseFloat(v('mnozstvi').value) || 0, stav: v('stav').value };
+        bez_dmt: v('bez_dmt').checked, mnozstvi: parseFloat(v('mnozstvi').value) || 0, stav: v('stav').value,
+        baleni_kg: parseFloat(v('baleni_kg')?.value) || null };
     });
     const hlavicka = { dodavatel: $('n-dod').value.trim(), cislo: $('n-cislo').value.trim(), datum: $('n-datum').value,
       poznamka: $('n-pozn').value.trim(), ulozeni: $('n-ulozeni').value.trim() };
