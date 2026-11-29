@@ -662,6 +662,15 @@ window.NW_STRANKY = [
   "nazev_puvodni": "Podpisové řády"
  },
  {
+  "soubor": "navod-ukoly.html",
+  "skupina": "lide",
+  "ikona": "⏱️",
+  "nazev": "Úkoly ve výrobě — návod",
+  "popis": "Jak si vzít úkol, pauza, hotovo, potvrzení vedoucím; co se měří a kdo to vidí (k potvrzení v píchačce)",
+  "barva": "brown",
+  "v": "podpisove-rady.html"
+ },
+ {
   "soubor": "skoleni-dpp.html",
   "skupina": "lide",
   "ikona": "📝",
