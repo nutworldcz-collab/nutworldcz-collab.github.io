@@ -340,7 +340,8 @@ details.gift-prehled[open] > summary::before { content: "▾ "; }
 </div>
 
 <div class="tab-bar">
-  <button class="tab-btn active" id="btn-cz" onclick="showTab('cz',this)">🇨🇿 CZ</button>
+  <button class="tab-btn active" id="btn-cs" onclick="showTab('cs',this)" title="CZ + SK sečtené — stejný výrobek z obou e-shopů v jednom řádku, ať se nadělá najednou">🇨🇿+🇸🇰 Dohromady</button>
+  <button class="tab-btn" id="btn-cz" onclick="showTab('cz',this)">🇨🇿 CZ</button>
   <button class="tab-btn" id="btn-sk" onclick="showTab('sk',this)">🇸🇰 SK</button>
 </div>
 
@@ -359,7 +360,15 @@ details.gift-prehled[open] > summary::before { content: "▾ "; }
 
 <div id="darkovna-view" hidden></div>
 
-<div id="tab-cz" class="tab-content active">
+<div id="tab-cs" class="tab-content active">
+  <div class="shop-summary" id="cs-summary"></div>
+  <div id="cs-velke-objednavky"></div>
+  <div id="cs-darky-kombinovane"></div>
+  <div id="cs-sections"></div>
+  <div class="totals-bar" id="cs-total"></div>
+</div>
+
+<div id="tab-cz" class="tab-content">
   <div class="shop-summary" id="cz-summary"></div>
   <div id="cz-badge" style="padding:6px max(20px,env(safe-area-inset-left,0px));background:var(--bg);border-bottom:1px solid var(--border);font-size:11px;color:var(--fg3);display:none;align-items:center;gap:6px"></div>
   <div id="cz-velke-objednavky"></div>
@@ -712,7 +721,43 @@ function vuHtml(it, qty) {          // 📋 „🙋 Beru si“ + who is doing it
     gram: gm ? gm[1] + gm[2].toLowerCase() : '', ks: qty, dilna: it.is_gift ? 'darkovna' : 'balirna', sam: true};
   return NWUkoly.html(ref, NWUkoly.meta[ref], TODAY);
 }
+/* ── 🇨🇿+🇸🇰 Dohromady (Jan 2026-11-29: „propisují se k sobě CZ i SK, ať se to nadělá najednou?“): the same product from both
+   shops in one row — key = code without SKX and without the „G“ of „/50G“ (SKX4146/50G = 4146/50); SK-only items keep
+   their place. Built from the current CZ/SK data each time (after hiding Shoptet-finished orders). ── */
+// a bag for a gift and a doypack of the same nuts are different work (other packaging) → never merged together
+const csKey = it => (it.is_gift ? 'G:' : 'P:') + String(vuKod(it) || '').replace(/^SKX/i, '').replace(/(\/\d+)G\b/i, '$1').toUpperCase();
+function buildCS() {
+  const R = REPORT, cz = R.cz || {}, sk = R.sk || {};
+  const copy = it => ({...it, by_date: {...(it.by_date || {})}, _bd: undefined, cs_sk: 0});
+  const roz = (cz.rozklad || []).map(p => ({...p, groups: p.groups.map(g => ({...g, variants: g.variants.map(v => ({...v, items: v.items.map(copy)}))}))}));
+  const map = new Map();
+  roz.forEach(p => p.groups.forEach(g => g.variants.forEach(v => v.items.forEach(it => map.set(csKey(it), it)))));
+  const najdi = (arr, key, val, mk) => { let x = arr.find(a => a[key] === val); if (!x) { x = mk(); arr.push(x); } return x; };
+  (sk.rozklad || []).forEach(p => p.groups.forEach(g => g.variants.forEach(v => v.items.forEach(it => {
+    const t = map.get(csKey(it));
+    if (t) {
+      for (const [d, q] of Object.entries(it.by_date || {})) t.by_date[d] = (t.by_date[d] || 0) + q;
+      t.qty += it.qty; t.cs_sk += it.qty;
+    } else {
+      const P = najdi(roz, 'parent', p.parent, () => ({...p, groups: []}));
+      const G = najdi(P.groups, 'group', g.group, () => ({...g, variants: []}));
+      const V = najdi(G.variants, 'variant', v.variant, () => ({...v, items: []}));
+      const n = {...copy(it), cs_sk: it.qty}; V.items.push(n); map.set(csKey(it), n);
+    }
+  }))));
+  const dk = new Map();
+  [...(cz.darky_kombinovane || []), ...(sk.darky_kombinovane || [])].forEach(x => {
+    const k = String(x.gift_code).replace(/^SKX/i, ''), t = dk.get(k);
+    if (!t) dk.set(k, {...x, by_date: {...(x.by_date || {})}, _bd: undefined});
+    else { for (const [d, q] of Object.entries(x.by_date || {})) t.by_date[d] = (t.by_date[d] || 0) + q; t.qty += x.qty; }
+  });
+  return {...cz, rozklad: roz, darky_kombinovane: [...dk.values()], velke_objednavky: []};
+}
 function renderCurrentView(shopKey) {
+  if (shopKey === 'cs') { REPORT.cs = buildCS();
+    const sum = (REPORT.cs.rozklad || []).reduce((a, p) => a + p.groups.reduce((b, g) => b + g.variants.reduce((c, v) => c + v.items.reduce((d, it) => d + getQty(it, activeDate), 0), 0), 0), 0);
+    const el = document.getElementById('cs-summary');
+    if (el) el.innerHTML = `<div style="padding:8px 16px;font-size:13px;color:var(--fg2)">🇨🇿 + 🇸🇰 sečtené: <b>${sum.toLocaleString('cs-CZ')} ks</b> · stejné výrobky z obou e-shopů v jednom řádku (u řádku 🇸🇰 = kolik z toho je SK)</div>`; }
   const dk = activeView === 'darkovna';           // 🎁 Dárkovna = its own view over CZ + SK (Jan 2026-11-29)
   document.getElementById('darkovna-view').hidden = !dk;
   document.querySelectorAll('.tab-bar, .tab-content, .search-bar').forEach(el => el.style.display = dk ? 'none' : '');
@@ -723,6 +768,7 @@ function renderCurrentView(shopKey) {
   if (activeView === 'druh') renderSections(shopKey);
   else renderProcessView(shopKey);
   skladBadges(shopKey);
+  if (shopKey === 'sk') renderCurrentView('cs');
 }
 
 /* ── Sklad (sklad.html, náhled): finished stock next to every product (Jan 2026-11-29) ── */
@@ -909,7 +955,7 @@ async function renderDarkovna() {
 }
 function dkKdoDela(c, x) {   // who works on this bag right now (production tasks „🙋 Beru si“ on the balírna rows, vukoly.js)
   if (!window.NWUkoly || !NWUkoly.on()) return '';
-  const refs = ['cz', 'sk'].flatMap(sh => [`eshop:${sh}:${c.key}`, ...(x && x.slozky.length === 1
+  const refs = ['cz', 'sk', 'cs'].flatMap(sh => [`eshop:${sh}:${c.key}`, ...(x && x.slozky.length === 1
     ? [`eshop:${sh}:${x.kod}`, `eshop:${sh}:${kodVarianty({code: x.kod, name: x.nazev})}`] : [])]);
   const t = refs.flatMap(r => NWUkoly.byRef(r)).filter(u => ['bezi', 'pauza', 'zadano'].includes(u.stav));
   return t.map(u => `${u.stav === 'bezi' ? '▶' : u.stav === 'pauza' ? '⏸' : '📋'} <b>${String(u.osoba).split(' ')[0]}</b> ${u.ks} ks`).join(', ');
@@ -1125,7 +1171,7 @@ function makeProductRow(it, qty, color, giftSrc) {
     const grams  = gramsM ? parseInt(gramsM[1]) : 0;
     src = giftSrcHtml(giftSrc[`${it.code}:${grams}`], color);
   }
-  const giftBadge = it.is_gift ? ' <span class="gift-badge">🎁</span>' : '';
+  const giftBadge = (it.is_gift ? ' <span class="gift-badge">🎁</span>' : '') + (VU_SHOP === 'cs' && it.cs_sk ? ` <span class="sklad-badge nic" title="Z toho SK e-shop">🇸🇰 ${it.cs_sk}</span>` : '');
   if (src) {
     return `<div class="product-row ing-row" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" onclick="toggleDone('${vuKod(it)}')">
       <span class="done-check">✓</span>
