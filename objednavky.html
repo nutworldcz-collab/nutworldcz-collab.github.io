@@ -760,7 +760,7 @@ function dofasPolozky(shops) {
 function dofasDen() {
   if (!window.NWDofas || !NWDofas.on) return;
   const den = activeDate === 'all' ? 'všechny dny v přehledu' : new Date(activeDate).toLocaleDateString('cs-CZ');
-  NWDofas.open({ polozky: dofasPolozky(['cz', 'sk']), titulek: `Dofas na den — ${den} (CZ + SK)` });
+  NWDofas.open({ polozky: dofasPolozky(['cz', 'sk']), titulek: `Dofas na den — ${den} (CZ + SK)`, typ: 'hromadny' });
 }
 if (SKLAD_ON) document.addEventListener('DOMContentLoaded', () => { const b = document.getElementById('btn-dofas'); if (b) b.hidden = false; });
 
@@ -1291,6 +1291,7 @@ NWUkoly.load('eshop', () => { if (!REPORT) return; renderCurrentView('cz'); rend
   .then(d => { if (d && d.smi && REPORT) { renderCurrentView('cz'); renderCurrentView('sk'); applyDoneState(); } });
 </script>
 <script src="nw-asistent.js" defer></script>
+<script src="pracovnik-karta.js"></script>
 <script src="dofas-modal.js"></script>
 </body>
 </html>

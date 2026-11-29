@@ -467,16 +467,21 @@ async function drawDay() {
   const box = $('#den'); if (!box) return;
   const get = u => fetch(u, {credentials: 'same-origin', cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
   const d0 = new Date(), d1 = new Date(Date.now() + 864e5), f = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const [kal, pre] = await Promise.all([can('kalendar.html') ? get(`/api/nastenky/kalendar?od=${f(d0)}&do=${f(d1)}&moje=1`) : null,
-    can('nastenky.html') ? get('/api/nastenky/prehled') : null]);
+  const [kal, pre, dfq] = await Promise.all([can('kalendar.html') ? get(`/api/nastenky/kalendar?od=${f(d0)}&do=${f(d1)}&moje=1`) : null,
+    can('nastenky.html') ? get('/api/nastenky/prehled') : null, can('sklad.html') ? get('/api/sklad/dofasy?stav=ceka,castecne') : null]);
   const ud = ((kal && kal.udalosti) || []).slice(0, 5), today = f(d0);
   // same rule as the morning summary: the label-making column is left out (Jan 2026-11-27)
   const bez = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim() === 'tvorba stitku firmy';
   const moje = ((pre && pre.karty) || []).filter(k => k.moje && k.termin && !k.termin_hotovo && !bez(k.sloupec));
   const late = moje.filter(k => new Date(k.termin) < new Date()).length;
   const dnes = moje.filter(k => k.termin.slice(0, 10) === today).length;
-  if (!ud.length && !moje.length && !kal && !pre) return;
+  if (!ud.length && !moje.length && !kal && !pre && !dfq) return;
   let h = `<h2 class="sek">Můj den</h2>`;
+  // 🥜 dofas queue (skladník brings sacks; balírna sees what it sent) — Jan 2026-11-29
+  if (dfq) { const F = (dfq.pozadavky || []).slice().reverse(), kg = p => Object.values(p.zbyva || {}).reduce((a, v) => a + v, 0);
+    h += `<div class="card click" data-u="sklad.html#dofas"><div class="h">🥜 Dofas k vydání ${F.length ? `<span class="tag t-z">${F.length}</span>` : ''}</div>
+      ${F.slice(0, 4).map(p => `<div class="s"><b>${esc(p.id)}</b> · ${esc(p.pracovnik ? p.pracovnik.jmeno + (p.pracovnik.cislo ? ' (č. ' + p.pracovnik.cislo + ')' : '') : p.zadal)} · ${kg(p).toLocaleString('cs-CZ', {maximumFractionDigits: 1})} kg</div>`).join('')
+        || '<div class="s">Nic nečeká · ťukni pro nový dofas</div>'}${F.length > 4 ? `<div class="s">+ ${F.length - 4} dalších</div>` : ''}</div>`; }
   h += ud.map(u => `<div class="card click" data-u="kalendar.html#u=${esc(u.id)}"><span class="tag t-z">${u.od.slice(0, 10) === today ? 'Dnes' : 'Zítra'}${u.cely_den ? '' : ' · ' + esc(u.od.slice(11, 16))}</span>
     <div class="h" style="margin-top:4px">${esc(u.nazev)}</div>${u.misto ? `<div class="s">📍 ${esc(u.misto)}</div>` : ''}</div>`).join('');
   if (late || dnes) h += `<div class="card click" data-u="nastenky.html#moje"><div class="h">📋 Moje karty</div>

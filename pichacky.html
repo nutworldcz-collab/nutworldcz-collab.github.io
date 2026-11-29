@@ -1639,8 +1639,8 @@ async function saveVykSet(spusteno) {
 // ── 🪪 worker cards with QR ──
 let KART = [];
 const kartHtml = p => `<div class="nwk"><div class="q">${p.svg}</div><div class="t"><div class="b"><img src="/pwa/ikona-192.png" alt="">Nutworld</div>
-  <div><div class="n">${vEsc(p.jmeno)}</div><div class="r">${p.typ === 'brigadnik' ? 'Brigádník' : 'Zaměstnanec'}</div></div>
-  <div class="h">Moje kartička · ukaž ji vedoucímu při zadání úkolu</div></div><div class="pruh"></div></div>`;
+  <div><div class="n">${vEsc(p.jmeno)}</div><div class="r">${p.typ === 'brigadnik' ? 'Brigádník' : 'Zaměstnanec'}${p.cislo ? ` · <b style="font-size:1.25em">č. ${vEsc(p.cislo)}</b>` : ''}</div></div>
+  <div class="h">Moje kartička · úkoly a dofas (číslo nebo QR)</div></div><div class="pruh"></div></div>`;
 async function openKarticky() {
   document.getElementById('kart-overlay').hidden = false;
   const b = document.getElementById('kart-body'); b.textContent = 'Načítám…';
