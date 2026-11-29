@@ -1733,6 +1733,15 @@ function renderStejne(cards){
 let dkFilter='pripravene';
 function dkSetFilter(f){ dkFilter=f; render(); }
 function dkToggle(cid,pi){ const k=pKey(cid,pi,'dk'); progress[k]=!progress[k]; saveProg(); render(); }
+function dkKrabicka(prod){   // „do jaké krabičky“ (Jan 2026-11-29): box template of the gift + its parts from obaly-data.js
+  if(typeof NW_OBALY==='undefined'||typeof obProductKey!=='function') return '';
+  const bk=obProductKey(prod), S=bk&&NW_OBALY.sablony[bk];
+  const gr=prod.slozeni.map(c=>parseFloat(c.gram)||0);
+  const txt=S?S.nazev:(prod.slozeni.map(c=>c.obal).filter(Boolean)[0]||'');
+  if(!txt) return '<div style="margin:6px 10px;padding:8px 12px;border:1.5px dashed #f7ab31;border-radius:10px;font-size:13px">📦 Krabička na kartě neuvedená — zeptej se obchodníka</div>';
+  return `<div style="margin:6px 10px;padding:8px 12px;background:#fff8e6;border:1.5px solid #f7ab31;border-radius:10px;font-size:15px">📦 Do: <b style="font-size:17px">${vzEsc(txt)}</b>`+
+    (bk?`<div style="font-size:13px;margin-top:4px">${NW_OBALY.html(bk,gr.reduce((a,b)=>a+b,0),prod.ks,gr)}</div>`:'')+`</div>`;
+}
 function renderDarkovnaF(cards){
   const mc=document.getElementById('main-content');
   const items=[];
@@ -1759,6 +1768,7 @@ function renderDarkovnaF(cards){
     el.innerHTML=`<div class="ihdr"><div class="iname-wrap"><div class="iname">🎁 ${vzEsc(i.prod.nazev)}</div>
         <div class="ikod"><b>${vzEsc(i.card.firma)}</b> · ${i.prod.ks} ks · ${i.card.termin?terminBadge(i.card.termin):'bez termínu'}${i.card.url?` · <a href="${i.card.url}" target="_blank" rel="noopener" style="color:#83502e">karta ↗</a>`:''}</div></div>
         <div style="font-weight:800;color:${i.komplet?'#2d5a1b':i.vse?'#2d5a1b':'#b45309'}">${i.komplet?'🎁 hotovo':i.vse?'✅ komponenty jsou':`⏳ ${i.hotSacky}/${i.prod.slozeni.length}`}</div></div>`+
+      dkKrabicka(i.prod)+
       i.prod.slozeni.map((c,ci)=>{ const d=isDone(i.card.id,i.pi,ci);
         return `<div class="smes-comp-row" style="cursor:default;padding-left:14px${d?'':';opacity:.75'}"><div class="smes-comp-name">${d?'✅':'⏳'} ${vzEsc((c.kod&&typeof PROD_NAMES!=='undefined'&&PROD_NAMES[c.kod])||c.nazev)}${c.kod?`<span class="smes-comp-kod">kód ${vzEsc(c.kod)}</span>`:''}${c.obal?`<div class="comp-obal">🧰 ${vzEsc(c.obal)}</div>`:''}</div>
           <span class="smes-comp-gram">${vzEsc(c.gram||'')}</span><div class="smes-comp-kg">${d?'od balírny':'balírna dělá'}</div></div>`; }).join('')+

@@ -813,11 +813,14 @@ async function renderDarkovna() {
       const barva = hot ? '#a7e3bb' : ok ? '#6fa044' : cast ? '#f7ab31' : '#d9c9b8';
       return `<div class="dk-card" data-t="${h((x.kod + ' ' + x.nazev + ' ' + x.obal).toLowerCase())}" style="border:2px solid ${barva};border-radius:12px;padding:10px 14px;margin-bottom:10px;background:${hot ? '#f6fbf3' : '#fff'}">
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline">
-          <b style="font-size:16px">${h(x.nazev)}</b><span class="prod-code-inline">${h(x.kod)}</span><span class="sklad-badge nic">${h(x.obal)}</span>
+          <b style="font-size:16px">${h(x.nazev)}</b><span class="prod-code-inline">${h(x.kod)}</span>
           <span style="flex:1"></span>
           <span><b style="font-size:18px">${x.zbyva}</b> ks zbývá <span style="color:#a07850">(objednáno ${x.ks}${x.hotovo ? ', hotovo ' + x.hotovo : ''})</span></span>
           ${hot ? '<span class="sklad-badge ok">✓ hotovo</span>' : `<span class="sklad-badge ${ok ? 'ok' : cast ? 'cast' : 'nic'}">${ok ? '✓ komponenty jsou' : cast ? `komponenty na ${x.lze} ks` : '⏳ čeká na balírnu'}</span>`}
         </div>
+        <div style="background:#fff8e6;border:1.5px solid #f7ab31;border-radius:10px;padding:8px 12px;margin:8px 0;font-size:15px">
+          📦 Do: <b style="font-size:17px">${h(x.krabicka)}</b>${x.rozmery ? ` <span style="color:#a07850">${h(x.rozmery)} mm</span>` : ''}
+          ${(x.kompletace || []).length ? `<div style="font-size:13.5px;margin-top:3px">Dárkovna přidá na 1 ks: ${x.kompletace.map(c => `<b>${h(c.nazev)}</b>${c.ks !== 1 ? ' ' + c.ks + '×' : ''}`).join(' · ')}</div>` : ''}</div>
         <div style="font-size:14px;margin:6px 0">${x.rollup ? '<span style="color:#a07850">1 sáček podle druhu, který si zákazník vybral:</span> ' : ''}${x.slozky.map(c =>
           `<span style="display:inline-block;margin:2px 10px 2px 0">${c.predano >= c.na_kus * Math.max(x.zbyva, 1) && !x.rollup ? '✅' : c.predano > 0 ? '🟡' : '⏳'} ${h(c.nazev)} ${c.g} g <b>${c.predano}</b>${x.rollup ? '' : '/' + c.na_kus * x.zbyva}</span>`).join('')}</div>
         ${hot ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${window.NWUkoly && NWUkoly.on() ? dkUkol(x) : ''}
