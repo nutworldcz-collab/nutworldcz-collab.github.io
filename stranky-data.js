@@ -768,6 +768,14 @@ window.NW_STRANKY = [
   "popis": "Jednatelský přehled — obraty obchodníků po firmách, e-shop CZ+SK, reklamy, pohledávky, e-maily, úkoly, kalendář, rozvrh, poznámky (sloučeno s Já)"
  },
  {
+  "soubor": "schvalit.html",
+  "skupina": "jan",
+  "ikona": "✅",
+  "nazev": "Čeká na Jana",
+  "popis": "Jedna fronta všeho ke schválení — ceny, požadavky týmu, opravy štítků, e-maily dodavatelům (náhled), reálné normy; pravidla samoschválení",
+  "hlavni": 1
+ },
+ {
   "soubor": "ukoly.html",
   "skupina": "jan",
   "ikona": "✅",
