@@ -805,6 +805,7 @@ function skladBadges(shopKey) {
     const code = row.dataset.code, qty = +row.dataset.qty || 0;
     if (code.startsWith('giftslozka_')) return;
     predatBadge(row, code, qty);
+    stitekBadge(row, code, qty);
     // a bag of a gift (component „89“ = Mandle uzené 50 g) is not finished stock — only 📤 do dárkovny (Jan 2026-11-29)
     const darky = new Set(SKLAD_HOT._darky || []), base = code.replace(/^SKX/, '');
     if (row.querySelector('.gift-badge') && !darky.has(code) && !darky.has(base) && !darky.has(base.split('/')[0])) return;
@@ -886,6 +887,47 @@ async function vyrizenoStart() {
   setInterval(async () => { if (document.hidden) return; await vyrizenoNacti(); if (VYRIZ) vyrizPrekresli(); }, 5 * 60000);
 }
 function vyrizToggle() { VYRIZ_ON = !VYRIZ_ON; vyrizPrekresli(); }
+
+/* ── 🏷 Label with the production lot + DMT right from the order breakdown (Jan 2026-11-29) ── */
+const LOT_BTN = "display:inline-block;padding:11px 16px;border-radius:10px;font:800 15px 'Exo 2',sans-serif;text-decoration:none;";
+function lotOkno(j, nazev) {
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;background:rgba(40,20,5,.5);z-index:9998;display:flex;align-items:center;justify-content:center';
+  const dmt = j.dmt ? j.dmt.split('-').reverse().map(x => +x).join('. ') : '<span style="color:#b91c1c">neznámé — u surovin chybí DMT</span>';
+  const url = l => `/api/sklad/stitek_vyrobku?doklad=${encodeURIComponent(j.doklad)}${l === 'sk' ? '&jazyk=sk' : ''}`;
+  box.innerHTML = `<div style="background:#fff;color:#2a1a0e;color-scheme:light;border-radius:14px;padding:18px 20px;max-width:460px;width:92%;font-family:'Source Sans 3',Arial">
+    <div style="font-size:14px;color:#83502e">${nazev ? nazev.replace(/[<>&]/g, '') + ' · ' : ''}doklad ${j.doklad}</div>
+    <div style="border:3px solid #2d5a1b;border-radius:12px;padding:12px 16px;background:#f3faef;margin:10px 0">
+      <div style="font-size:13px;font-weight:700;color:#5c381f">Napiš na štítky (když netiskneš):</div>
+      <div style="font-family:'Exo 2',sans-serif;font-size:30px;font-weight:800;color:#2d5a1b">Šarže: ${j.sarze}</div>
+      <div style="font-family:'Exo 2',sans-serif;font-size:22px;font-weight:800;color:#5c381f">Min. trvanlivost do: ${dmt}</div></div>
+    ${(j.upozorneni || []).filter(x => !/nafasovaný/.test(x)).slice(0, 3).map(x => `<div style="font-size:12px;color:#b45309">⚠️ ${String(x).replace(/[<>&]/g, '')}</div>`).join('')}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      <a target="_blank" href="${url('cz')}" style="${LOT_BTN}background:#2d5a1b;color:#fff">🏷 Štítky CZ</a>
+      <a target="_blank" href="${url('sk')}" style="${LOT_BTN}background:#83502e;color:#fff">🏷 Štítky SK</a>
+      <button id="lot-x" style="${LOT_BTN}background:#f1e6da;color:#5c381f;border:0;margin-left:auto;cursor:pointer">Zavřít</button></div></div>`;
+  document.body.appendChild(box);
+  box.onclick = e => { if (e.target === box || e.target.id === 'lot-x') box.remove(); };
+}
+function stitekBadge(row, code, qty) {
+  if (row.querySelector('.lot-badge')) return;
+  const darky = new Set((SKLAD_HOT && SKLAD_HOT._darky) || []), base = code.replace(/^SKX/, '');
+  if (row.querySelector('.gift-badge') && !darky.has(code) && !darky.has(base) && !darky.has(base.split('/')[0])) return;   // a bag of a gift has no own label
+  const nm = (row.querySelector('.prod-name') || row).firstChild.textContent.trim();
+  const a = document.createElement('a'); a.className = 'sklad-badge nic lot-badge'; a.href = '#'; a.textContent = '🏷 štítek';
+  a.title = 'Štítek se šarží a DMT — z poslední výroby, nebo zapiš vyrobené kusy a dostaneš novou šarži';
+  a.onclick = async e => { e.preventDefault(); e.stopPropagation();
+    try {
+      const p = await (await fetch('/api/sklad/posledni_vyroba?kod=' + encodeURIComponent(code), {credentials: 'same-origin'})).json();
+      if (p.nalezeno && confirm(`${nm}\nPoslední výroba ${p.doklad} (${p.ks} ks): šarže ${p.sarze}.\n\nOK = štítek s touto šarží\nZrušit = zapsat novou výrobu`))
+        return lotOkno({doklad: p.doklad, sarze: p.sarze, dmt: p.dmt}, nm);
+      const ks = prompt(`${nm}\nKolik kusů je teď vyrobeno? (odepíší se suroviny, dostaneš šarži a DMT)`, qty); if (!ks || !(+ks)) return;
+      const r = await skPost('/api/sklad/vyroba', {kod: code, ks: +ks, ulozit: true});
+      lotOkno({doklad: r.doklad.cislo, sarze: r.sarze_vyrobku, dmt: r.dmt, upozorneni: [...(r.chybi || []), ...(r.upozorneni || [])]}, nm);
+      SKLAD_HOT = null; skladBadges('cz');
+    } catch (err) { alert(err.message); } };
+  (row.querySelector('.prod-name') || row).appendChild(a);
+}
 
 /* ── 🎁 Dárkovna: balírna hands over filled bags, dárkovna completes gifts (Jan 2026-11-29) ── */
 async function skPost(url, body) {
@@ -1013,6 +1055,7 @@ async function dkHotovo(x) {
   }
 }
 function dkDone(j) {
+  if (j.sarze && j.doklad) { lotOkno(j, '🎁 Dárek hotový'); renderDarkovna(); return; }
   const dmt = j.dmt ? j.dmt.split('-').reverse().map(x => +x).join('. ') : 'neznámé';
   alert(`✓ Hotovo${j.doklad ? ' — odepsáno, doklad ' + j.doklad : ''}` +
     (j.sarze ? `\n\n🏷 NAPIŠ NA ŠTÍTKY:\nŠarže: ${j.sarze}\nMin. trvanlivost do: ${dmt}\n(štítky s šarží: Sklad → 📍 Místa & bedny → pípni bednu)` : '') +
