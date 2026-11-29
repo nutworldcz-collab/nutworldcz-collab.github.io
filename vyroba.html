@@ -393,6 +393,7 @@ body{font-family:'Source Sans 3',Arial,sans-serif;background:#e8ddd4;color:#2a1a
       <button id="btn-firmy"  class="view-btn active" onclick="setView('firmy')">🏢 Firmy</button>
       <button id="btn-vyroba" class="view-btn"        onclick="setView('vyroba')">🔧 Výroba</button>
       <button id="btn-stejne" class="view-btn"        onclick="setView('stejne')">🎁 Stejné dárky</button>
+      <button id="btn-darkovna" class="view-btn"      onclick="setView('darkovna')" title="Dárky ke kompletaci — balírna odškrtne sáčky, dárkovna dárek zkompletuje">🎀 Dárkovna</button>
       <button id="btn-den"    class="view-btn"        onclick="setView('den')">📅 Plán dne</button>
       <button id="btn-vzorky" class="view-btn"        onclick="setView('vzorky')">🧪 Vzorky</button>
     </div>
@@ -757,6 +758,7 @@ function setView(v){
   document.getElementById('btn-firmy').classList.toggle('active',v==='firmy');
   document.getElementById('btn-vyroba').classList.toggle('active',v==='vyroba');
   document.getElementById('btn-stejne').classList.toggle('active',v==='stejne');
+  document.getElementById('btn-darkovna').classList.toggle('active',v==='darkovna');
   document.getElementById('btn-den').classList.toggle('active',v==='den');
   document.getElementById('btn-vzorky').classList.toggle('active',v==='vzorky');
   const isVz=v==='vzorky';
@@ -792,6 +794,7 @@ function render(){
   updateSummary(cards);
   if(activeView==='firmy') renderFirmy(cards);
   else if(activeView==='stejne') renderStejne(cards);
+  else if(activeView==='darkovna') renderDarkovnaF(cards);
   else if(activeView==='den') renderDen(cards);
   else renderVyroba(cards);
 }
@@ -1720,6 +1723,47 @@ function renderStejne(cards){
         `<div class="smes-comp-row${i.done?' done':''}" style="cursor:default;padding-left:14px${i.done?';opacity:.5;text-decoration:line-through':''}"><div class="smes-comp-name">${i.done?'✅ ':''}<b>${vzEsc(i.card.firma)}</b>`+
         `<span class="smes-comp-kod">${vzEsc(listName(i.card.idList))}</span>${i.card.url?` <a href="${i.card.url}" target="_blank" rel="noopener" style="font-size:11px;color:#83502e">karta ↗</a>`:''}</div>`+
         `<span class="smes-comp-gram">${i.card.termin?terminBadge(i.card.termin):'bez termínu'}</span><div class="smes-comp-kg">${i.prod.ks} ks</div></div>`).join('');
+    grid.appendChild(el);
+  });
+}
+
+/* ═══ 🎀 DÁRKOVNA · Firmy (Jan 2026-11-29): balírna fills and ticks the bags (Firmy / Výroba), the dárkovna sees which gifts
+   have all bags ready and completes them (box, ribbon, label) — „🎁 Zkompletováno“ = one shared tick per product
+   (key {karta}_p{produkt}_cdk, same shared data as all other ticks). Doypack-only products stay at the balírna. ═══ */
+let dkFilter='pripravene';
+function dkSetFilter(f){ dkFilter=f; render(); }
+function dkToggle(cid,pi){ const k=pKey(cid,pi,'dk'); progress[k]=!progress[k]; saveProg(); render(); }
+function renderDarkovnaF(cards){
+  const mc=document.getElementById('main-content');
+  const items=[];
+  cards.forEach(card=>card.produkty.forEach((prod,pi)=>{
+    if(prod.isSluzba||!prod.ks||!prod.slozeni.length) return;
+    const jenDoy=prod.slozeni.every(c=>!getDarkyKod(c)&&/doypack/i.test(c.obal||''));
+    if(jenDoy) return;                                              // plain doypacks = balírna only
+    const hotSacky=prod.slozeni.filter((_,ci)=>isDone(card.id,pi,ci)).length;
+    const komplet=!!progress[pKey(card.id,pi,'dk')];
+    items.push({card,prod,pi,hotSacky,vse:hotSacky===prod.slozeni.length,komplet});
+  }));
+  const F={pripravene:i=>!i.komplet&&i.vse, ceka:i=>!i.komplet&&!i.vse, hotove:i=>i.komplet, vse:()=>true};
+  const n=k=>items.filter(F[k]).length;
+  mc.innerHTML=`<div class="empty-state" style="padding:10px 14px;text-align:left;font-size:13px;color:#5c381f;margin-bottom:10px">
+    🎀 <b>Dárkovna</b> — dárky z firemních zakázek. Balírna odškrtne sáčky (🏢 Firmy / 🔧 Výroba), tady je vidět, kde jsou všechny komponenty, a dárkovna dá <b>🎁 Zkompletováno</b>.
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${[['pripravene','✅ Komponenty jsou'],['ceka','⏳ Čeká na balírnu'],['hotove','🎁 Zkompletované'],['vse','Vše']].map(([k,l])=>
+      `<button class="view-btn${dkFilter===k?' active':''}" onclick="dkSetFilter('${k}')">${l} (${n(k)})</button>`).join('')}</div></div>`;
+  const grid=document.createElement('div'); grid.className='vyroba-grid'; mc.appendChild(grid);
+  const L=items.filter(F[dkFilter]).sort((a,b)=>terminSort(a.card.termin,b.card.termin));
+  if(!L.length){ grid.innerHTML='<div class="empty-state">Nic v tomto výběru.</div>'; return; }
+  L.forEach(i=>{
+    const el=document.createElement('div'); el.className='icard';
+    el.style.borderColor=i.komplet?'#a7e3bb':i.vse?'#6fa044':i.hotSacky?'#f7ab31':'';
+    el.innerHTML=`<div class="ihdr"><div class="iname-wrap"><div class="iname">🎁 ${vzEsc(i.prod.nazev)}</div>
+        <div class="ikod"><b>${vzEsc(i.card.firma)}</b> · ${i.prod.ks} ks · ${i.card.termin?terminBadge(i.card.termin):'bez termínu'}${i.card.url?` · <a href="${i.card.url}" target="_blank" rel="noopener" style="color:#83502e">karta ↗</a>`:''}</div></div>
+        <div style="font-weight:800;color:${i.komplet?'#2d5a1b':i.vse?'#2d5a1b':'#b45309'}">${i.komplet?'🎁 hotovo':i.vse?'✅ komponenty jsou':`⏳ ${i.hotSacky}/${i.prod.slozeni.length}`}</div></div>`+
+      i.prod.slozeni.map((c,ci)=>{ const d=isDone(i.card.id,i.pi,ci);
+        return `<div class="smes-comp-row" style="cursor:default;padding-left:14px${d?'':';opacity:.75'}"><div class="smes-comp-name">${d?'✅':'⏳'} ${vzEsc((c.kod&&typeof PROD_NAMES!=='undefined'&&PROD_NAMES[c.kod])||c.nazev)}${c.kod?`<span class="smes-comp-kod">kód ${vzEsc(c.kod)}</span>`:''}${c.obal?`<div class="comp-obal">🧰 ${vzEsc(c.obal)}</div>`:''}</div>
+          <span class="smes-comp-gram">${vzEsc(c.gram||'')}</span><div class="smes-comp-kg">${d?'od balírny':'balírna dělá'}</div></div>`; }).join('')+
+      `<div style="padding:10px"><button class="view-btn${i.komplet?'':' active'}" style="font-size:15px;padding:10px 16px" onclick="dkToggle('${i.card.id}',${i.pi})">${i.komplet?'↩ Vrátit (není zkompletováno)':'🎁 Zkompletováno'}</button>
+        ${!i.vse&&!i.komplet?'<span style="font-size:12px;color:#a07850;margin-left:8px">jde i dřív, když sáčky má (balírna je nemusela odškrtnout)</span>':''}</div>`;
     grid.appendChild(el);
   });
 }
