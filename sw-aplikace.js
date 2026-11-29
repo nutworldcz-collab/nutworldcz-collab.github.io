@@ -2,7 +2,7 @@
 // Scope "/" so the tool pages opened from the app stay inside the installed app window,
 // but EVERY request outside the shell list passes straight to the network untouched
 // (login redirects of nw_auth, APIs, Trello, tool pages — nothing is cached or rewritten).
-const VERZE = 'nw-app-5';
+const VERZE = 'nw-app-6';
 const SHELL = ['/aplikace.html', '/stranky-data.js', '/pwa/aplikace.webmanifest',
   '/pwa/ikona-192.png', '/pwa/ikona-512.png', '/pwa/apple-touch-icon.png', '/pwa/favicon-64.png'];
 
@@ -59,6 +59,11 @@ self.addEventListener('fetch', e => {
     return;
   }
   if (r.method !== 'GET') return;
+  // logout: first send what waits from the offline time (the session is still valid), then let the logout page wipe the copy
+  if (u.origin === location.origin && u.pathname === '/_auth/logout') {
+    e.respondWith(Promise.race([flush().catch(() => {}), new Promise(ok => setTimeout(ok, 8000))]).then(() => caches.delete(OFF)).catch(() => {}).then(() => fetch(r)));
+    return;
+  }
   if (!SHELL.includes(u.pathname) && OFF_GET(u)) {
     e.respondWith(fetch(r).then(res => {
       if (res.ok && !res.redirected && res.type === 'basic') { const cp = res.clone(); caches.open(OFF).then(c => c.put(r, cp)); }
