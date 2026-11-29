@@ -258,6 +258,11 @@ details summary { cursor: pointer; }
   <div class="panel" id="p-kmen" hidden>
     <p class="muted" style="margin-bottom:10px">Všechno, co sklad potřebuje znát — bez K2. Kódy obalů jsou dál naše čísla (dnešní K2 kódy zůstávají jako kód položky).</p>
     <div id="km-msg"></div>
+    <h2>🥜 Originální balení surovin (dofas = celé balení)</h2>
+    <p class="muted">Po kolika kg surovinu přijímáme (pytel / karton). Dofas vydává vždy celá balení, co zbyde, zůstane na skladu balírny. Zdroj: <b>dodací list</b> = velikost napsaná v názvu položky na dokladu (např. „22,68kg“), <b>ručně</b> = zadané tady. ❔ = neznám — doplň (návrh = velikost, kterou jdou všechny dosavadní příjmy beze zbytku, jen nápověda).</p>
+    <div class="row"><input id="km-bal-q" placeholder="hledat surovinu" style="width:200px"><label class="muted"><input type="checkbox" id="km-bal-jen"> jen ❔ neznámé</label><span class="muted" id="km-bal-info"></span></div>
+    <div class="tbl" style="max-height:420px;overflow:auto"><table><thead><tr><th>Surovina</th><th>Balení kg</th><th>Zdroj</th></tr></thead><tbody id="tb-km-bal"></tbody></table></div>
+    <button class="btn ok" id="km-ulozit-bal" style="margin-top:10px">✓ Uložit balení</button>
     <h2>📦 Komponenty obalů → položka skladu</h2>
     <p class="muted">Čím se obal odepisuje. ❔ = zatím bez položky (stav neznám) — vyber z katalogu nebo založ vlastní níže.</p>
     <div class="tbl"><table><thead><tr><th>Komponenta</th><th>Název</th><th>Položka skladu</th><th></th></tr></thead><tbody id="tb-km-komp"></tbody></table></div>
@@ -907,11 +912,29 @@ details summary { cursor: pointer; }
         <span class="lots">${k.znamy ? esc((KM.obaly.find(o => o.kod === k.kod) || {}).nazev || '') : ''}</span></td>
       <td>${k.znamy ? '<span class="chip green">✓</span>' : '<span class="chip amb">❔</span>'}</td></tr>`).join('');
     $('tb-km-doy').innerHTML = KM.doypack.map(([g, c]) => doyRadek(g, c, ro)).join('');
+    kresliBal();
     $('tb-km-bez').innerHTML = KM.bez_receptury.map(b => `<tr><td><span class="kod">${esc(b.kod)}</span></td><td>${esc(b.nazev)}</td><td class="num">${fmt(b.ks, 0)}</td><td class="num">${b.objednavek}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">✓ Všechny objednané výrobky mají recepturu.</td></tr>';
     ['km-ulozit-komp', 'km-ulozit-doy', 'km-doy-plus', 'km-o-pridat'].forEach(id => $(id).disabled = !KM.upravy);
   };
   const doyRadek = (g, c, ro = '') => `<tr><td><input data-doy-g type="number" value="${esc(g)}" ${ro} style="width:100px;border:1.5px solid var(--border);border-radius:6px;padding:5px"></td>
     <td><input data-doy-k list="dl-obaly" value="${esc(c)}" ${ro} style="width:150px;border:1.5px solid var(--border);border-radius:6px;padding:5px"></td></tr>`;
+  function kresliBal() {
+    if (!KM) return;
+    const q = $('km-bal-q').value.trim().toLowerCase(), jen = $('km-bal-jen').checked, ro = KM.upravy ? '' : 'disabled';
+    const B = KM.baleni.filter(b => (!jen || b.kg == null) && (!q || (b.kod + ' ' + b.nazev).toLowerCase().includes(q)));
+    $('km-bal-info').textContent = `známé ${KM.baleni.filter(b => b.kg != null).length} / ${KM.baleni.length}`;
+    $('tb-km-bal').innerHTML = B.map(b => `<tr><td><span class="kod">${esc(b.kod)}</span> ${esc(b.nazev)}</td>
+      <td><input data-bal="${esc(b.kod)}" type="number" step="any" min="0" value="${b.zdroj === 'ručně' ? esc(b.kg) : ''}" placeholder="${b.kg != null ? esc(b.kg) : b.navrh ? 'návrh ' + b.navrh : '❔'}" ${ro}
+        style="width:110px;border:1.5px solid ${b.kg != null ? 'var(--border)' : 'var(--amber)'};border-radius:6px;padding:5px"> kg</td>
+      <td>${b.kg == null ? '<span class="chip amb">❔ neznám</span>' : b.zdroj === 'ručně' ? '<span class="chip">ručně</span>' : '<span class="chip green">dodací list</span>'}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">Nic.</td></tr>';
+    $('km-ulozit-bal').disabled = !KM.upravy;
+  }
+  $('km-bal-q').addEventListener('input', kresliBal); $('km-bal-jen').addEventListener('change', kresliBal);
+  $('km-ulozit-bal').onclick = async () => {
+    const baleni = {}; document.querySelectorAll('[data-bal]').forEach(i => { const b = KM.baleni.find(x => x.kod === i.dataset.bal);
+      if (i.value !== '' || (b && b.zdroj === 'ručně')) baleni[i.dataset.bal] = i.value === '' ? null : +i.value; });
+    try { await post('kmen', { baleni }); msg('km-msg', 'ok', '✓ Balení uložena — nové příjmy se rozdělí na celá balení.'); LOAD.kmen(); } catch (e) { msg('km-msg', 'err', esc(e.message)); }
+  };
   $('km-doy-plus').onclick = () => $('tb-km-doy').insertAdjacentHTML('beforeend', doyRadek('', ''));
   $('km-ulozit-komp').onclick = async () => {
     const komp = {}; document.querySelectorAll('[data-komp]').forEach(i => komp[i.dataset.komp] = i.value.trim());
