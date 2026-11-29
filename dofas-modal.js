@@ -1,6 +1,7 @@
 /* dofas-modal.js — „🥜 Dofas“ window (raw materials → packing room) for objednavky.html and other pages.
-   NWDofas.open({polozky: {kod: ks}, titulek}) → server /api/sklad/dofas computes kg − what lies on the packing room
-   → whole sacks FEFO; scan sacks → /api/sklad/premistit. Server only (sklad, Jan 2026-11-29). */
+   NWDofas.open({polozky: {kod: ks}, titulek, typ}) → server /api/sklad/dofas computes kg − what lies on the packing room;
+   „📤 Odeslat skladníkovi“ → /api/sklad/dofas/pozadavek (with the worker number from the 🪪 card) → skladník's queue
+   in the app (sklad.html#dofas), who scans the sacks there. Server only (sklad, Jan 2026-11-29). */
 (() => {
   if (/github\.io$/.test(location.hostname)) { window.NWDofas = { on: false, open() {} }; return; }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31,61 +32,98 @@
   document.head.appendChild(css);
 
   let S = null;
-  async function open({ polozky, titulek = 'Dofas', odecist_hotove = true }) {
+  async function open({ polozky, titulek = 'Dofas', odecist_hotove = true, typ = 'jednotlivy' }) {
     close();
     const bg = document.createElement('div'); bg.className = 'nwdf-bg';
     bg.innerHTML = `<div class="nwdf"><div class="nwdf-h"><b>🥜 ${esc(titulek)}</b><button title="Zavřít">✕</button></div><div class="nwdf-b"><p class="nwdf-muted">Počítám…</p></div></div>`;
     bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('.nwdf-h button')) close(); });
     document.body.appendChild(bg);
-    S = { bg, vz: new Set(), data: null, polozky, titulek, odecist_hotove, msg: '' };
+    S = { bg, data: null, polozky, titulek, odecist_hotove, typ, msg: '', prac: (() => { const k = window.NWKarta && NWKarta.get(); return k ? String(k.cislo || k.jmeno) : ''; })(), pozn: '', kam: 'BALIRNA', vse: null, vyb: null };
     await load();
   }
+  // which products: all (default) or only ticked ones — Jan 2026-11-29 „dofasovat vše nebo jen některé produkty“
+  const vsechnyVybrane = () => !S.vse || S.vyb.size === S.vse.length;
+  const aktPolozky = () => vsechnyVybrane() ? S.polozky : Object.fromEntries(S.vse.filter(x => S.vyb.has(x.kod)).map(x => [x.kod, x.ks]));
+  const aktOdecist = () => vsechnyVybrane() ? S.odecist_hotove : false;   // subset uses already-netted ks
   async function load() {
+    const b = S.bg.querySelector('.nwdf-b');
+    if (S.vse && !S.vyb.size) { S.data = { radky: [], vyrobit: [], bez_receptury: [] }; return draw(); }
     try {
       const r = await fetch('/api/sklad/dofas', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ polozky: S.polozky, odecist_hotove: S.odecist_hotove }) });
+        body: JSON.stringify({ polozky: aktPolozky(), odecist_hotove: aktOdecist() }) });
       const j = await r.json(); if (!r.ok) throw new Error(j.chyba || r.status); S.data = j;
-    } catch (e) { S.bg.querySelector('.nwdf-b').innerHTML = `<div class="nwdf-msg err">${esc(e.message)}</div>`; return; }
+    } catch (e) { (b.querySelector('#nwdf-main') || b).innerHTML = `<div class="nwdf-msg err">${esc(e.message)}</div>`; return; }
+    if (!S.vse) { S.vse = S.data.vyrobit.slice().sort((a, b) => a.nazev.localeCompare(b.nazev, 'cs')); S.vyb = new Set(S.vse.map(x => x.kod)); kresliVyber(); }
     draw();
   }
-  const navrh = () => new Set(S.data.radky.flatMap(r => r.pytle.map(p => p.jednotka)));
-  function draw() {
-    const d = S.data, R = d.radky.filter(r => r.potreba > 0).sort((a, b) => (b.pytle.length > 0) - (a.pytle.length > 0) || a.nazev.localeCompare(b.nazev, 'cs'));
-    const pytlu = R.reduce((a, r) => a + r.pytle.length, 0), kg = R.reduce((a, r) => a + r.potreba, 0);
+  let T;
+  const prepocitej = () => { clearTimeout(T); infoVyber(); T = setTimeout(load, 450); };
+  function infoVyber() { const i = S.bg.querySelector('#nwdf-vinfo'); if (i) i.textContent = vsechnyVybrane() ? `vše (${S.vse.length})` : `vybráno ${S.vyb.size} z ${S.vse.length}`; }
+  function kresliVyber() {
     const b = S.bg.querySelector('.nwdf-b');
-    b.innerHTML = `<p class="nwdf-muted" style="margin-bottom:8px">Vyrobit <b>${d.vyrobit.length}</b> výrobků (objednáno − hotové ve skladu) · surovin <b>${R.length}</b> · <b>${fmt(kg, 1)} kg</b> · vydat <b>${pytlu}</b> pytlů.
-      Pytel se jen přesune na balírnu, odepíše se až při výrobě. <a href="/sklad.html" target="_blank" style="color:#83502e">Sklad →</a></p>
+    b.innerHTML = `<details id="nwdf-vyb" style="border:1.5px solid #e8d6c0;border-radius:10px;padding:8px 12px;margin-bottom:10px"${S.vse.length <= 8 ? ' open' : ''}>
+      <summary style="cursor:pointer;font-weight:700;color:#5c381f">Které výrobky dofasovat: <span id="nwdf-vinfo"></span></summary>
+      <div class="nwdf-row" style="margin:8px 0 6px"><input id="nwdf-vq" placeholder="hledat kód / název" style="width:220px">
+        <button class="nwdf-btn" data-v="vse" style="background:#83502e">☑ Dofasovat vše</button><button class="nwdf-btn" data-v="nic" style="background:#a07850">☐ Nic</button>
+        <span class="nwdf-muted">Zaškrtni jen to, co se teď bude dělat · „jen tento“ = dofas pro jeden výrobek</span></div>
+      <div style="max-height:260px;overflow:auto"><table><tbody>${S.vse.map(x => `<tr data-k="${esc(x.kod)}" data-t="${esc((x.kod + ' ' + x.nazev).toLowerCase())}">
+        <td style="width:26px"><input type="checkbox" checked></td><td><span class="k">${esc(x.kod)}</span> ${esc(x.nazev)}</td><td class="num"><b>${x.ks}</b> ks</td>
+        <td class="num"><a href="#" data-jen style="color:#83502e;font-size:12px">jen tento</a></td></tr>`).join('')}</tbody></table></div></details>
+      <div id="nwdf-main"></div>`;
+    infoVyber();
+    const V = b.querySelector('#nwdf-vyb'), sync = () => V.querySelectorAll('tr[data-k]').forEach(tr => tr.querySelector('input').checked = S.vyb.has(tr.dataset.k));
+    V.addEventListener('change', e => { const tr = e.target.closest('tr[data-k]'); if (!tr) return; e.target.checked ? S.vyb.add(tr.dataset.k) : S.vyb.delete(tr.dataset.k); prepocitej(); });
+    V.addEventListener('click', e => {
+      const v = e.target.closest('[data-v]'), j = e.target.closest('[data-jen]');
+      if (v) { e.preventDefault(); const vid = [...V.querySelectorAll('tr[data-k]')].filter(tr => !tr.hidden).map(tr => tr.dataset.k);
+        vid.forEach(k => v.dataset.v === 'vse' ? S.vyb.add(k) : S.vyb.delete(k)); sync(); prepocitej(); }
+      if (j) { e.preventDefault(); S.vyb = new Set([j.closest('tr').dataset.k]); sync(); prepocitej(); }
+    });
+    V.querySelector('#nwdf-vq').addEventListener('input', e => { const q = e.target.value.trim().toLowerCase(); V.querySelectorAll('tr[data-k]').forEach(tr => tr.hidden = q && !tr.dataset.t.includes(q)); });
+  }
+  function draw() {
+    const d = S.data, R = d.radky.filter(r => r.potreba > 0).sort((a, b) => a.nazev.localeCompare(b.nazev, 'cs'));
+    const fas = r => Math.max(r.potreba - r.na_balirne, 0), kg = R.reduce((a, r) => a + fas(r), 0), maly = S.typ !== 'hromadny';
+    const b = S.bg.querySelector('#nwdf-main') || S.bg.querySelector('.nwdf-b');
+    b.innerHTML = `<p class="nwdf-muted" style="margin-bottom:8px">Vyrobit <b>${d.vyrobit.length}</b> výrobků (objednáno − hotové ve skladu) · surovin <b>${R.filter(r => fas(r) > 0).length}</b> · fasovat <b>${fmt(kg, 1)} kg</b>.
+      Odešle se skladníkovi do aplikace, ten přinese pytle. <a href="/sklad.html#dofas" target="_blank" style="color:#83502e">Fronta dofasů →</a></p>
       ${d.bez_receptury.length ? `<div class="nwdf-msg warn">Bez receptury (suroviny nespočítám): ${d.bez_receptury.slice(0, 12).map(x => `<span class="k">${esc(x.kod)}</span> ${x.ks}×`).join(', ')}${d.bez_receptury.length > 12 ? ' …' : ''}</div>` : ''}
-      <div class="nwdf-row"><div><label>Pípni pytel</label><input class="scan" id="nwdf-scan" autocomplete="off" placeholder="P000045"></div>
-        <div><label>Kam</label><select id="nwdf-kam"><option value="BALIRNA">🏭 Balírna</option><option value="DARKOVNA">🎁 Dárkovna</option></select></div>
-        <div><label>Pro koho</label><input id="nwdf-pro" placeholder="balířka / linka" style="width:160px" value="${esc(S.pro || '')}"></div>
-        <button class="nwdf-btn" id="nwdf-vydat" ${S.vz.size ? '' : 'disabled'}>✓ Vydat napípané (${S.vz.size}/${pytlu})</button></div>
+      <div class="nwdf-row"><div><label>Číslo pracovníka${maly ? '' : ' (nepovinné)'} — nebo pípni kartičku 🪪</label><input class="scan" id="nwdf-prac" autocomplete="off" placeholder="101" value="${esc(S.prac)}"></div>
+        <div id="nwdf-jm" style="padding-bottom:10px;font-size:14px"></div>
+        <div><label>Kam</label><select id="nwdf-kam"><option value="BALIRNA">🏭 Balírna</option><option value="DARKOVNA"${S.kam === 'DARKOVNA' ? ' selected' : ''}>🎁 Dárkovna</option></select></div>
+        <div><label>Poznámka</label><input id="nwdf-pozn" placeholder="linka, spěchá…" style="width:170px" value="${esc(S.pozn)}"></div>
+        <button class="nwdf-btn" id="nwdf-send" ${kg > 0 ? '' : 'disabled'}>📤 Odeslat skladníkovi${vsechnyVybrane() ? '' : ` (${S.vyb.size} výr.)`}</button></div>
       <div id="nwdf-msg">${S.msg}</div>
-      <div style="overflow-x:auto"><table><thead><tr><th>Surovina</th><th class="num">Potřeba kg</th><th class="num">Na balírně</th><th>Pytle (kde · pytel · kg · šarže · DMT)</th><th class="num">Chybí kg</th></tr></thead><tbody>` +
-      (R.map(r => `<tr><td><span class="k">${esc(r.kod)}</span> ${esc(r.nazev)}</td><td class="num"><b>${fmt(r.potreba)}</b></td><td class="num">${r.na_balirne ? fmt(r.na_balirne) : '<span class="nwdf-muted">0</span>'}</td>
-        <td>${r.pytle.map(p => `<div${S.vz.has(p.jednotka) ? ' style="background:#edf7f0;border-radius:6px"' : ''}>${S.vz.has(p.jednotka) ? '✅' : '☐'} <span class="k m">${esc(p.misto)}</span> <span class="k j">${esc(p.jednotka)}</span> <b>${fmt(p.kg)} kg</b> <span class="nwdf-muted">${esc(p.sarze)}</span> <span style="${dmtCls(p.dmt)}">${fdate(p.dmt)}</span></div>`).join('')
-          || (r.chybi ? '' : '<span style="color:#2d5a1b;font-weight:700">✓ stačí, co je na balírně</span>')}</td>
+      <div style="overflow-x:auto;max-height:55vh"><table><thead><tr><th>Surovina</th><th class="num">Potřeba kg</th><th class="num">Už na balírně</th><th class="num">Fasovat kg</th><th class="num">Ve skladu chybí</th></tr></thead><tbody>` +
+      (R.map(r => `<tr><td><span class="k">${esc(r.kod)}</span> ${esc(r.nazev)}</td><td class="num">${fmt(r.potreba)}</td><td class="num">${r.na_balirne ? fmt(r.na_balirne) : '<span class="nwdf-muted">0</span>'}</td>
+        <td class="num">${fas(r) > 0 ? '<b>' + fmt(fas(r)) + '</b>' : '<span style="color:#2d5a1b;font-weight:700">✓ stačí</span>'}</td>
         <td class="num" style="${r.chybi ? 'color:#b91c1c;font-weight:700' : ''}">${r.chybi ? fmt(r.chybi) : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="nwdf-muted">Nic není potřeba — všechno je vyrobené.</td></tr>') +
       `</tbody></table></div>`;
-    const s = b.querySelector('#nwdf-scan'); if (matchMedia('(min-width: 700px)').matches) s.focus();
-    s.addEventListener('keydown', e => {
-      if (e.key !== 'Enter') return; e.preventDefault(); const j = s.value.trim().toUpperCase(); s.value = '';
-      if (!/^P\d{6}$/.test(j)) { beep(false); S.msg = `<div class="nwdf-msg err">„${esc(j)}“ není pytel (P……).</div>`; flash(); return draw(); }
-      if (!navrh().has(j) && !confirm(`Pytel ${j} není v návrhu (jiný pytel / delší DMT). Přesto vydat?`)) { beep(false); return; }
-      S.vz.add(j); S.msg = ''; beep(true); S.pro = b.querySelector('#nwdf-pro').value; draw();
-    });
-    b.querySelector('#nwdf-vydat').onclick = vydat;
+    const pr = b.querySelector('#nwdf-prac'), jm = b.querySelector('#nwdf-jm');
+    if (matchMedia('(min-width: 700px)').matches && !S.fokus) { pr.focus(); S.fokus = 1; }
+    let t; const hledej = async () => { const v = pr.value.trim(); if (!v) { jm.textContent = ''; return; }
+      try { const r = await fetch('/api/sklad/pracovnik?q=' + encodeURIComponent(v), { credentials: 'same-origin' }).then(r => r.json());
+        jm.innerHTML = r.pracovnik ? `✅ <b>${esc(r.pracovnik.jmeno)}</b>` : '<span style="color:#b91c1c">neznámé číslo</span>';
+        if (r.pracovnik && /pk[\w-]{8}/.test(v)) pr.value = r.pracovnik.cislo || r.pracovnik.jmeno; } catch (e) {} };
+    pr.addEventListener('input', () => { clearTimeout(t); t = setTimeout(hledej, 250); });
+    pr.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); hledej(); } });
+    if (pr.value) hledej();
+    b.querySelector('#nwdf-send').onclick = odeslat;
   }
-  function flash() { const n = S.bg.querySelector('.nwdf'); n.classList.remove('nwdf-flash'); void n.offsetWidth; n.classList.add('nwdf-flash'); }
-  async function vydat() {
-    const b = S.bg.querySelector('.nwdf-b'), kam = b.querySelector('#nwdf-kam').value, pro = b.querySelector('#nwdf-pro').value.trim();
-    S.pro = pro;
+  async function odeslat() {
+    const b = S.bg.querySelector('#nwdf-main') || S.bg.querySelector('.nwdf-b');
+    S.prac = b.querySelector('#nwdf-prac').value.trim(); S.kam = b.querySelector('#nwdf-kam').value; S.pozn = b.querySelector('#nwdf-pozn').value.trim();
     try {
-      const r = await fetch('/api/sklad/premistit', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ jednotky: [...S.vz], misto: kam, pozn: 'Dofas' + (pro ? ' pro ' + pro : '') + ' · ' + S.titulek.slice(0, 40) }) });
+      const r = await fetch('/api/sklad/dofas/pozadavek', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ polozky: aktPolozky(), odecist_hotove: aktOdecist(), typ: S.typ,
+          titulek: (S.titulek + (vsechnyVybrane() ? '' : ` — ${S.vyb.size} výrobků`)).slice(0, 80), pracovnik: S.prac, kam: S.kam, pozn: S.pozn }) });
       const j = await r.json(); if (!r.ok) throw new Error(j.chyba || r.status);
-      beep(true); S.msg = `<div class="nwdf-msg ok">✓ Vydáno ${j.presuny.length} pytlů${j.doklad ? ' — doklad <b>' + esc(j.doklad.cislo) + '</b>' : ''}.</div>`; S.vz.clear(); await load();
-    } catch (e) { S.msg = `<div class="nwdf-msg err">${esc(e.message)}</div>`; draw(); }
+      beep(true); const kg = Object.values(j.pozadavek.chce).reduce((a, v) => a + v, 0);
+      S.bg.querySelector('.nwdf-b').innerHTML = `<div class="nwdf-msg ok" style="font-size:16px">✓ Odesláno skladníkovi — <b>${esc(j.pozadavek.id)}</b>${j.pozadavek.pracovnik ? ' pro <b>' + esc(j.pozadavek.pracovnik.jmeno) + '</b>' : ''} · ${fmt(kg, 1)} kg.<br>
+        <span class="nwdf-muted">Skladník to má v aplikaci; stav a kdo co fasoval: <a href="/sklad.html#dofas=${esc(j.pozadavek.id)}" target="_blank" style="color:#83502e">${esc(j.pozadavek.id)} →</a></span></div>
+        <button class="nwdf-btn" id="nwdf-ok" style="margin-top:8px">Zavřít</button>`;
+      S.bg.querySelector('#nwdf-ok').onclick = close;
+    } catch (e) { beep(false); S.msg = `<div class="nwdf-msg err">${esc(e.message)}</div>`; draw(); }
   }
   function close() { if (S && S.bg) S.bg.remove(); S = null; }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && S) close(); });

@@ -159,23 +159,36 @@ details summary { cursor: pointer; }
 
   <!-- DOFAS -->
   <div class="panel" id="p-dofas" hidden>
-    <p class="muted" style="margin-bottom:10px">Výdej surovin na balírnu podle plánu: systém spočítá, kolik kg je potřeba, odečte to, co už na balírně leží, a řekne, <b>které pytle</b> z kterého regálu vzít (nejkratší DMT první). Skladník pípne pytle → <b>✓ Vydat</b>. Nic se neváží ani nepřepisuje — pytel jen změní místo, odepíše se až při výrobě.</p>
-    <details id="df-vyber" style="margin-bottom:10px"><summary><b>Pro které výrobky</b> <span class="muted" id="df-vyber-info">(vše z plánu)</span></summary>
-      <div class="tbl" style="max-height:320px;overflow:auto;margin-top:8px"><table><tbody id="tb-df-vyber"></tbody></table></div>
-      <div class="row" style="margin-top:8px"><button class="btn lite" id="df-spocitat">↻ Spočítat pro vybrané</button><button class="btn lite" id="df-vse">Vše z plánu</button></div></details>
-    <div class="row" style="background:var(--brown-soft);border-radius:10px;padding:8px 10px">
-      <div class="f"><label>Jednotlivě — kód výrobku</label><input id="df-1kod" autocomplete="off" placeholder="110/200" style="width:150px"></div>
-      <div class="f"><label>Kusů</label><input id="df-1ks" type="number" min="1" value="1" style="width:90px"></div>
-      <button class="btn lite" id="df-1go">🥜 Dofas jen pro tento</button>
-      <span class="muted" id="df-rezim">Režim: celý plán</span></div>
-    <div class="row">
-      <div class="f"><label>Pípni pytel</label><input id="df-scan" class="scan" autocomplete="off" placeholder="P000045"></div>
-      <div class="f"><label>Kam</label><select id="df-kam"><option value="BALIRNA">🏭 Balírna</option><option value="DARKOVNA">🎁 Dárkovna</option></select></div>
-      <div class="f"><label>Pro koho (nepovinné)</label><input id="df-pro" placeholder="jméno balířky / linka" style="width:190px"></div>
-      <button class="btn ok" id="df-vydat" disabled>✓ Vydat napípané</button>
-    </div>
-    <div id="df-msg"></div>
-    <div class="tbl"><table><thead><tr><th>Surovina</th><th class="num">Potřeba kg</th><th class="num">Už na balírně</th><th>Pytle k vydání (kde · pytel · kg · DMT)</th><th class="num">Chybí kg</th></tr></thead><tbody id="tb-df"></tbody></table></div>
+    <p class="muted" style="margin-bottom:10px">Dofas = suroviny ze skladu na balírnu. <b>Balírna objedná</b> (tady, v objednávkách nebo v aplikaci) → <b>skladník</b> to má v aplikaci ve frontě, přinese pytle, pípne je → <b>✓ Vydat</b>. U každého dofasu je vidět, kdo si co fasoval. Pytel jen změní místo, odepíše se až při 🏭 Vyrobeno.</p>
+    <h2 style="margin-top:0">📥 Čeká na vydání <span class="chip" id="df-n">0</span></h2>
+    <div id="df-fronta"><p class="muted">Načítám…</p></div>
+    <div id="df-detail" hidden></div>
+
+    <details id="df-novy" style="margin-top:14px"><summary><h2 style="display:inline">➕ Nový dofas</h2></summary>
+      <div class="row" style="margin-top:8px">
+        <div class="f"><label>Číslo pracovníka (nebo pípni kartičku 🪪)</label><input id="df-prac" class="scan" autocomplete="off" placeholder="101" style="width:200px"></div>
+        <span id="df-prac-jm" class="muted" style="align-self:center"></span>
+        <div class="f"><label>Kam</label><select id="df-kam"><option value="BALIRNA">🏭 Balírna</option><option value="DARKOVNA">🎁 Dárkovna</option></select></div>
+        <div class="f" style="flex:1 1 200px"><label>Poznámka (nepovinné)</label><input id="df-pozn" placeholder="linka, spěchá…" style="width:100%"></div></div>
+      <div class="row" style="background:var(--brown-soft);border-radius:10px;padding:8px 10px">
+        <div class="f"><label>Malý dofas — výrobek</label><input id="df-1kod" autocomplete="off" placeholder="110/200" style="width:140px"></div>
+        <div class="f"><label>Kusů</label><input id="df-1ks" type="number" min="1" value="1" style="width:80px"></div>
+        <span class="muted" style="align-self:center">nebo</span>
+        <div class="f"><label>Surovina (kód)</label><input id="df-skod" autocomplete="off" placeholder="110" style="width:110px"></div>
+        <div class="f"><label>kg</label><input id="df-skg" type="number" min="0" step="any" style="width:80px"></div>
+        <button class="btn lite" id="df-1go">Spočítat</button></div>
+      <details id="df-vyber" style="margin-bottom:10px"><summary><b>🌊 Hromadný dofas z plánu</b> <span class="muted" id="df-vyber-info">(vše z plánu)</span></summary>
+        <div class="tbl" style="max-height:320px;overflow:auto;margin-top:8px"><table><tbody id="tb-df-vyber"></tbody></table></div>
+        <div class="row" style="margin-top:8px"><button class="btn lite" id="df-spocitat">↻ Spočítat pro vybrané</button><button class="btn lite" id="df-vse">Vše z plánu</button></div></details>
+      <div class="row"><span class="muted" id="df-rezim"></span><button class="btn ok" id="df-odeslat" disabled>📤 Odeslat skladníkovi</button></div>
+      <div id="df-msg"></div>
+      <div class="tbl"><table><thead><tr><th>Surovina</th><th class="num">Potřeba kg</th><th class="num">Už na balírně</th><th class="num">Fasovat kg</th><th class="num">Ve skladu chybí</th></tr></thead><tbody id="tb-df"></tbody></table></div>
+    </details>
+
+    <h2 style="margin-top:16px">📜 Kdo si co fasoval</h2>
+    <div class="row"><div class="f"><label>Pracovník (číslo / jméno)</label><input id="df-hq" autocomplete="off" placeholder="vše" style="width:180px"></div>
+      <div class="f"><label>Stav</label><select id="df-hs"><option value="">vše</option><option value="vydano">vydané</option><option value="ceka,castecne">čeká</option><option value="zruseno">zrušené</option></select></div></div>
+    <div class="tbl"><table><thead><tr><th>Kdy</th><th>Dofas</th><th>Pracovník</th><th>Co (kg)</th><th class="num">Pytlů</th><th>Poslal → vydal</th><th>Stav</th></tr></thead><tbody id="tb-df-hist"></tbody></table></div>
   </div>
 
   <!-- VYCHYSTAT -->
@@ -704,55 +717,134 @@ details summary { cursor: pointer; }
     if (matchMedia('(min-width: 700px)').matches) $('bl-q').focus();
   }
 
-  // ---------- DOFAS (raw materials → packing room)
-  let DF = null; const DFK = new Set(), DFVYB = new Set();
+  // ---------- DOFAS (request queue: balírna orders → skladník issues; who took what)
+  let DF = null, DFQ = null, DFDET = null, DFREQ = null; const DFK = new Set(), DFVYB = new Set();
+  const STAV_DF = { ceka: '<span class="chip amb">čeká</span>', castecne: '<span class="chip amb">částečně</span>', vydano: '<span class="chip green">vydáno</span>', zruseno: '<span class="chip">zrušeno</span>' };
+  const kdoDf = p => p.pracovnik ? `<b>${esc(p.pracovnik.jmeno)}</b>${p.pracovnik.cislo ? ` <span class="kod">č. ${esc(p.pracovnik.cislo)}</span>` : ''}` : `<span class="muted">${esc(p.zadal)}</span>`;
+  const ft = t => t ? new Date(t).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+  const sumKg = o => Object.values(o || {}).reduce((a, v) => a + v, 0);
   LOAD.dofas = async () => {
+    try { DFQ = await get('dofasy'); } catch (e) { $('df-fronta').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; return; }
+    const F = DFQ.pozadavky.filter(p => p.stav === 'ceka' || p.stav === 'castecne').reverse();   // oldest first
+    $('df-n').textContent = F.length;
+    $('df-fronta').innerHTML = F.map(p => `<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;border:1.5px solid #e8d6c0;border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer" data-df="${esc(p.id)}">
+        <b style="font-family:'Exo 2'">${esc(p.id)}</b> ${p.typ === 'hromadny' ? '<span class="chip">🌊 hromadný</span>' : '<span class="chip">👤 malý</span>'} ${STAV_DF[p.stav]}
+        <span>${kdoDf(p)}</span><span class="muted">${ft(p.cas)} · → ${esc(ZONY[p.kam] || p.kam)}</span>
+        <span style="flex:1"><b>${fmt(sumKg(p.zbyva), 1)} kg</b> · ${Object.keys(p.zbyva).length} surovin${p.titulek ? ' · ' + esc(p.titulek) : ''}${p.pozn ? ' · <i>' + esc(p.pozn) + '</i>' : ''}</span>
+        <button class="btn ok">Vydat →</button></div>`).join('') || '<p class="muted">Nic nečeká. 🐿️</p>';
+    kresliHist();
+    const h = location.hash.match(/dofas=(DF\d+)/); if (h && !DFDET) otevriDf(h[1]);
+  };
+  $('df-fronta').addEventListener('click', e => { const c = e.target.closest('[data-df]'); if (c) otevriDf(c.dataset.df); });
+  function kresliHist() {
+    if (!DFQ) return;
+    const q = $('df-hq').value.trim().toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, ''), st = $('df-hs').value.split(',').filter(Boolean);
+    const R = DFQ.pozadavky.filter(p => (!st.length || st.includes(p.stav)) && (!q || String(p.pracovnik?.cislo || '') === q
+      || String(p.pracovnik?.jmeno || p.zadal).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').includes(q)));
+    $('tb-df-hist').innerHTML = R.slice(0, 200).map(p => {
+      const co = Object.keys(p.vydano_kg).length ? p.vydano_kg : p.chce;
+      return `<tr data-df="${esc(p.id)}" style="cursor:pointer"><td class="muted">${ft(p.cas)}</td><td><b>${esc(p.id)}</b><br><span class="muted">${p.typ === 'hromadny' ? '🌊' : '👤'} ${esc(ZONY[p.kam] || p.kam)}</span></td>
+        <td>${kdoDf(p)}</td><td>${Object.entries(co).slice(0, 6).map(([k, kg]) => `<span class="kod">${esc(k)}</span> ${esc((p.nazvy || {})[k] || '')} <b>${fmt(kg, 2)}</b>`).join('<br>')}${Object.keys(co).length > 6 ? `<br><span class="muted">+ ${Object.keys(co).length - 6} dalších</span>` : ''}</td>
+        <td class="num">${p.pytlu}</td><td>${esc(p.zadal)}${p.vydeje.length ? ' → ' + [...new Set(p.vydeje.map(v => v.kdo))].map(esc).join(', ') : ''}</td><td>${STAV_DF[p.stav] || esc(p.stav)}</td></tr>`;
+    }).join('') || '<tr><td colspan="7" class="muted">Zatím žádný dofas.</td></tr>';
+  }
+  $('df-hq').addEventListener('input', kresliHist); $('df-hs').addEventListener('change', kresliHist);
+  $('tb-df-hist').addEventListener('click', e => { const c = e.target.closest('[data-df]'); if (c) otevriDf(c.dataset.df); });
+
+  async function otevriDf(id) {
+    try { DFDET = await get('dofas/pozadavek?id=' + encodeURIComponent(id)); } catch (e) { msg('df-fronta', 'err', esc(e.message)); return; }
+    DFK.clear(); kresliDet(); $('df-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  const detNavrh = () => new Set(DFDET.radky.flatMap(r => r.pytle.map(p => p.jednotka)));
+  function kresliDet(zprava = '') {
+    const p = DFDET, R = p.radky, otevreny = p.stav === 'ceka' || p.stav === 'castecne', vyd = R.reduce((a, r) => a + r.pytle.length, 0);
+    $('df-detail').hidden = false;
+    $('df-detail').innerHTML = `<div style="border:2px solid var(--brown);border-radius:12px;padding:12px 14px;margin:8px 0 14px;background:#fffaf4">
+      <div class="row" style="justify-content:space-between"><h2 style="margin:0">🥜 ${esc(p.id)} ${STAV_DF[p.stav] || ''}</h2><button class="btn lite" id="dd-x">✕ Zavřít</button></div>
+      <p style="margin:6px 0">Pro: ${kdoDf(p)} · poslal ${esc(p.zadal)} ${ft(p.cas)} · → <b>${esc(ZONY[p.kam] || p.kam)}</b>${p.titulek ? ' · ' + esc(p.titulek) : ''}${p.pozn ? ' · <i>' + esc(p.pozn) + '</i>' : ''}</p>
+      ${otevreny ? `<div class="row"><div class="f"><label>Pípni pytel</label><input id="dd-scan" class="scan" autocomplete="off" placeholder="P000045"></div>
+        <button class="btn ok" id="dd-vydat" ${DFK.size ? '' : 'disabled'}>✓ Vydat napípané (${DFK.size}/${vyd})</button>
+        <button class="btn lite" id="dd-hotovo" title="Zbytek se nevydá (není / nebude potřeba)">Hotovo — zbytek ne</button>
+        <button class="btn lite" id="dd-zrusit">🗑 Zrušit</button></div>` : ''}
+      <div id="dd-msg">${zprava}</div>
+      <div class="tbl"><table><thead><tr><th>Surovina</th><th class="num">Chce kg</th><th class="num">Vydáno</th><th>${otevreny ? 'Přinést (kde · pytel · kg · DMT)' : ''}</th><th class="num">${otevreny ? 'Chybí ve skladu' : ''}</th></tr></thead><tbody>` +
+      Object.entries(p.chce).map(([k, kg]) => { const r = R.find(x => x.kod === k);
+        return `<tr><td><span class="kod">${esc(k)}</span> ${esc(p.nazvy[k] || '')}</td><td class="num">${fmt(kg, 2)}</td><td class="num">${p.vydano_kg[k] ? '<b>' + fmt(p.vydano_kg[k], 2) + '</b>' : '<span class="muted">0</span>'}</td>
+        <td>${otevreny && r ? r.pytle.map(x => `<div${DFK.has(x.jednotka) ? ' style="background:#edf7f0;border-radius:6px"' : ''}>${DFK.has(x.jednotka) ? '✅' : '☐'} ${mTag(x.misto)} ${jTag(x.jednotka)} <b>${fmt(x.kg, 2)} kg</b> <span class="lots">${esc(x.sarze)}</span> <span class="${dmtCls(x.dmt)}">${fdate(x.dmt)}</span></div>`).join('') : ''}
+          ${otevreny && !(p.zbyva[k] > 0) ? '<span class="chip green">✓ vydáno</span>' : ''}</td>
+        <td class="num ${r && r.chybi ? 'minus' : ''}">${otevreny && r && r.chybi ? fmt(r.chybi, 2) : ''}</td></tr>`; }).join('') + `</tbody></table></div>
+      ${p.vydeje.length ? `<h3 style="margin:10px 0 4px">Vydáno</h3>` + p.vydeje.map(v => `<div class="lots">${ft(v.cas)} · <b>${esc(v.kdo)}</b> · ${v.jednotky.map(jTag).join(' ')}${v.doklad ? ' · doklad ' + esc(v.doklad) : ''} — ${v.obsah.map(o => `${esc(o.kod)} ${fmt(o.mn, 2)} ${esc(o.mj)} <span class="muted">${esc(o.sarze)}</span>`).join(', ')}</div>`).join('') : ''}
+      ${p.vyrobit && p.vyrobit.length ? `<details style="margin-top:8px"><summary class="muted">Na co (${p.vyrobku} výrobků${p.bez_receptury ? ', ' + p.bez_receptury + ' bez receptury' : ''})</summary><div class="lots">${p.vyrobit.map(x => `<span class="kod">${esc(x.kod)}</span> ${esc(x.nazev)} × ${x.ks}`).join('<br>')}</div></details>` : ''}
+    </div>`;
+    $('dd-x').onclick = () => { DFDET = null; $('df-detail').hidden = true; if (/dofas=/.test(location.hash)) history.replaceState(null, '', '#dofas'); };
+    if (!otevreny) return;
+    const sc = $('dd-scan'); if (matchMedia('(min-width: 700px)').matches) sc.focus();
+    sc.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return; e.preventDefault(); const j = sc.value.trim().toUpperCase(); sc.value = '';
+      if (!/^P\d{6}$/.test(j)) { beep(false); return kresliDet(`<div class="msg err">„${esc(j)}“ není pytel (P……).</div>`); }
+      if (!detNavrh().has(j) && !confirm(`Pytel ${j} není v návrhu (jiný pytel / delší DMT). Přesto vydat?`)) { beep(false); return; }
+      DFK.add(j); beep(true); kresliDet();
+    });
+    const vydat = async hotovo => {
+      try { const r = await post('dofas/vydat', { id: p.id, jednotky: [...DFK], hotovo });
+        beep(true); DFK.clear(); DATA = null; DFDET = await get('dofas/pozadavek?id=' + encodeURIComponent(p.id));
+        kresliDet(`<div class="msg ok">✓ ${r.pozadavek.stav === 'vydano' ? 'Dofas vydán' : 'Vydáno, zbytek ještě čeká'}${r.doklad ? ' — doklad <b>' + esc(r.doklad.cislo) + '</b>' : ''}.</div>`); LOAD.dofas(); }
+      catch (e) { beep(false); kresliDet(`<div class="msg err">${esc(e.message)}</div>`); }
+    };
+    $('dd-vydat').onclick = () => vydat(false);
+    $('dd-hotovo').onclick = () => { if (confirm(DFK.size ? 'Vydat napípané a zbytek už nevydávat?' : 'Uzavřít dofas bez dalšího výdeje?')) vydat(true); };
+    $('dd-zrusit').onclick = async () => { if (!confirm(`Opravdu zrušit dofas ${p.id}? Nic se nevydá.`)) return;
+      try { await post('dofas/zrusit', { id: p.id }); DFDET = null; $('df-detail').hidden = true; LOAD.dofas(); } catch (e) { kresliDet(`<div class="msg err">${esc(e.message)}</div>`); } };
+  }
+
+  // new dofas (preview → send to skladník)
+  let PRAC_T;
+  $('df-prac').addEventListener('input', () => { clearTimeout(PRAC_T); PRAC_T = setTimeout(async () => {
+    const v = $('df-prac').value.trim(); if (!v) { $('df-prac-jm').textContent = ''; return; }
+    try { const r = await get('pracovnik?q=' + encodeURIComponent(v)); $('df-prac-jm').innerHTML = r.pracovnik ? `✅ <b>${esc(r.pracovnik.jmeno)}</b>` : '<span class="minus">neznámé číslo</span>';
+      if (r.pracovnik && /pk[\w-]{8}/.test(v)) $('df-prac').value = r.pracovnik.cislo || r.pracovnik.jmeno; } catch (e) {} }, 250); });
+  $('df-prac').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
+  // 🪪 worker at this device (pracovnik-karta.js) fills the number automatically
+  const kartaPrac = () => { const k = window.NWKarta && NWKarta.get(); if (k && !$('df-prac').value) { $('df-prac').value = k.cislo || k.jmeno; $('df-prac').dispatchEvent(new Event('input')); } };
+  window.addEventListener('nw-karta', e => { $('df-prac').value = ''; kartaPrac(); }); setTimeout(kartaPrac, 300);
+  function nastavReq(req, popis) {
+    DFREQ = req; $('df-rezim').innerHTML = popis; $('df-odeslat').disabled = false;
+    const R = DF.radky.filter(r => r.potreba > 0);
+    $('tb-df').innerHTML = R.map(r => `<tr><td><span class="kod">${esc(r.kod)}</span> ${esc(r.nazev)}</td><td class="num">${fmt(r.potreba, 2)}</td>
+      <td class="num">${r.na_balirne ? fmt(r.na_balirne, 2) : '<span class="muted">0</span>'}</td><td class="num"><b>${fmt(Math.max(r.potreba - r.na_balirne, 0), 2)}</b></td>
+      <td class="num ${r.chybi ? 'minus' : ''}">${r.chybi ? fmt(r.chybi, 2) : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Nic není potřeba.</td></tr>';
+    if (!R.some(r => r.potreba - r.na_balirne > 1e-6)) $('df-odeslat').disabled = true;
+  }
+  async function planDf() {
     $('tb-df').innerHTML = '<tr><td colspan="5" class="muted">Počítám z plánu…</td></tr>';
     try { DF = await get('dofas' + (DFVYB.size ? '?kody=' + encodeURIComponent([...DFVYB].join(',')) : '')); } catch (e) { msg('df-msg', 'err', esc(e.message)); return; }
     $('df-vyber-info').textContent = DFVYB.size ? `(vybráno ${DFVYB.size})` : `(vše z plánu — ${DF.vyrobit.length} výrobků)`;
     $('tb-df-vyber').innerHTML = DF.vyrobit.map(x => `<tr><td><input type="checkbox" class="df-ch" value="${esc(x.kod)}" ${DFVYB.has(x.kod) ? 'checked' : ''}></td>
       <td><span class="kod">${esc(x.kod)}</span></td><td>${esc(x.nazev)}</td><td class="num">vyrobit <b>${fmt(x.vyrobit, 0)}</b> ks</td></tr>`).join('');
-    kresliDf();
-  };
-  const dfNavrh = () => new Set(DF.radky.flatMap(r => r.pytle.map(p => p.jednotka)));
-  function kresliDf() {
-    const R = DF.radky.filter(r => r.potreba > 0).sort((a, b) => (b.pytle.length > 0) - (a.pytle.length > 0) || b.chybi - a.chybi);
-    $('tb-df').innerHTML = R.map(r => `<tr><td><span class="kod">${esc(r.kod)}</span> ${esc(r.nazev)}</td><td class="num">${fmt(r.potreba, 2)}</td>
-      <td class="num">${r.na_balirne ? fmt(r.na_balirne, 2) : '<span class="muted">0</span>'}</td>
-      <td>${r.pytle.map(p => `<div${DFK.has(p.jednotka) ? ' style="background:#edf7f0;border-radius:6px"' : ''}>${DFK.has(p.jednotka) ? '✅' : '☐'} ${mTag(p.misto)} ${jTag(p.jednotka)} <b>${fmt(p.kg, 2)} kg</b> <span class="lots">${esc(p.sarze)}</span> <span class="${dmtCls(p.dmt)}">${fdate(p.dmt)}</span></div>`).join('')
-        || (r.chybi ? '' : '<span class="chip green">✓ stačí, co je na balírně</span>')}</td>
-      <td class="num ${r.chybi ? 'minus' : ''}">${r.chybi ? fmt(r.chybi, 2) : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Plán nepotřebuje žádné suroviny.</td></tr>';
-    const n = dfNavrh(), vyd = R.reduce((a, r) => a + r.pytle.length, 0);
-    $('df-vydat').disabled = !DFK.size; $('df-vydat').textContent = `✓ Vydat napípané (${DFK.size}/${vyd} pytlů)`;
-    if (!$('df-msg').dataset.keep) $('df-msg').innerHTML = R.some(r => r.chybi) ? `<div class="msg warn">⚠️ U ${R.filter(r => r.chybi).length} surovin nestačí ani celý sklad → nákup (📋 Plán).</div>` : '';
+    const vyb = DFVYB.size ? DF.vyrobit.filter(x => DFVYB.has(x.kod)) : DF.vyrobit;
+    nastavReq({ typ: 'hromadny', polozky: Object.fromEntries(vyb.map(x => [x.kod, x.vyrobit])), odecist_hotove: false, titulek: DFVYB.size ? `Plán — ${DFVYB.size} výrobků` : 'Plán — vše' },
+      `🌊 Hromadný: ${DFVYB.size ? 'vybrané výrobky' : 'celý plán'} (${vyb.length})`);
   }
+  $('df-vyber').addEventListener('toggle', () => { if ($('df-vyber').open && !DF) planDf(); });
   $('tb-df-vyber').addEventListener('change', e => { const c = e.target.closest('.df-ch'); if (c) c.checked ? DFVYB.add(c.value) : DFVYB.delete(c.value); });
-  $('df-spocitat').onclick = () => { DFK.clear(); $('df-rezim').textContent = DFVYB.size ? 'Režim: vybrané výrobky' : 'Režim: celý plán'; LOAD.dofas(); };
+  $('df-spocitat').onclick = planDf; $('df-vse').onclick = () => { DFVYB.clear(); planDf(); };
   async function dofas1() {
-    const kod = $('df-1kod').value.trim(), ks = +$('df-1ks').value || 1; if (!kod) return;
-    try { const r = await post('dofas', { polozky: { [kod]: ks }, odecist_hotove: false });
-      if (!r.radky.length) { msg('df-msg', 'err', `Pro ${esc(kod)} neznám recepturu (🗂 Kmenová data).`); $('df-msg').dataset.keep = 1; return; }
-      DF = { ...(DF || { vyrobit: [] }), radky: r.radky }; DFK.clear(); delete $('df-msg').dataset.keep;
-      $('df-rezim').innerHTML = `Režim: <b>jednotlivě ${esc(kod)} × ${ks}</b> · <a href="#" id="df-zpet" style="color:var(--brown)">zpět na plán</a>`;
-      $('df-zpet').onclick = e => { e.preventDefault(); $('df-rezim').textContent = 'Režim: celý plán'; DFVYB.clear(); LOAD.dofas(); };
-      kresliDf(); $('df-scan').focus();
-    } catch (e) { msg('df-msg', 'err', esc(e.message)); $('df-msg').dataset.keep = 1; }
+    const kod = $('df-1kod').value.trim(), ks = +$('df-1ks').value || 1, skod = $('df-skod').value.trim(), skg = +$('df-skg').value || 0;
+    if (!kod && !(skod && skg)) return msg('df-msg', 'err', 'Zadej výrobek + kusy, nebo surovinu + kg.');
+    const req = { typ: 'jednotlivy', odecist_hotove: false, polozky: kod ? { [kod]: ks } : {}, suroviny: skod && skg ? { [skod]: skg } : {},
+      titulek: [kod ? `${kod} × ${ks}` : '', skod && skg ? `${skod} ${skg} kg` : ''].filter(Boolean).join(' + ') };
+    try { const r = await post('dofas', req);
+      if (!r.radky.length) { $('df-odeslat').disabled = true; return msg('df-msg', 'err', `Pro ${esc(kod)} neznám recepturu (🗂 Kmenová data).`); }
+      DF = { vyrobit: [], radky: r.radky }; $('df-msg').innerHTML = ''; nastavReq(req, `👤 Malý dofas: <b>${esc(req.titulek)}</b>`);
+    } catch (e) { msg('df-msg', 'err', esc(e.message)); }
   }
-  $('df-1go').onclick = dofas1; $('df-1kod').addEventListener('keydown', e => { if (e.key === 'Enter') dofas1(); });
-  $('df-vse').onclick = () => { DFVYB.clear(); DFK.clear(); LOAD.dofas(); };
-  $('df-scan').addEventListener('keydown', e => {
-    if (e.key !== 'Enter') return; e.preventDefault(); const j = $('df-scan').value.trim().toUpperCase(); $('df-scan').value = '';
-    delete $('df-msg').dataset.keep;
-    if (!/^P\d{6}$/.test(j)) { beep(false); msg('df-msg', 'err', `„${esc(j)}“ není pytel (P……).`); $('df-msg').dataset.keep = 1; return; }
-    if (!dfNavrh().has(j) && !confirm(`Pytel ${j} není v návrhu (jiný pytel / delší DMT). Přesto vydat?`)) { beep(false); return; }
-    DFK.add(j); beep(true); kresliDf();
-  });
-  $('df-vydat').onclick = async () => {
-    const kam = $('df-kam').value, pro = $('df-pro').value.trim();
-    try { const r = await post('premistit', { jednotky: [...DFK], misto: kam, pozn: 'Dofas' + (pro ? ' pro ' + pro : '') });
-      beep(true); msg('df-msg', 'ok', `✓ Vydáno ${r.presuny.length} pytlů na ${esc(ZONY[kam] || kam)}${r.doklad ? ' — doklad <b>' + esc(r.doklad.cislo) + '</b>' : ''}. Odepíše se až při 🏭 Vyrobeno.`);
-      $('df-msg').dataset.keep = 1; DFK.clear(); DATA = null; if ($('df-zpet')) { const m = $('df-msg').innerHTML; await dofas1(); $('df-msg').innerHTML = m; $('df-msg').dataset.keep = 1; } else LOAD.dofas(); }
-    catch (e) { msg('df-msg', 'err', esc(e.message)); }
+  $('df-1go').onclick = dofas1; ['df-1kod', 'df-1ks', 'df-skod', 'df-skg'].forEach(i => $(i).addEventListener('keydown', e => { if (e.key === 'Enter') dofas1(); }));
+  $('df-odeslat').onclick = async () => {
+    if (!DFREQ) return;
+    try { const r = await post('dofas/pozadavek', { ...DFREQ, pracovnik: $('df-prac').value.trim(), kam: $('df-kam').value, pozn: $('df-pozn').value.trim() });
+      beep(true); msg('df-msg', 'ok', `✓ Odesláno skladníkovi — <b>${esc(r.pozadavek.id)}</b> (${fmt(sumKg(r.pozadavek.chce), 1)} kg). Skladník to má v aplikaci.`);
+      DFREQ = null; $('df-odeslat').disabled = true; $('tb-df').innerHTML = ''; $('df-rezim').textContent = ''; ['df-1kod', 'df-skod', 'df-skg', 'df-pozn'].forEach(i => $(i).value = ''); LOAD.dofas(); }
+    catch (e) { beep(false); msg('df-msg', 'err', esc(e.message)); }
   };
 
   // ---------- PŘEVOD
@@ -853,8 +945,11 @@ details summary { cursor: pointer; }
   const QP = new URLSearchParams(location.search);
   if (QP.get('q')) { filtrSklad = 'HOTOVE'; $('q-prehled').value = QP.get('q'); }
   nactiPrehled();
+  if (/^#dofas/.test(location.hash)) otevri('dofas');
+  window.addEventListener('hashchange', () => { const h = location.hash.match(/dofas=(DF\d+)/); if (h) { otevri('dofas'); otevriDf(h[1]); } });
 })();
 </script>
+<script src="pracovnik-karta.js"></script>
 <script src="pin-guard.js"></script>
 </body>
 </html>
