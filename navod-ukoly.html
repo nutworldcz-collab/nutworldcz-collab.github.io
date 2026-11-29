@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Úkoly ve výrobě — návod</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700&family=Source+Sans+3:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #faf7f4; --bg-card: #ffffff; --bg-soft: #f1e6da;
+  --fg: #1a1208; --fg-muted: #5a4530;
+  --brown: #83502e; --brown-dark: #5c381f; --amber: #f7ab31; --accent: #da1668; --leaf: #6fa044;
+  --border: #d4b896;
+  --font-head: 'Exo 2', system-ui, sans-serif;
+  --font-body: 'Source Sans 3', system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1a1208; --bg-card: #241a0e; --bg-soft: #2e1f0f; --fg: #f1e6da; --fg-muted: #c4a07a; --border: #5a3e22; --brown-dark: #e8c9a8; }
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.6;
+  margin: 0; padding: 24px max(16px, env(safe-area-inset-left, 0px));
+}
+.doc { max-width: 760px; margin: 0 auto; background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.doc-header {
+  background: linear-gradient(135deg, #5c381f 0%, #83502e 55%, #a0622a 100%);
+  color: #fff; padding: 24px 32px 20px; display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px;
+}
+.brand { font-family: var(--font-head); font-size: 22px; font-weight: 700; }
+.brand span { color: var(--amber); }
+.meta { font-size: 12px; opacity: .85; text-align: right; line-height: 1.5; }
+.doc-title { padding: 22px 32px 8px; border-bottom: 2px solid var(--border); }
+.doc-title h1 { font-family: var(--font-head); font-size: 21px; color: var(--brown-dark); margin: 0 0 4px; text-wrap: balance; }
+.subtitle { font-size: 13px; color: var(--fg-muted); text-transform: uppercase; letter-spacing: 1.5px; margin: 0; }
+.doc-body { padding: 22px 32px 28px; }
+.section { margin-bottom: 26px; }
+.section-header { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.num { width: 28px; height: 28px; border-radius: 50%; background: var(--brown); color: #fff; font-family: var(--font-head); font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.section-title { font-family: var(--font-head); font-size: 14px; font-weight: 700; color: var(--brown-dark); text-transform: uppercase; letter-spacing: 1px; margin: 0; }
+ol, ul { margin: 0; padding-left: 22px; }
+li { margin-bottom: 6px; }
+li strong { color: var(--brown-dark); }
+.btn { display: inline-block; white-space: nowrap; background: var(--bg-soft); border: 1px solid var(--border); border-radius: 14px; padding: 0 8px; font-weight: 600; font-size: 14px; }
+.info-box { background: var(--bg-soft); border: 1.5px solid var(--border); border-left: 4px solid var(--amber); border-radius: 8px; padding: 12px 16px; margin-top: 12px; font-size: 14px; }
+.ok-box { background: var(--bg-soft); border: 1.5px solid var(--border); border-left: 4px solid var(--leaf); border-radius: 8px; padding: 12px 16px; margin-top: 12px; font-size: 14px; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { color: var(--fg-muted); font-size: 12px; text-transform: uppercase; letter-spacing: 1px; }
+.doc-footer { background: var(--bg-soft); border-top: 1px solid var(--border); padding: 12px 32px; font-size: 12px; color: var(--fg-muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+@media (max-width: 500px) { .doc-header, .doc-title, .doc-body, .doc-footer { padding-left: 18px; padding-right: 18px; } }
+@media print {
+  body { background: #fff; padding: 0; font-size: 12.5px; }
+  .doc { border: 0; border-radius: 0; }
+  .section { break-inside: avoid; margin-bottom: 16px; }
+}
+</style>
+</head>
+<body>
+<div class="doc">
+
+  <div class="doc-header">
+    <div class="brand">Nut<span>world</span>.cz</div>
+    <div class="meta">Interní dokument · Výroba<br>Verze 1.0 · prosinec 2026</div>
+  </div>
+
+  <div class="doc-title">
+    <p class="subtitle">Balírna a dárkovna</p>
+    <h1>Úkoly ve výrobě v aplikaci — jak na to a co se měří</h1>
+  </div>
+
+  <div class="doc-body">
+
+    <div class="section">
+      <div class="section-header"><div class="num">1</div><p class="section-title">Proč to děláme</p></div>
+      <p style="margin:0">Chceme vědět, <strong>kolik práce opravdu stojí</strong> každý sáček, krabička a dárek. Podle toho počítáme ceny, plánujeme směny a víme, kdy přibrat lidi. Nejde o hlídání — jde o to, aby plán seděl a nikdo nedostal víc práce, než se dá stihnout.</p>
+    </div>
+
+    <div class="section">
+      <div class="section-header"><div class="num">2</div><p class="section-title">Jak si vezmu práci</p></div>
+      <ol>
+        <li>V aplikaci otevři <strong>Výrobu</strong> (firemní zakázky) nebo <strong>Rozklad objednávek</strong> (e-shop).</li>
+        <li>U položky, kterou budeš dělat, klikni <span class="btn">🙋 Beru si</span> — čas se začne počítat hned. Ostatní uvidí, že to děláš ty.</li>
+        <li>Úkol ti může zadat i vedoucí — přijde ti upozornění a najdeš ho v <span class="btn">📋 Úkoly</span>. Tam klikni <span class="btn">▶ Začínám</span>.</li>
+      </ol>
+      <div class="info-box">Naráz běží <strong>jen jeden úkol</strong>. Když začneš jiný, ten předchozí se sám dá na pauzu.</div>
+    </div>
+
+    <div class="section">
+      <div class="section-header"><div class="num">3</div><p class="section-title">Během práce</p></div>
+      <ul>
+        <li><span class="btn">⏸ Pauza</span> — když od práce odcházíš (jiná práce, porada). Zpátky přes <span class="btn">▶ Pokračuju</span>.</li>
+        <li>Pauza v píchačce (☕ / 🚬) a odchod domů úkol <strong>zastaví samy</strong>. Druhý den dáš <span class="btn">▶ Pokračuju</span>.</li>
+        <li>Svoje úkoly máš vždy po ruce: <span class="btn">📋 Moje úkoly</span> vpravo dole na stránce nebo <span class="btn">📋 Úkoly</span> v aplikaci.</li>
+      </ul>
+    </div>
+
+    <div class="section">
+      <div class="section-header"><div class="num">4</div><p class="section-title">Hotovo</p></div>
+      <ol>
+        <li>Klikni <span class="btn">✅ Hotovo</span> a napiš, <strong>kolik kusů jsi opravdu udělal(a)</strong>.</li>
+        <li>Když jsi neudělal(a) všechno, vyber: <span class="btn">Dodělám později</span> (zbytek zůstane tobě) nebo <span class="btn">Uvolnit zbytek</span> (vezme si ho někdo jiný).</li>
+        <li><strong>Firemní zakázky</strong> ještě zkontroluje vedoucí (<span class="btn">✔ Potvrdit</span>) — teprve pak se položka odškrtne. <strong>E-shop</strong> se odškrtne hned.</li>
+      </ol>
+      <div class="ok-box">Zapomněl(a) jsi úkol zastavit? Nic se neděje — řekni vedoucímu nebo Honzovi, čas se opraví. Úsek delší než 10 hodin se do průměrů sám nepočítá.</div>
+    </div>
+
+    <div class="section">
+      <div class="section-header"><div class="num">5</div><p class="section-title">Pro vedoucí</p></div>
+      <ul>
+        <li><span class="btn">👤 Zadat úkol</span> u položky ve Výrobě — vyber úkon, člověka a počet kusů. Člověka vybereš i načtením jeho kartičky <span class="btn">📷 Načíst QR</span>.</li>
+        <li>Hotovou práci potvrď <span class="btn">✔ Potvrdit</span> (můžeš opravit kusy), nebo vrať <span class="btn">↩ Vrátit</span>.</li>
+        <li>Rozdělaný úkol předáš jinému přes <span class="btn">↪ Předat</span> — každý má zapsaný svůj čas.</li>
+        <li>Ráno v 6:45 přijde přehled: co je rozpracované, co čeká na potvrzení a co se zapomnělo zastavit.</li>
+      </ul>
+    </div>
+
+    <div class="section">
+      <div class="section-header"><div class="num">6</div><p class="section-title">Co se ukládá a kdo to vidí</p></div>
+      <div class="table-wrap">
+        <table>
+          <tr><th>Co</th><th>Kdo to vidí</th></tr>
+          <tr><td>Úkon (balení, etiketování, kompletace…), produkt, počet kusů, kdy jsi začal(a), pauzy a kdy jsi skončil(a)</td><td>Ty, vedoucí dílny, Honza</td></tr>
+          <tr><td>Tvoje kusy za hodinu a minuty na kus proti průměru týmu</td><td>Ty (bez jmen ostatních)</td></tr>
+          <tr><td>Srovnání podle jmen</td><td>Jen Honza a vedení firmy</td></tr>
+          <tr><td>Průměrné časy úkonů (bez jmen)</td><td>Použijí se pro plán výroby a ceny</td></tr>
+        </table>
+      </div>
+      <ul style="margin-top:10px">
+        <li>Neměří se nic jiného než to, co sám/sama klikneš — <strong>žádné sledování telefonu ani kamery</strong>.</li>
+        <li>Záznamy uchováváme <strong>2 roky</strong>, pak se mažou. Víc v dokumentu „GDPR pro zaměstnance“.</li>
+        <li>Na otázky ti odpoví Honza nebo vedoucí dílny.</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <div class="doc-footer">
+    <span>Nutworld.cz · Úkoly ve výrobě</span>
+    <span>Potvrzení v aplikaci: Píchačka → 📄 Dokumenty</span>
+  </div>
+</div>
+</body>
+</html>
