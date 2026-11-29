@@ -295,7 +295,7 @@ details summary { cursor: pointer; }
   const fmt = (n, d = 3) => Number(n || 0).toLocaleString('cs-CZ', { maximumFractionDigits: d });
   const API = location.origin + '/api/sklad/';
   const NA_SERVERU = !location.hostname.endsWith('github.io');
-  let SKLADY = {}, ZONY = {}, MISTA = [], DATA = null, filtrSklad = 'SUROVINY';
+  let SKLADY = {}, ZONY = {}, MISTA = [], DATA = null, filtrSklad = 'SUROVINY', KOD_PRESNE = '';
   const TYPY = { PR: '📥 Příjemka', VY: '🏭 Výroba', DA: '🎁 Dárek', 'PŘ': '🔀 Převod', 'VÝ': '📦 Výdej', OD: '🗑 Odpis', VZ: '🎁 Vzorek', IN: '🔢 Inventura', MI: '📍 Přemístění', ST: '↩ Storno' };
   const JE_JEDNOTKA = s => /^[BP]\d{6}$/.test(s);
 
@@ -379,7 +379,8 @@ details summary { cursor: pointer; }
     }).join('');
     const q = $('q-prehled').value.trim().toLowerCase(), f = $('f-prehled').value, hot = filtrSklad === 'HOTOVE';
     let rows = P.filter(p => p.sklad === filtrSklad && (p.mn !== 0 || p.rezervace));
-    if (q) rows = rows.filter(p => (p.kod + ' ' + p.nazev + ' ' + p.sarze.map(s => s.sarze + ' ' + s.jednotka + ' ' + s.misto).join(' ')).toLowerCase().includes(q));
+    if (KOD_PRESNE && q === KOD_PRESNE.toLowerCase()) rows = rows.filter(p => p.kod.toLowerCase() === q);   // from objednavky.html 📦 badge
+    else if (q) rows = rows.filter(p => (p.kod + ' ' + p.nazev + ' ' + p.sarze.map(s => s.sarze + ' ' + s.jednotka + ' ' + s.misto).join(' ')).toLowerCase().includes(q));
     if (f === 'dmt') rows = rows.filter(p => p.dmt && (new Date(p.dmt) - dnes) / 864e5 < 90);
     if (f === 'minus') rows = rows.filter(p => p.mn < 0);
     if (f === 'rez') rows = rows.filter(p => p.rezervace);
@@ -995,6 +996,7 @@ details summary { cursor: pointer; }
   get('mista').then(d => { ZONY = d.zony; MISTA = d.mista; }).catch(() => {});
   const QP = new URLSearchParams(location.search);
   if (QP.get('q')) { filtrSklad = 'HOTOVE'; $('q-prehled').value = QP.get('q'); }
+  if (QP.get('kod')) { filtrSklad = 'HOTOVE'; KOD_PRESNE = QP.get('kod'); $('q-prehled').value = KOD_PRESNE; }
   nactiPrehled();
   if (/^#dofas/.test(location.hash)) otevri('dofas');
   window.addEventListener('hashchange', () => { const h = location.hash.match(/dofas=(DF\d+)/); if (h) { otevri('dofas'); otevriDf(h[1]); } });
