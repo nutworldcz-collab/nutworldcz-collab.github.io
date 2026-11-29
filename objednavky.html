@@ -899,11 +899,20 @@ function predatBadge(row, code, qty) {
   a.className = 'sklad-badge nic dk-badge'; a.href = '#'; a.textContent = '📤 do dárkovny';
   a.dataset.code = code; a.dataset.name = nm;
   a.title = 'Sáčky jsou naplněné — předat do dárkovny (tam uvidí, že na dárek mají komponenty)';
+  // 📤 = a hand-over of the staff app (lístek s QR → dárkovna převezme v aplikaci → sáčky se připíšou k dárkům), Jan 2026-11-29
   a.onclick = async e => { e.preventDefault(); e.stopPropagation();
-    const ks = prompt(`${nm}\nKolik sáčků předáváš do dárkovny?`, qty); if (ks === null || !(+ks)) return;
-    try { const j = await skPost('/api/sklad/darkovna/predat', {code, name: nm, ks: +ks, den: activeDate === 'all' ? '' : activeDate});
-      a.textContent = `📤 v dárkovně ${j.v_darkovne}`; a.className = 'sklad-badge ok dk-badge'; dkBadgesRefresh(); }
-    catch (err) { alert(err.message); } };
+    const ks = prompt(`${nm}\nKolik sáčků předáváš do dárkovny?\n(vznikne předávka s lístkem; dárkovna ji převezme v aplikaci)`, qty); if (ks === null || !(+ks)) return;
+    const gm = nm.match(/(\d+)\s*g\b/i), kg = nm.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
+    const gram = kg ? Math.round(parseFloat(kg[1].replace(',', '.')) * 1000) : gm ? +gm[1] : '';
+    try {
+      const r = await fetch('/api/appka/predavka', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({odkud: 'BALIRNA', kam: 'DARKOVNA', bedny: 1, den: activeDate === 'all' ? '' : activeDate,
+          polozky: [{kod: code.split('/')[0], nazev: nm.replace(/\s*\d+(?:[.,]\d+)?\s*(g|kg)\b.*$/i, ''), gram, ks: +ks}]})});
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.chyba || r.status);
+      a.textContent = `📤 čeká na převzetí ${ks}`; a.className = 'sklad-badge cast dk-badge';
+      if (confirm(`✓ Předávka ${j.id} vytvořena — dárkovna dostala upozornění.\n\nVytisknout lístek s QR na bednu?`)) window.open('/predavka-tisk.html?id=' + encodeURIComponent(j.id), '_blank');
+      dkBadgesRefresh();
+    } catch (err) { alert('Předávka se nepovedla: ' + err.message); } };
   (row.querySelector('.prod-name') || row).appendChild(a);
   clearTimeout(predatBadge.t); predatBadge.t = setTimeout(dkBadgesRefresh, 300);
 }
@@ -914,10 +923,10 @@ async function dkBadgesRefresh() {
     const items = [...new Map(B.map(b => [b.dataset.code + '|' + b.dataset.name, {code: b.dataset.code, name: b.dataset.name}])).values()];
     const j = await skPost('/api/sklad/darkovna/klice', {items});
     B.forEach(b => { const x = j[b.dataset.code + '|' + b.dataset.name]; if (!x) return;
-      b.textContent = x.v_darkovne ? `📤 v dárkovně ${x.v_darkovne}` : '📤 do dárkovny';
-      b.className = 'sklad-badge dk-badge ' + (x.v_darkovne ? 'ok' : 'nic');
+      b.textContent = (x.v_darkovne ? `📤 v dárkovně ${x.v_darkovne}` : '📤 do dárkovny') + (x.ceka ? ` · čeká ${x.ceka}` : '');
+      b.className = 'sklad-badge dk-badge ' + (x.v_darkovne ? 'ok' : x.ceka ? 'cast' : 'nic');
       const p = Object.entries(x.predali || {}).map(([k, v]) => `${k} ${v}`).join(', ');
-      b.title = (x.v_darkovne ? `V dárkovně ${x.v_darkovne} ks (${x.key})` : 'Sáčky jsou naplněné — předat do dárkovny') + (p ? ` · předali: ${p}` : '') + ' · klik = předat další'; });
+      b.title = (x.v_darkovne ? `V dárkovně ${x.v_darkovne} ks (${x.key})` : 'Sáčky jsou naplněné — předat do dárkovny') + (x.ceka ? ` · ${x.ceka} ks předáno, čeká na převzetí v dárkovně` : '') + (p ? ` · předali: ${p}` : '') + ' · klik = nová předávka'; });
   } catch (e) {}
 }
 setInterval(() => { if (!document.hidden) dkBadgesRefresh(); }, 20000);
@@ -961,7 +970,7 @@ async function renderDarkovna() {
           const ok = x.rollup ? c.predano > 0 : c.predano >= c.na_kus * Math.max(x.zbyva, 1);
           return `<tr style="border-bottom:1px solid #efe5da"><td style="padding:4px 6px;width:24px">${ok ? '✅' : c.predano > 0 ? '🟡' : '⏳'}</td>
             <td style="padding:4px 6px"><b>${h(c.nazev)}</b> ${c.g} g <span class="prod-code-inline">${h(c.key)}</span></td>
-            <td style="padding:4px 6px;white-space:nowrap">v dárkovně <b>${c.predano}</b>${x.rollup ? '' : ' / potřeba ' + c.na_kus * x.zbyva}</td>
+            <td style="padding:4px 6px;white-space:nowrap">v dárkovně <b>${c.predano}</b>${x.rollup ? '' : ' / potřeba ' + c.na_kus * x.zbyva}${c.ceka ? `<br><span style="color:#b45309;font-size:12px">📤 ${c.ceka} čeká na převzetí</span>` : ''}</td>
             <td style="padding:4px 6px;color:#5c381f">${kdoDela || '<span style="color:#a07850">nikdo nedělá</span>'}${kdoPred ? `<br><span style="font-size:12px;color:#a07850">předali: ${kdoPred}</span>` : ''}</td></tr>`; }).join('')}</table>
         ${hot ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${window.NWUkoly && NWUkoly.on() ? dkUkol(x) : ''}
           <button class="view-btn" data-dk="${i}" ${x.lze ? '' : 'title="Od balírny ještě nic nepřišlo — jde dokončit i tak (potvrdíš)"'}>✅ Hotovo</button></div>`}
