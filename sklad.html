@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sklad — Nutworld</title>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --brown: #83502e; --brown-dark: #5c381f; --brown-soft: #f1e6da; --amber: #f7ab31; --accent: #da1668; --leaf: #6fa044;
+  --border: #d9c9b8; --bg: #e8ddd4; --ok: #2d5a1b; --nok: #b91c1c; }
+body { font-family: 'Source Sans 3', Arial, sans-serif; background: var(--bg); color: #1a0f06; min-height: 100vh; padding: 16px 12px 60px; }
+.page { max-width: 1100px; margin: 0 auto; }
+.hdr { background: linear-gradient(135deg, var(--brown-dark) 0%, var(--brown) 55%, #a0622a 100%); border-radius: 12px 12px 0 0; padding: 18px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; position: relative; overflow: hidden; }
+.hdr::after { content: ''; position: absolute; top: -20px; right: -20px; width: 140px; height: 140px; border-radius: 50%; background: rgba(247,171,49,.15); }
+.hdr .label { color: var(--amber); font-size: 11px; letter-spacing: 3px; text-transform: uppercase; }
+.hdr h1 { font-family: 'Exo 2', sans-serif; font-size: 24px; font-weight: 800; color: #fff; }
+.nahled { background: #fff8e6; border: 1px solid var(--amber); border-top: none; padding: 10px 20px; font-size: 13px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.nahled b { color: #8a5a00; }
+.tabs { display: flex; flex-wrap: wrap; background: var(--brown-dark); }
+.tab { flex: 1 1 auto; padding: 12px 14px; font-family: 'Exo 2', sans-serif; font-size: 13px; font-weight: 800; color: rgba(255,255,255,.6); background: none; border: none; cursor: pointer; white-space: nowrap; }
+.tab.on { background: rgba(255,255,255,.18); color: #fff; }
+.panel { background: #fff; border: 1px solid var(--border); border-top: none; border-radius: 0 0 12px 12px; padding: 18px 20px; min-height: 300px; }
+.panel[hidden] { display: none; }
+h2 { font-family: 'Exo 2', sans-serif; font-size: 15px; font-weight: 800; color: var(--brown); text-transform: uppercase; letter-spacing: 1.2px; margin: 4px 0 12px; }
+h2:not(:first-child) { margin-top: 22px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tile { background: var(--brown-soft); border: 2px solid #c8976a; border-radius: 12px; padding: 10px 14px; cursor: pointer; }
+.tile.on { border-color: var(--accent); background: #fff5f7; }
+.tile .n { font-family: 'Exo 2', sans-serif; font-size: 22px; font-weight: 800; color: var(--brown-dark); }
+.tile .t { font-size: 12px; color: #7a5a40; font-weight: 700; }
+.tile .s { font-size: 11px; color: #a07850; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 12px; }
+.f label { display: block; font-size: 11px; font-weight: 700; color: #a07850; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+.f input, .f select, .f textarea { border: 1.5px solid var(--border); border-radius: 8px; padding: 9px 11px; font-size: 15px; font-family: inherit; background: #fdfaf7; min-width: 90px; }
+.f input:focus, .f select:focus { border-color: var(--brown); outline: none; }
+.scan { font-size: 20px !important; font-weight: 700; width: 260px; border-color: #c8976a !important; }
+.btn { background: var(--brown); color: #fff; border: none; border-radius: 9px; padding: 11px 18px; font-size: 15px; font-weight: 800; font-family: 'Exo 2', sans-serif; cursor: pointer; }
+.btn:disabled { background: #c8a88a; cursor: not-allowed; }
+.btn.ok { background: var(--ok); }
+.btn.amber { background: var(--amber); color: var(--brown-dark); }
+.btn.lite { background: var(--brown-soft); color: var(--brown-dark); border: 1.5px solid #c8976a; padding: 7px 12px; font-size: 13px; }
+.tbl { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { background: var(--brown-soft); color: var(--brown-dark); font-weight: 800; font-size: 11px; text-transform: uppercase; letter-spacing: .7px; padding: 8px; text-align: left; white-space: nowrap; }
+td { padding: 7px 8px; border-bottom: 1px solid #efe5da; vertical-align: top; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+.kod { font-family: monospace; background: var(--brown-soft); padding: 1px 6px; border-radius: 4px; font-size: 12px; color: var(--brown-dark); }
+.minus { color: var(--nok); font-weight: 700; } .plus { color: var(--ok); font-weight: 700; }
+.dmt-red { color: var(--nok); font-weight: 700; } .dmt-amb { color: #b45309; font-weight: 700; }
+.chip { display: inline-block; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 1px 8px; background: var(--brown-soft); color: var(--brown-dark); margin: 1px 2px; }
+.chip.red { background: #fdf0f0; color: var(--nok); } .chip.green { background: #edf7f0; color: var(--ok); } .chip.amb { background: #fff8e6; color: #b45309; }
+.msg { padding: 10px 14px; border-radius: 8px; margin: 10px 0; font-size: 14px; }
+.msg.err { background: #fdf0f0; color: var(--nok); border: 1px solid #f3c4c4; }
+.msg.ok { background: #edf7f0; color: var(--ok); border: 1px solid #bfe0c6; }
+.msg.warn { background: #fff8e6; color: #8a5a00; border: 1px solid #f3d899; }
+.muted { color: #a07850; font-size: 12px; }
+.lots { font-size: 11.5px; color: #7a5a40; }
+.ord { border: 2px solid var(--border); border-radius: 12px; padding: 10px 14px; margin-bottom: 8px; cursor: pointer; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ord:hover { border-color: #c8976a; background: #fdfaf7; }
+.ord.done { opacity: .5; }
+.pick td.big { font-size: 18px; font-weight: 800; }
+.pick tr.hotovo { background: #edf7f0; }
+.pick tr.flash { animation: fl .6s; }
+@keyframes fl { from { background: #fbe3ea; } to { background: transparent; } }
+.flash-bad { animation: bad .7s; } @keyframes bad { 0%,100% { background: #fff; } 30% { background: #fbd0d0; } }
+details summary { cursor: pointer; }
+@media (max-width: 640px) { .scan { width: 100%; } .row > .f { flex: 1 1 45%; } .hdr h1 { font-size: 20px; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="hdr"><div><div class="label">Nutworld · sklad</div><h1>📦 Sklad</h1></div></div>
+  <div class="nahled" id="nahled">🧪 <b>NÁHLED</b> — zkušební data (suroviny z archivu příjmů, obaly ze stavu K2). Nic se nezapisuje do Shoptetu ani K2.
+    <button class="btn lite" id="btn-reset" hidden>↺ Začít znovu (výchozí stav)</button></div>
+  <div class="tabs" id="tabs">
+    <button class="tab on" data-t="prehled">📊 Přehled</button>
+    <button class="tab" data-t="plan">📋 Plán výroby</button>
+    <button class="tab" data-t="vyroba">🏭 Vyrobeno / 🎁 Dárek</button>
+    <button class="tab" data-t="vychystat">📦 Vychystat</button>
+    <button class="tab" data-t="presun">🔀 Přesun</button>
+    <button class="tab" data-t="inventura">🔢 Inventura</button>
+    <button class="tab" data-t="sarze">🔍 Šarže</button>
+    <button class="tab" data-t="doklady">🧾 Doklady</button>
+  </div>
+
+  <div class="panel" id="p-off" hidden>Sklad funguje po přihlášení na
+    <a href="https://nastroje.nutworld.cz/sklad.html" style="color:var(--brown);font-weight:700">nastroje.nutworld.cz</a>.</div>
+
+  <!-- PŘEHLED -->
+  <div class="panel" id="p-prehled">
+    <div class="tiles" id="tiles"></div>
+    <div class="row"><div class="f"><label>Hledat</label><input id="q-prehled" placeholder="kód, název, šarže"></div>
+      <div class="f"><label>Filtr</label><select id="f-prehled"><option value="">vše</option><option value="dmt">DMT do 90 dní</option>
+        <option value="minus">v mínusu</option><option value="rez">rezervované</option></select></div>
+      <span class="muted" id="obj-cas"></span></div>
+    <div class="tbl"><table><thead id="th-prehled"></thead><tbody id="tb-prehled"></tbody></table></div>
+  </div>
+
+  <!-- PLÁN -->
+  <div class="panel" id="p-plan" hidden>
+    <div id="plan-info" class="muted"></div>
+    <h2>🏭 Vyrobit (objednávky − hotové)</h2>
+    <div class="tbl"><table><thead><tr><th>Kód</th><th>Výrobek</th><th class="num">Objednáno</th><th class="num">Skladem</th><th class="num">Vyrobit</th><th></th></tr></thead><tbody id="tb-plan"></tbody></table></div>
+    <h2>🥜 Suroviny na plán (+ B2B zakázky)</h2>
+    <div class="tbl"><table><thead><tr><th>Kód</th><th>Surovina</th><th class="num">Potřeba kg</th><th class="num">z toho B2B</th><th class="num">Skladem kg</th><th class="num">Chybí</th></tr></thead><tbody id="tb-plan-sur"></tbody></table></div>
+    <h2>📦 Obaly na plán e-shopu</h2>
+    <div class="tbl"><table><thead><tr><th>Kód</th><th>Obal</th><th class="num">Potřeba ks</th><th class="num">Skladem</th><th class="num">Chybí</th></tr></thead><tbody id="tb-plan-ob"></tbody></table></div>
+  </div>
+
+  <!-- VÝROBA -->
+  <div class="panel" id="p-vyroba" hidden>
+    <p class="muted" style="margin-bottom:10px">Pípni kód výrobku (např. <span class="kod">110/200</span>) nebo dárku (<span class="kod">3061</span>), zadej počet. Suroviny a obaly se odepíšou samy podle receptury, šarže od nejkratšího DMT.</p>
+    <div class="row">
+      <div class="f"><label>Kód</label><input id="v-kod" class="scan" autocomplete="off" placeholder="pípni / napiš"></div>
+      <div class="f"><label>Kusů</label><input id="v-ks" type="number" min="1" value="1" style="width:100px;font-size:20px;font-weight:700"></div>
+      <div class="f"><label>Kam</label><select id="v-cil"><option value="HOTOVE">✅ Hotové (e-shop)</option><option value="FIRMY">🏢 Firmy (B2B zakázka)</option></select></div>
+      <button class="btn ok" id="v-ulozit" disabled>✓ Uložit výrobu</button>
+    </div>
+    <div id="v-out"></div>
+  </div>
+
+  <!-- VYCHYSTAT -->
+  <div class="panel" id="p-vychystat" hidden>
+    <div id="vy-seznam">
+      <div class="row"><div class="f"><label>Objednávka</label><input id="vy-q" class="scan" placeholder="pípni číslo objednávky"></div>
+        <div class="f"><label>Zobrazit</label><select id="vy-f"><option value="pripravene">zaplacené / dobírka</option><option value="vse">všechny otevřené</option><option value="hotove">vychystané</option></select></div>
+        <span class="muted" id="vy-cas"></span></div>
+      <div id="vy-list"></div>
+    </div>
+    <div id="vy-detail" hidden></div>
+  </div>
+
+  <!-- PŘESUN -->
+  <div class="panel" id="p-presun" hidden>
+    <p class="muted" style="margin-bottom:10px">Převod mezi sklady: do karantény a zpět, hotové pro firmu, vzorky, odpis (vzorek a odpis vždy s důvodem).</p>
+    <div class="row">
+      <div class="f"><label>Kód</label><input id="pr-kod" class="scan" autocomplete="off"></div>
+      <div class="f"><label>Z</label><select id="pr-z"></select></div>
+      <div class="f"><label>Do</label><select id="pr-do"></select></div>
+      <div class="f"><label>Množství</label><input id="pr-mn" type="number" min="0" step="any" style="width:110px"></div>
+      <div class="f" style="flex:1 1 200px"><label>Důvod</label><input id="pr-duvod" style="width:100%" placeholder="např. poškozený obal, vzorek pro …"></div>
+      <button class="btn ok" id="pr-ulozit">✓ Uložit převod</button>
+    </div>
+    <div id="pr-out"></div>
+  </div>
+
+  <!-- INVENTURA -->
+  <div class="panel" id="p-inventura" hidden>
+    <p class="muted" style="margin-bottom:10px">Vyber sklad a spočítej. Vyplň jen to, co jsi spočítal — rozdíly jdou do odpisu (manko) nebo se přičtou (přebytek).</p>
+    <div class="row"><div class="f"><label>Sklad</label><select id="in-sklad"></select></div>
+      <div class="f"><label>Hledat</label><input id="in-q" placeholder="kód / název"></div>
+      <button class="btn ok" id="in-ulozit">✓ Uložit inventuru</button></div>
+    <div id="in-out"></div>
+    <div class="tbl"><table><thead><tr><th>Kód</th><th>Název</th><th class="num">Má být</th><th class="num">Skutečnost</th></tr></thead><tbody id="tb-in"></tbody></table></div>
+  </div>
+
+  <!-- ŠARŽE -->
+  <div class="panel" id="p-sarze" hidden>
+    <p class="muted" style="margin-bottom:10px">Zadej šarži — uvidíš příjem, z čeho se vyrábělo a které objednávky ji dostaly (stažení šarže).</p>
+    <div class="row"><div class="f"><label>Šarže</label><input id="sz-q" class="scan" placeholder="např. L19102026"></div><button class="btn" id="sz-go">🔍 Dohledat</button></div>
+    <div id="sz-out"></div>
+  </div>
+
+  <!-- DOKLADY -->
+  <div class="panel" id="p-doklady" hidden>
+    <div class="row"><div class="f"><label>Typ</label><select id="dk-typ"><option value="">vše</option></select></div></div>
+    <div id="dk-out"></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (n, d = 3) => Number(n || 0).toLocaleString('cs-CZ', { maximumFractionDigits: d });
+  const API = location.origin + '/api/sklad/';
+  const NA_SERVERU = !location.hostname.endsWith('github.io');
+  let SKLADY = {}, DATA = null, filtrSklad = 'SUROVINY';
+  const TYPY = { PR: '📥 Příjemka', VY: '🏭 Výroba', DA: '🎁 Dárek', 'PŘ': '🔀 Převod', 'VÝ': '📦 Výdej', OD: '🗑 Odpis', VZ: '🎁 Vzorek', IN: '🔢 Inventura' };
+
+  if (!NA_SERVERU) {
+    document.querySelectorAll('.panel').forEach(p => p.hidden = true);
+    $('tabs').hidden = true; $('nahled').hidden = true; $('p-off').hidden = false; return;
+  }
+
+  async function get(p) { const r = await fetch(API + p, { credentials: 'same-origin' }); const j = await r.json(); if (!r.ok) throw new Error(j.chyba || r.status); return j; }
+  async function post(p, body) {
+    const r = await fetch(API + p, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.chyba || r.status); return j;
+  }
+  const msg = (el, cls, html) => { $(el).innerHTML = `<div class="msg ${cls}">${html}</div>`; };
+  function dmtCls(d) { if (!d) return ''; const dny = (new Date(d) - new Date()) / 864e5; return dny < 30 ? 'dmt-red' : dny < 90 ? 'dmt-amb' : ''; }
+  const fdate = d => d ? new Date(d).toLocaleDateString('cs-CZ') : '';
+  let ac;
+  function beep(ok) {
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); const o = ac.createOscillator(), g = ac.createGain();
+      o.frequency.value = ok ? 880 : 180; o.type = ok ? 'sine' : 'square'; g.gain.value = .15; o.connect(g); g.connect(ac.destination);
+      o.start(); o.stop(ac.currentTime + (ok ? .08 : .35)); } catch (e) {}
+  }
+
+  // ---------- tabs
+  const LOAD = {};
+  $('tabs').addEventListener('click', e => {
+    const b = e.target.closest('.tab'); if (!b) return;
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t === b));
+    document.querySelectorAll('.panel').forEach(p => p.hidden = p.id !== 'p-' + b.dataset.t);
+    LOAD[b.dataset.t]?.();
+    const f = document.querySelector('#p-' + b.dataset.t + ' .scan'); if (f && matchMedia('(min-width: 700px)').matches) f.focus();
+  });
+  function otevri(t) { document.querySelector(`.tab[data-t="${t}"]`).click(); }
+
+  // ---------- PŘEHLED
+  async function nactiPrehled() {
+    try { DATA = await get('prehled'); } catch (e) { msg('tb-prehled', 'err', esc(e.message)); return; }
+    SKLADY = DATA.sklady;
+    $('btn-reset').hidden = !DATA.reset;
+    $('obj-cas').textContent = DATA.objednavky_cas ? 'Objednávky z e-shopu: ' + new Date(DATA.objednavky_cas).toLocaleString('cs-CZ') : 'Objednávky se načítají…';
+    ['pr-z', 'pr-do', 'in-sklad'].forEach(id => { const s = $(id); if (!s.options.length) s.innerHTML = Object.entries(SKLADY).map(([k, v]) => `<option value="${k}">${v}</option>`).join(''); });
+    if (!$('pr-do').dataset.init) { $('pr-z').value = 'HOTOVE'; $('pr-do').value = 'KARANTENA'; $('pr-do').dataset.init = 1; }
+    kresliPrehled();
+  }
+  function kresliPrehled() {
+    const P = DATA.polozky, dnes = new Date();
+    const tiles = Object.entries(SKLADY).map(([k, v]) => {
+      const it = P.filter(p => p.sklad === k && (p.mn > 0 || p.rezervace));
+      const dmt = it.filter(p => p.dmt && (new Date(p.dmt) - dnes) / 864e5 < 90).length;
+      const hod = DATA.ceny ? it.reduce((s, p) => s + (p.hodnota || 0), 0) : 0;
+      const sub = k === 'HOTOVE' ? `${it.filter(p => p.rezervace).length} rezervovaných` : dmt ? `⏰ ${dmt}× DMT < 90 dní` : '';
+      return `<div class="tile${k === filtrSklad ? ' on' : ''}" data-s="${k}"><div class="t">${v}</div><div class="n">${it.length}</div>` +
+        `<div class="s">${esc(sub)}${hod ? ' · ' + fmt(hod, 0) + ' Kč' : ''}</div></div>`;
+    }).join('');
+    $('tiles').innerHTML = tiles;
+    const q = $('q-prehled').value.trim().toLowerCase(), f = $('f-prehled').value, hot = filtrSklad === 'HOTOVE';
+    let rows = P.filter(p => p.sklad === filtrSklad && (p.mn !== 0 || p.rezervace));
+    if (q) rows = rows.filter(p => (p.kod + ' ' + p.nazev + ' ' + p.sarze.map(s => s.sarze).join(' ')).toLowerCase().includes(q));
+    if (f === 'dmt') rows = rows.filter(p => p.dmt && (new Date(p.dmt) - dnes) / 864e5 < 90);
+    if (f === 'minus') rows = rows.filter(p => p.mn < 0);
+    if (f === 'rez') rows = rows.filter(p => p.rezervace);
+    $('th-prehled').innerHTML = `<tr><th>Kód</th><th>Název</th><th class="num">Stav</th>${hot ? '<th class="num">Rezervace</th><th class="num">Volné → Shoptet</th>' : ''}<th>Nejbližší DMT</th><th>Šarže</th>${DATA.ceny ? '<th class="num">Hodnota</th>' : ''}</tr>`;
+    $('tb-prehled').innerHTML = rows.slice(0, 600).map(p => {
+      const lots = p.sarze.filter(s => s.sarze || p.sarze.length > 1);
+      const lotHtml = lots.length ? (lots.length > 2 ? `<details><summary class="lots">${lots.length} šarží</summary>` : '') +
+        lots.map(s => `<div class="lots"><span class="kod">${esc(s.sarze || 'bez šarže')}</span> ${fmt(s.mn)} ${s.dmt ? '· <span class="' + dmtCls(s.dmt) + '">' + fdate(s.dmt) + '</span>' : ''}</div>`).join('') + (lots.length > 2 ? '</details>' : '') : '';
+      return `<tr><td><span class="kod">${esc(p.kod)}</span></td><td>${esc(p.nazev)}</td>
+        <td class="num ${p.mn < 0 ? 'minus' : ''}">${fmt(p.mn)} ${esc(p.mj)}</td>
+        ${hot ? `<td class="num">${p.rezervace ? fmt(p.rezervace, 0) : ''}</td><td class="num ${p.rezervace > p.mn ? 'minus' : 'plus'}">${fmt(p.volne, 0)}${p.rezervace > p.mn ? '<br><span class="chip red">chybí ' + fmt(p.rezervace - Math.max(p.mn, 0), 0) + '</span>' : ''}</td>` : ''}
+        <td class="${dmtCls(p.dmt)}">${fdate(p.dmt)}</td><td>${lotHtml}</td>
+        ${DATA.ceny ? `<td class="num">${p.hodnota ? fmt(p.hodnota, 0) + ' Kč' : ''}</td>` : ''}</tr>`;
+    }).join('') || '<tr><td colspan="8" class="muted">Nic tu není.</td></tr>';
+  }
+  $('tiles').addEventListener('click', e => { const t = e.target.closest('.tile'); if (t) { filtrSklad = t.dataset.s; kresliPrehled(); } });
+  $('q-prehled').addEventListener('input', kresliPrehled); $('f-prehled').addEventListener('change', kresliPrehled);
+  LOAD.prehled = nactiPrehled;
+  $('btn-reset').onclick = async () => {
+    if (!confirm('Smazat všechny zkušební pohyby náhledu a začít znovu z výchozího stavu?\n\n(Týká se jen náhledu — Shoptet ani K2 se nemění.)')) return;
+    try { await post('reset', {}); await nactiPrehled(); alert('Náhled je zpět na výchozím stavu.'); } catch (e) { alert(e.message); }
+  };
+
+  // ---------- PLÁN
+  LOAD.plan = async () => {
+    $('tb-plan').innerHTML = '<tr><td colspan="6" class="muted">Počítám…</td></tr>';
+    let d; try { d = await get('plan'); } catch (e) { $('tb-plan').innerHTML = `<tr><td colspan="6"><div class="msg err">${esc(e.message)}</div></td></tr>`; return; }
+    const bez = d.vyrobit.filter(v => v.nezname.length && v.typ === '?').length;
+    $('plan-info').innerHTML = esc(`Z ${d.objednavek} otevřených objednávek e-shopu (CZ+SK, 14 dní) a ${d.b2b_zakazek} B2B zakázek z nástěnky.`) +
+      (bez ? ` <span class="chip red">❔ ${bez} kódů bez receptury — suroviny a obaly za ně nejsou v součtu</span>` : '');
+    $('tb-plan').innerHTML = d.vyrobit.map(v => `<tr><td><span class="kod">${esc(v.kod)}</span></td><td>${esc(v.nazev)}${v.typ === 'darek' ? ' <span class="chip">🎁 dárek</span>' : ''}${v.nezname.length ? '<br><span class="chip red">' + esc(v.nezname.join('; ')) + '</span>' : ''}</td>
+      <td class="num">${fmt(v.objednano, 0)}</td><td class="num">${fmt(v.skladem, 0)}</td><td class="num"><b>${fmt(v.vyrobit, 0)}</b></td>
+      <td><button class="btn lite" data-kod="${esc(v.kod)}" data-ks="${v.vyrobit}">🏭 Vyrobit</button></td></tr>`).join('') || '<tr><td colspan="6"><div class="msg ok">✓ Všechny objednávky jsou pokryté hotovými kusy.</div></td></tr>';
+    const r = (x, d2) => `<td class="num ${x.chybi > 0 ? 'minus' : 'plus'}">${x.chybi > 0 ? fmt(x.chybi, d2) : '✓'}</td>`;
+    $('tb-plan-sur').innerHTML = d.suroviny.map(x => `<tr><td><span class="kod">${esc(x.kod)}</span></td><td>${esc(x.nazev)}</td><td class="num">${fmt(x.potreba, 2)}</td><td class="num">${x.b2b ? fmt(x.b2b, 2) : ''}</td><td class="num">${fmt(x.skladem, 2)}</td>${r(x, 2)}</tr>`).join('');
+    $('tb-plan-ob').innerHTML = d.obaly.map(x => `<tr><td><span class="kod">${esc(x.kod)}</span></td><td>${esc(x.nazev)}</td><td class="num">${fmt(x.potreba, 0)}</td>` +
+      (x.bez_k2 ? `<td colspan="2" class="num"><span class="chip amb">❔ bez kódu K2 — stav neznám</span></td>` : `<td class="num">${fmt(x.skladem, 0)}</td>${r(x, 0)}`) + '</tr>').join('');
+  };
+  $('tb-plan').addEventListener('click', e => {
+    const b = e.target.closest('button[data-kod]'); if (!b) return;
+    otevri('vyroba'); $('v-kod').value = b.dataset.kod; $('v-ks').value = b.dataset.ks; nahledVyroby();
+  });
+
+  // ---------- VÝROBA
+  let vT, vPosledni = null;
+  function radkyTab(radky) {
+    return `<div class="tbl"><table><thead><tr><th>Sklad</th><th>Kód</th><th>Název</th><th class="num">Množství</th><th>Šarže</th><th>DMT</th></tr></thead><tbody>` +
+      radky.map(r => `<tr><td>${esc(SKLADY[r.sklad] || r.sklad)}</td><td><span class="kod">${esc(r.kod)}</span></td><td>${esc(r.nazev)}${r.chybi ? ' <span class="chip red">není skladem</span>' : ''}</td>
+        <td class="num ${r.mn < 0 ? 'minus' : 'plus'}">${r.mn > 0 ? '+' : ''}${fmt(r.mn)} ${esc(r.mj)}</td><td class="lots">${esc(r.sarze || '')}</td><td class="${dmtCls(r.dmt)}">${fdate(r.dmt)}</td></tr>`).join('') + '</tbody></table></div>';
+  }
+  async function nahledVyroby() {
+    const kod = $('v-kod').value.trim(), ks = +$('v-ks').value;
+    $('v-ulozit').disabled = true; vPosledni = null;
+    if (!kod || ks < 1) { $('v-out').innerHTML = ''; return; }
+    try {
+      const r = await post('vyroba', { kod, ks, cil: $('v-cil').value, ulozit: false });
+      vPosledni = { kod, ks };
+      $('v-out').innerHTML = `<h2>${r.typ === 'darek' ? '🎁' : '🏭'} ${esc(r.nazev)} × ${ks}</h2>` +
+        (r.chybi.length ? `<div class="msg warn">⚠️ Podle skladu chybí:<br>${r.chybi.map(esc).join('<br>')}<br><span class="muted">V náhledu jde uložit i tak (sklad půjde do mínusu = vidíš, co je potřeba doobjednat).</span></div>` : '') +
+        (r.nezname.length ? `<div class="msg warn">${r.nezname.map(esc).join('<br>')}</div>` : '') + radkyTab(r.radky);
+      $('v-ulozit').disabled = false;
+    } catch (e) { msg('v-out', 'err', esc(e.message)); }
+  }
+  ['v-kod', 'v-ks'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(vT); vT = setTimeout(nahledVyroby, 350); }));
+  $('v-cil').addEventListener('change', nahledVyroby);
+  $('v-kod').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('v-ks').focus(); $('v-ks').select(); } });
+  $('v-ks').addEventListener('keydown', e => { if (e.key === 'Enter' && !$('v-ulozit').disabled) $('v-ulozit').click(); });
+  $('v-ulozit').onclick = async () => {
+    if (!vPosledni) return; $('v-ulozit').disabled = true;
+    try {
+      const r = await post('vyroba', { ...vPosledni, cil: $('v-cil').value, ulozit: true });
+      beep(true);
+      msg('v-out', 'ok', `✓ Uloženo — doklad <b>${esc(r.doklad.cislo)}</b>: +${vPosledni.ks} ks ${esc(r.nazev)} do ${esc(SKLADY[$('v-cil').value])}. Suroviny a obaly odepsané.` +
+        (r.chybi.length ? '<br>⚠️ Sklad v mínusu: ' + r.chybi.map(esc).join('; ') : '') +
+        `<br><span class="muted">V ostrém provozu by šlo do Shoptetu: volné kusy ${esc(vPosledni.kod)} se zvýší.</span>`);
+      $('v-kod').value = ''; $('v-ks').value = 1; vPosledni = null; $('v-kod').focus();
+    } catch (e) { msg('v-out', 'err', esc(e.message)); $('v-ulozit').disabled = false; }
+  };
+
+  // ---------- VYCHYSTAT
+  let OBJ = [], AKT = null;
+  LOAD.vychystat = async () => {
+    $('vy-list').innerHTML = '<p class="muted">Načítám objednávky…</p>';
+    try { const d = await get('objednavky'); OBJ = d.objednavky; $('vy-cas').textContent = d.cas ? 'Stav z e-shopu: ' + new Date(d.cas).toLocaleString('cs-CZ') : 'Objednávky se poprvé načítají (pár minut)…'; }
+    catch (e) { msg('vy-list', 'err', esc(e.message)); return; }
+    kresliObj();
+  };
+  function kresliObj() {
+    const f = $('vy-f').value, q = $('vy-q').value.trim();
+    let L = OBJ.filter(o => f === 'hotove' ? o.vychystano : !o.vychystano && (f === 'vse' || o.zaplaceno || o.dobirka));
+    if (q) L = L.filter(o => o.cislo.includes(q));
+    $('vy-list').innerHTML = L.slice(0, 200).map(o => {
+      const ks = Object.values(o.polozky).reduce((a, b) => a + b, 0);
+      return `<div class="ord${o.vychystano ? ' done' : ''}" data-k="${esc(o.klic)}"><div><b style="font-size:16px">${esc(o.cislo)}</b> <span class="chip">${o.zeme}</span>
+        ${o.zaplaceno ? '<span class="chip green">zaplaceno</span>' : o.dobirka ? '<span class="chip amb">dobírka</span>' : '<span class="chip red">nezaplaceno</span>'}
+        <div class="muted">${esc(o.vytvoreno.replace('T', ' '))} · ${esc(o.doprava)} · ${esc(o.stav)}</div></div>
+        <div style="text-align:right"><b>${Object.keys(o.polozky).length}</b> pol. / ${fmt(ks, 0)} ks${o.vychystano ? '<br><span class="chip green">✓ ' + esc(o.vychystano.doklad) + '</span>' : ''}</div></div>`;
+    }).join('') || '<p class="muted">Žádné objednávky.</p>';
+  }
+  $('vy-f').addEventListener('change', kresliObj);
+  $('vy-q').addEventListener('input', kresliObj);
+  $('vy-q').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    const q = $('vy-q').value.trim(), o = OBJ.find(x => x.cislo === q);
+    if (o) otevriObj(o); else beep(false);
+  });
+  $('vy-list').addEventListener('click', e => { const d = e.target.closest('.ord'); if (d) otevriObj(OBJ.find(o => o.klic === d.dataset.k)); });
+
+  async function otevriObj(o) {
+    AKT = { o, mam: Object.fromEntries(Object.keys(o.polozky).map(k => [k, 0])), stav: {} };
+    try { const p = DATA || await get('prehled'); DATA = p; (p.polozky || []).filter(x => x.sklad === 'HOTOVE').forEach(x => AKT.stav[x.kod] = x.mn); } catch (e) {}
+    $('vy-seznam').hidden = true; $('vy-detail').hidden = false; kresliPick();
+  }
+  function kresliPick() {
+    const o = AKT.o, hotovo = Object.entries(o.polozky).every(([k, q]) => AKT.mam[k] >= q);
+    $('vy-detail').innerHTML = `<div class="row"><button class="btn lite" id="pk-zpet">← Zpět</button>
+      <div><b style="font-size:18px">Objednávka ${esc(o.cislo)}</b> <span class="chip">${o.zeme}</span> <span class="muted">${esc(o.doprava)}</span></div></div>
+      <div class="row"><div class="f"><label>Pípni výrobek</label><input id="pk-scan" class="scan" autocomplete="off" placeholder="kód z etikety"></div>
+      <button class="btn ok" id="pk-ulozit" ${o.vychystano ? 'disabled' : ''}>${hotovo ? '✓ Vychystáno — uložit výdej' : 'Uložit výdej (neúplné)'}</button></div>
+      <div id="pk-msg"></div>
+      <div class="tbl"><table class="pick"><thead><tr><th>Kód</th><th>Výrobek</th><th class="num">Objednáno</th><th class="num">Napípáno</th><th class="num">Skladem</th><th></th></tr></thead><tbody>` +
+      Object.entries(o.polozky).map(([k, q]) => `<tr data-k="${esc(k)}" class="${AKT.mam[k] >= q ? 'hotovo' : ''}"><td><span class="kod">${esc(k)}</span></td><td>${esc(o.nazvy?.[k] || k)}</td>
+        <td class="num big">${fmt(q, 0)}</td><td class="num big ${AKT.mam[k] >= q ? 'plus' : ''}">${AKT.mam[k]}</td>
+        <td class="num ${(AKT.stav[k] || 0) < q ? 'minus' : ''}">${fmt(AKT.stav[k] || 0, 0)}</td>
+        <td style="white-space:nowrap"><button class="btn lite" data-d="-1">−</button> <button class="btn lite" data-d="1">+</button></td></tr>`).join('') + '</tbody></table></div>';
+    const s = $('pk-scan'); if (matchMedia('(min-width: 700px)').matches) s.focus();
+    s.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return; e.preventDefault();
+      const k = s.value.trim(); s.value = '';
+      if (!(k in AKT.o.polozky)) { beep(false); $('vy-detail').classList.remove('flash-bad'); void $('vy-detail').offsetWidth; $('vy-detail').classList.add('flash-bad');
+        $('pk-msg').innerHTML = `<div class="msg err">✗ „${esc(k)}“ v objednávce není!</div>`; return; }
+      if (AKT.mam[k] >= AKT.o.polozky[k]) { beep(false); $('pk-msg').innerHTML = `<div class="msg warn">Už je napípáno všech ${AKT.o.polozky[k]} ks ${esc(k)}.</div>`; return; }
+      AKT.mam[k]++; beep(true); kresliPick();
+      document.querySelector(`.pick tr[data-k="${CSS.escape(k)}"]`)?.classList.add('flash');
+    });
+    $('pk-zpet').onclick = () => { $('vy-detail').hidden = true; $('vy-seznam').hidden = false; kresliObj(); };
+    $('pk-ulozit').onclick = ulozVydej;
+  }
+  $('vy-detail').addEventListener('click', e => {
+    const b = e.target.closest('button[data-d]'); if (!b) return;
+    const k = b.closest('tr').dataset.k; AKT.mam[k] = Math.max(0, Math.min(AKT.o.polozky[k], AKT.mam[k] + +b.dataset.d)); kresliPick();
+  });
+  async function ulozVydej() {
+    const pol = Object.fromEntries(Object.entries(AKT.mam).filter(([, v]) => v > 0));
+    const neuplne = Object.entries(AKT.o.polozky).some(([k, q]) => AKT.mam[k] < q);
+    if (!Object.keys(pol).length) { $('pk-msg').innerHTML = '<div class="msg err">Nejdřív napípej výrobky.</div>'; return; }
+    if (neuplne && !confirm('Objednávka není napípaná celá. Uložit výdej jen napípaných kusů?')) return;
+    try {
+      const r = await post('vydej', { objednavka: AKT.o.klic, polozky: pol, ulozit: true });
+      beep(true); AKT.o.vychystano = { doklad: r.doklad.cislo };
+      $('pk-msg').innerHTML = `<div class="msg ok">✓ Výdej <b>${esc(r.doklad.cislo)}</b> uložen.${r.chybi.length ? '<br>⚠️ ' + r.chybi.map(esc).join('<br>⚠️ ') : ''}<br><span class="muted">${esc(r.shoptet || '')}</span></div>`;
+      $('pk-ulozit').disabled = true; DATA = null;
+    } catch (e) { $('pk-msg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+  }
+
+  // ---------- PŘESUN
+  async function presun(ulozit) {
+    const b = { kod: $('pr-kod').value.trim(), z: $('pr-z').value, do: $('pr-do').value, mn: +$('pr-mn').value, duvod: $('pr-duvod').value, ulozit };
+    if (!b.kod || !b.mn) { $('pr-out').innerHTML = ''; return; }
+    try {
+      const r = await post('presun', b);
+      $('pr-out').innerHTML = (ulozit ? `<div class="msg ok">✓ Uloženo — doklad <b>${esc(r.doklad.cislo)}</b></div>` : '') +
+        (r.chybi.length ? `<div class="msg warn">${r.chybi.map(esc).join('<br>')}</div>` : '') + radkyTab(r.radky);
+      if (ulozit) { beep(true); $('pr-kod').value = ''; $('pr-mn').value = ''; $('pr-duvod').value = ''; DATA = null; }
+    } catch (e) { msg('pr-out', 'err', esc(e.message)); }
+  }
+  let pT; ['pr-kod', 'pr-mn', 'pr-z', 'pr-do'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(pT); pT = setTimeout(() => presun(false), 400); }));
+  $('pr-ulozit').onclick = () => presun(true);
+
+  // ---------- INVENTURA
+  LOAD.inventura = async () => { if (!DATA) await nactiPrehled(); kresliInv(); };
+  function kresliInv() {
+    const s = $('in-sklad').value || 'SUROVINY', q = $('in-q').value.trim().toLowerCase();
+    let L = (DATA?.polozky || []).filter(p => p.sklad === s && p.mn !== 0);
+    if (q) L = L.filter(p => (p.kod + ' ' + p.nazev).toLowerCase().includes(q));
+    $('tb-in').innerHTML = L.slice(0, 400).map(p => `<tr><td><span class="kod">${esc(p.kod)}</span></td><td>${esc(p.nazev)}</td><td class="num">${fmt(p.mn)} ${esc(p.mj)}</td>
+      <td class="num"><input data-k="${esc(p.kod)}" type="number" step="any" style="width:110px;border:1.5px solid var(--border);border-radius:6px;padding:5px"></td></tr>`).join('');
+  }
+  $('in-sklad').addEventListener('change', kresliInv); $('in-q').addEventListener('input', kresliInv);
+  $('in-ulozit').onclick = async () => {
+    const sk = {}; document.querySelectorAll('#tb-in input[data-k]').forEach(i => { if (i.value !== '') sk[i.dataset.k] = +i.value; });
+    if (!Object.keys(sk).length) { msg('in-out', 'err', 'Vyplň aspoň jednu spočítanou položku.'); return; }
+    try {
+      const r = await post('inventura', { sklad: $('in-sklad').value, skutecnost: sk });
+      msg('in-out', 'ok', r.doklad ? `✓ Inventura <b>${esc(r.doklad.cislo)}</b> — ${r.radky.length} řádků rozdílu.` : '✓ Vše sedí, žádný rozdíl.');
+      await nactiPrehled(); kresliInv();
+    } catch (e) { msg('in-out', 'err', esc(e.message)); }
+  };
+
+  // ---------- ŠARŽE
+  async function hledejSarzi() {
+    const q = $('sz-q').value.trim(); if (q.length < 2) return;
+    try {
+      const L = await get('sarze?q=' + encodeURIComponent(q));
+      $('sz-out').innerHTML = L.length ? L.map(d => `<div style="margin-bottom:12px"><b>${TYPY[d.typ] || d.typ} ${esc(d.cislo)}</b> <span class="muted">${esc(d.cas.replace('T', ' '))} · ${esc(d.kdo)}${d.ref ? ' · objednávka/doklad ' + esc(d.ref) : ''}</span>` + radkyTab(d.radky) + '</div>').join('')
+        : '<div class="msg warn">Šarže nenalezena.</div>';
+    } catch (e) { msg('sz-out', 'err', esc(e.message)); }
+  }
+  $('sz-go').onclick = hledejSarzi; $('sz-q').addEventListener('keydown', e => { if (e.key === 'Enter') hledejSarzi(); });
+
+  // ---------- DOKLADY
+  let DK = [];
+  $('dk-typ').innerHTML += Object.entries(TYPY).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  LOAD.doklady = async () => { try { DK = await get('doklady'); } catch (e) { msg('dk-out', 'err', esc(e.message)); return; } kresliDk(); };
+  function kresliDk() {
+    const t = $('dk-typ').value;
+    $('dk-out').innerHTML = DK.filter(d => !t || d.typ === t).map(d => `<details style="border-bottom:1px solid #efe5da;padding:8px 0"><summary><b>${TYPY[d.typ] || d.typ} ${esc(d.cislo)}</b>
+      <span class="muted">${esc(d.cas.replace('T', ' '))} · ${esc(d.kdo)} · ${d.radky.length} řádků${d.pozn ? ' · ' + esc(d.pozn.slice(0, 120)) : ''}</span></summary>${radkyTab(d.radky)}</details>`).join('') || '<p class="muted">Žádné doklady.</p>';
+  }
+  $('dk-typ').addEventListener('change', kresliDk);
+
+  nactiPrehled();
+})();
+</script>
+<script src="pin-guard.js"></script>
+</body>
+</html>

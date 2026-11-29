@@ -349,6 +349,15 @@ window.NW_STRANKY = [
   "nazev_puvodni": "Příjem surovin"
  },
  {
+  "soubor": "sklad.html",
+  "skupina": "sklad",
+  "ikona": "📦",
+  "nazev": "Sklad (náhled)",
+  "popis": "Stav všech skladů se šaržemi a DMT, plán výroby z objednávek, vyrobeno / dárek pípnutím, vychystání, převody, inventura, dohledání šarže",
+  "hlavni": 6,
+  "barva": "brown"
+ },
+ {
   "soubor": "archiv-prijmu.html",
   "skupina": "sklad",
   "ikona": "📂",
