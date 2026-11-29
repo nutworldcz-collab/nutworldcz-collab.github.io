@@ -3,7 +3,7 @@
    „📤 Odeslat skladníkovi“ → /api/sklad/dofas/pozadavek (with the worker number from the 🪪 card) → skladník's queue
    in the app (sklad.html#dofas), who scans the sacks there. Server only (sklad, Jan 2026-11-29). */
 (() => {
-  if (/github\.io$/.test(location.hostname)) { window.NWDofas = { on: false, open() {} }; return; }
+  if (/github\.io$/.test(location.hostname)) { window.NWDofas = { on: false, open() {}, dilna() {} }; return; }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (n, d = 2) => Number(n || 0).toLocaleString('cs-CZ', { maximumFractionDigits: d });
   const fdate = d => d ? new Date(d).toLocaleDateString('cs-CZ') : '';
@@ -87,7 +87,7 @@
     const fas = r => Math.max(r.potreba - r.na_balirne, 0), kg = R.reduce((a, r) => a + fas(r), 0), maly = S.typ !== 'hromadny';
     const b = S.bg.querySelector('#nwdf-main') || S.bg.querySelector('.nwdf-b');
     b.innerHTML = `<p class="nwdf-muted" style="margin-bottom:8px">Vyrobit <b>${d.vyrobit.length}</b> výrobků (objednáno − hotové ve skladu) · surovin <b>${R.filter(r => fas(r) > 0).length}</b> · fasovat <b>${fmt(kg, 1)} kg</b>.
-      Odešle se skladníkovi do aplikace, ten přinese pytle. <a href="/sklad.html#dofas" target="_blank" style="color:#83502e">Fronta dofasů →</a></p>
+      Odešle se skladníkovi do aplikace, ten přinese pytle. Co už leží u nás, se odečítá samo (sloupec „Už na balírně“). <a href="/sklad.html#dofas" target="_blank" style="color:#83502e">Fronta dofasů →</a></p>
       ${d.bez_receptury.length ? `<div class="nwdf-msg warn">Bez receptury (suroviny nespočítám): ${d.bez_receptury.slice(0, 12).map(x => `<span class="k">${esc(x.kod)}</span> ${x.ks}×`).join(', ')}${d.bez_receptury.length > 12 ? ' …' : ''}</div>` : ''}
       <div class="nwdf-row"><div style="padding-bottom:8px;font-size:15px">👤 Fasuje: <b id="nwdf-ja">${esc(JA ? JA.jmeno : 'ty (přihlášený)')}</b>
           <a href="#" id="nwdf-jiny" style="color:#83502e;font-size:12px;margin-left:6px"${S.jiny ? ' hidden' : ''}>za někoho jiného</a></div>
@@ -128,7 +128,53 @@
       S.bg.querySelector('#nwdf-ok').onclick = close;
     } catch (e) { beep(false); S.msg = `<div class="nwdf-msg err">${esc(e.message)}</div>`; draw(); }
   }
+
+  // ---------- 📦 Sklad balírny / dárkovny: what lies on the workshop (left over after production) — Jan 2026-11-29
+  async function dilna(zona = 'BALIRNA') {
+    close();
+    const bg = document.createElement('div'); bg.className = 'nwdf-bg';
+    bg.innerHTML = `<div class="nwdf"><div class="nwdf-h"><b>📦 Sklad ${zona === 'DARKOVNA' ? 'dárkovny' : 'balírny'}</b><button title="Zavřít">✕</button></div><div class="nwdf-b"><p class="nwdf-muted">Načítám…</p></div></div>`;
+    bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('.nwdf-h button')) close(); });
+    document.body.appendChild(bg);
+    S = { bg, dilna: zona, msg: '' };
+    await loadDilna();
+  }
+  async function loadDilna() {
+    const b = S.bg.querySelector('.nwdf-b'), zona = S.dilna;
+    let d; try { const r = await fetch('/api/sklad/dilna?zona=' + zona, { credentials: 'same-origin' }); d = await r.json(); if (!r.ok) throw new Error(d.chyba || r.status); }
+    catch (e) { b.innerHTML = `<div class="nwdf-msg err">${esc(e.message)}</div>`; return; }
+    const P = d.polozky, kg = P.filter(x => x.mj === 'kg').reduce((a, x) => a + x.mn, 0);
+    b.innerHTML = `<div class="nwdf-row" style="justify-content:space-between"><p class="nwdf-muted" style="margin:0">Co u nás leží (zbylo po výrobě) — <b>${P.length}</b> položek · <b>${fmt(kg, 1)} kg</b>.
+        Než pošleš dofas, podívej se sem; dofas to odečítá sám. Výroba bere nejdřív odsud.</p>
+        <select id="nwdl-z"><option value="BALIRNA">🏭 Balírna</option><option value="DARKOVNA"${zona === 'DARKOVNA' ? ' selected' : ''}>🎁 Dárkovna</option></select></div>
+      <div id="nwdl-msg">${S.msg}</div>
+      <div style="overflow-x:auto;max-height:65vh"><table><thead><tr><th>Položka</th><th class="num">Má být</th><th>Pytle (pytel · kg · šarže · DMT)</th><th>⚖ Zbylo skutečně</th><th>↩ Vrátit do skladu</th></tr></thead><tbody>` +
+      (P.map((x, i) => `<tr><td><span class="k">${esc(x.kod)}</span> ${esc(x.nazev)}</td><td class="num"><b>${fmt(x.mn)}</b> ${esc(x.mj)}</td>
+        <td>${x.jednotky.map(u => `<div><span class="k j">${esc(u.jednotka)}</span> ${fmt(u.mn)} <span class="nwdf-muted">${esc(u.sarze)}</span> <span style="${dmtCls(u.dmt)}">${fdate(u.dmt)}</span></div>`).join('')}</td>
+        <td style="white-space:nowrap">${x.sklad === 'SUROVINY' ? `<input type="number" min="0" step="any" data-zb="${i}" placeholder="kg" style="width:80px;padding:5px"> <button class="nwdf-btn" data-zbok="${i}" style="padding:6px 10px">✓</button>` : ''}</td>
+        <td style="white-space:nowrap"><select data-vm="${i}" style="padding:5px">${d.vratit_mista.map(m => `<option>${esc(m)}</option>`).join('')}</select> <button class="nwdf-btn" data-vr="${i}" style="padding:6px 10px;background:#83502e">↩</button></td></tr>`).join('')
+        || '<tr><td colspan="5" class="nwdf-muted">Na dílně nic neleží.</td></tr>') + `</tbody></table></div>
+      <p class="nwdf-muted" style="margin-top:8px">⚖ Zbylo = převážíš, co opravdu zbylo; rozdíl se odepíše jako ztráta (s tvým jménem). ↩ = celé pytle zpátky do skladu surovin (regál vyber).</p>`;
+    b.querySelector('#nwdl-z').onchange = e => { S.dilna = e.target.value; S.msg = ''; loadDilna(); };
+    const post = async (url, body, ok) => {
+      try { const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+        const j = await r.json(); if (!r.ok) throw new Error(j.chyba || r.status); beep(true); S.msg = `<div class="nwdf-msg ok">${ok(j)}</div>`; }
+      catch (e) { beep(false); S.msg = `<div class="nwdf-msg err">${esc(e.message)}</div>`; }
+      loadDilna();
+    };
+    b.querySelectorAll('[data-zbok]').forEach(btn => btn.onclick = () => {
+      const x = P[btn.dataset.zbok], v = b.querySelector(`[data-zb="${btn.dataset.zbok}"]`).value;
+      if (v === '') return;
+      if (!confirm(`${x.nazev}: zbylo ${v} kg (evidence ${fmt(x.mn)} kg)? Rozdíl se odepíše.`)) return;
+      post('/api/sklad/dilna/zbytek', { zona: S.dilna, kod: x.kod, kg: +v }, j => `✓ Uloženo${j.doklad ? ` — rozdíl ${fmt(j.rozdil)} kg, doklad <b>${esc(j.doklad.cislo)}</b>` : ' — sedí s evidencí'}.`);
+    });
+    b.querySelectorAll('[data-vr]').forEach(btn => btn.onclick = () => {
+      const x = P[btn.dataset.vr], m = b.querySelector(`[data-vm="${btn.dataset.vr}"]`).value;
+      if (!confirm(`Vrátit ${x.jednotky.length} pytl(e) ${x.nazev} (${fmt(x.mn)} ${x.mj}) na ${m}?`)) return;
+      post('/api/sklad/premistit', { jednotky: x.jednotky.map(u => u.jednotka), misto: m, pozn: 'Vráceno z dílny' }, j => `✓ Vráceno ${j.presuny.length} pytlů na ${esc(m)}.`);
+    });
+  }
   function close() { if (S && S.bg) S.bg.remove(); S = null; }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && S) close(); });
-  window.NWDofas = { on: true, open, close };
+  window.NWDofas = { on: true, open, close, dilna };
 })();
