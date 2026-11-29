@@ -909,10 +909,39 @@ function lotOkno(j, nazev) {
   document.body.appendChild(box);
   box.onclick = e => { if (e.target === box || e.target.id === 'lot-x') box.remove(); };
 }
+// 🏷 label of one bag of a gift: product + „1/8 z kód: XY“ (Jan 2026-11-29)
+function sacekBadge(row, code) {
+  if (row.querySelector('.lot-badge')) return;
+  const key = row.dataset.vref || code;
+  const a = document.createElement('a'); a.className = 'sklad-badge nic lot-badge'; a.href = '#'; a.textContent = '🏷 sáček';
+  a.title = 'Štítek na sáček do dárku — složení + „1/8 z kód: …“';
+  a.onclick = async e => { e.preventDefault(); e.stopPropagation(); sacekOkno(key); };
+  (row.querySelector('.prod-name') || row).appendChild(a);
+}
+async function sacekOkno(key, darek) {
+  let D = [];
+  try { D = (await (await fetch('/api/sklad/darky_se_sackem?key=' + encodeURIComponent(key), {credentials: 'same-origin'})).json()).darky || []; } catch (e) {}
+  if (darek) D = D.filter(x => x.kod === darek);
+  const url = (dk, l) => `/api/sklad/stitek_sacku?key=${encodeURIComponent(key)}${dk ? '&darek=' + encodeURIComponent(dk) : ''}${l === 'sk' ? '&jazyk=sk' : ''}`;
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;background:rgba(40,20,5,.5);z-index:9998;display:flex;align-items:center;justify-content:center';
+  const h = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  box.innerHTML = `<div style="background:#fff;color:#2a1a0e;color-scheme:light;border-radius:14px;padding:16px 18px;max-width:520px;width:94%;max-height:85vh;overflow:auto;font-family:'Source Sans 3',Arial">
+    <b style="font-family:'Exo 2';font-size:18px;color:#5c381f">🏷 Štítek na sáček ${h(key)}</b>
+    <div style="font-size:13px;color:#a07850;margin:4px 0 10px">Vyber dárek — na štítku bude složení a „pořadí / počet sáčků z kód: dárku“.</div>
+    ${D.map(x => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #efe5da;padding:7px 0">
+      <div style="flex:1;min-width:200px"><b>${x.rollup ? 'sáček' : x.pozice[0] + '/' + x.n}</b> z kód: <b>${h(x.kod)}</b><br><span style="font-size:12.5px;color:#83502e">${h(x.nazev)}${x.objednano ? ` · objednáno ${x.objednano} ks` : ''}</span></div>
+      <a target="_blank" href="${url(x.kod, 'cz')}" style="${LOT_BTN}background:#2d5a1b;color:#fff;padding:8px 12px">CZ</a>
+      <a target="_blank" href="${url(x.kod, 'sk')}" style="${LOT_BTN}background:#83502e;color:#fff;padding:8px 12px">SK</a></div>`).join('')
+      || `<div style="margin:8px 0">Žádný dárek s tímto sáčkem nenašel — štítek bude bez „z kód“. <a target="_blank" href="${url('', 'cz')}">CZ</a> · <a target="_blank" href="${url('', 'sk')}">SK</a></div>`}
+    <div style="text-align:right;margin-top:10px"><button id="sac-x" style="${LOT_BTN}background:#f1e6da;color:#5c381f;border:0;cursor:pointer">Zavřít</button></div></div>`;
+  document.body.appendChild(box);
+  box.onclick = e => { if (e.target === box || e.target.id === 'sac-x') box.remove(); };
+}
 function stitekBadge(row, code, qty) {
   if (row.querySelector('.lot-badge')) return;
   const darky = new Set((SKLAD_HOT && SKLAD_HOT._darky) || []), base = code.replace(/^SKX/, '');
-  if (row.querySelector('.gift-badge') && !darky.has(code) && !darky.has(base) && !darky.has(base.split('/')[0])) return;   // a bag of a gift has no own label
+  if (row.querySelector('.gift-badge') && !darky.has(code) && !darky.has(base) && !darky.has(base.split('/')[0])) return sacekBadge(row, code);   // a bag of a gift: label „1/8 z kód“
   const nm = (row.querySelector('.prod-name') || row).firstChild.textContent.trim();
   const a = document.createElement('a'); a.className = 'sklad-badge nic lot-badge'; a.href = '#'; a.textContent = '🏷 štítek';
   a.title = 'Štítek se šarží a DMT — z poslední výroby, nebo zapiš vyrobené kusy a dostaneš novou šarži';
@@ -1011,7 +1040,8 @@ async function renderDarkovna() {
           const kdoDela = dkKdoDela(c, x), kdoPred = Object.entries(c.kdo || {}).map(([k, v]) => `${h(k.split(' ')[0])} ${v}`).join(', ');
           const ok = x.rollup ? c.predano > 0 : c.predano >= c.na_kus * Math.max(x.zbyva, 1);
           return `<tr style="border-bottom:1px solid #efe5da"><td style="padding:4px 6px;width:24px">${ok ? '✅' : c.predano > 0 ? '🟡' : '⏳'}</td>
-            <td style="padding:4px 6px"><b>${h(c.nazev)}</b> ${c.g} g <span class="prod-code-inline">${h(c.key)}</span></td>
+            <td style="padding:4px 6px"><b>${h(c.nazev)}</b> ${c.g} g <span class="prod-code-inline">${h(c.key)}</span>
+              <a href="#" data-sac="${h(c.key)}" data-dar="${h(x.kod)}" class="sklad-badge nic" title="Štítek na sáček — složení + „1/${x.slozky.length} z kód“">🏷</a></td>
             <td style="padding:4px 6px;white-space:nowrap">v dárkovně <b>${c.predano}</b>${x.rollup ? '' : ' / potřeba ' + c.na_kus * x.zbyva}${c.ceka ? `<br><span style="color:#b45309;font-size:12px">📤 ${c.ceka} čeká na převzetí</span>` : ''}</td>
             <td style="padding:4px 6px;color:#5c381f">${kdoDela || '<span style="color:#a07850">nikdo nedělá</span>'}${kdoPred ? `<br><span style="font-size:12px;color:#a07850">předali: ${kdoPred}</span>` : ''}</td></tr>`; }).join('')}</table>
         ${hot ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${window.NWUkoly && NWUkoly.on() ? dkUkol(x) : ''}
@@ -1020,6 +1050,7 @@ async function renderDarkovna() {
   </div>`;
   box.querySelector('#dk-q').oninput = e => { const q = e.target.value.trim().toLowerCase(); box.querySelectorAll('.dk-card').forEach(c => c.hidden = q && !c.dataset.t.includes(q)); };
   box.querySelectorAll('[data-dk]').forEach(b => b.onclick = () => dkHotovo(D[b.dataset.dk]));
+  box.querySelectorAll('[data-sac]').forEach(a => a.onclick = e => { e.preventDefault(); sacekOkno(a.dataset.sac, a.dataset.dar); });
   box.querySelector('#dk-dofas').onclick = () => NWDofas.dilna('DARKOVNA');
   box.querySelector('#dk-hot').onclick = () => { DK_HOTOVE = !DK_HOTOVE; renderDarkovna(); };
 }
