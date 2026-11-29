@@ -332,6 +332,7 @@ details.gift-prehled[open] > summary::before { content: "▾ "; }
 <div class="view-bar">
   <button class="view-btn active" id="view-druh"   onclick="setView('druh',this)">🌰 Druh</button>
   <button class="view-btn"        id="view-vyroba" onclick="setView('vyroba',this)">🏭 Výroba</button>
+  <button class="view-btn"        id="view-darkovna" onclick="setView('darkovna',this)" hidden title="Dárky ke kompletaci — co už balírna předala">🎁 Dárkovna</button>
   <button class="view-btn" id="btn-dofas" onclick="dofasDen()" hidden title="Suroviny na balírnu pro celý den (nebo vybraný den) — které pytle vydat">🥜 Dofas na den</button>
   <button class="view-btn" id="btn-archiv-df" onclick="NWDofas.archiv()" hidden title="Všechny dofasy, vrácení, převody a opravy — kdo, kdy, co, šarže">📜 Archiv dofasů</button>
   <button class="view-btn" id="btn-dilna" onclick="NWDofas.dilna('BALIRNA')" hidden title="Co u nás na balírně / v dárkovně leží (zbylo po výrobě) — než pošleš dofas">📦 Sklad balírny</button>
@@ -354,6 +355,8 @@ details.gift-prehled[open] > summary::before { content: "▾ "; }
 </div>
 
 <div class="date-bar" id="date-bar" hidden></div>
+
+<div id="darkovna-view" hidden></div>
 
 <div id="tab-cz" class="tab-content active">
   <div class="shop-summary" id="cz-summary"></div>
@@ -706,6 +709,10 @@ function vuHtml(it, qty) {          // 📋 „🙋 Beru si“ + who is doing it
   return NWUkoly.html(ref, NWUkoly.meta[ref], TODAY);
 }
 function renderCurrentView(shopKey) {
+  const dk = activeView === 'darkovna';           // 🎁 Dárkovna = its own view over CZ + SK (Jan 2026-11-29)
+  document.getElementById('darkovna-view').hidden = !dk;
+  document.querySelectorAll('.tab-bar, .tab-content, .search-bar').forEach(el => el.style.display = dk ? 'none' : '');
+  if (dk) { if (shopKey === 'cz') renderDarkovna(); return; }
   VU_SHOP = shopKey;
   renderVelkeObjednavky(shopKey);
   renderDarkyKombinovane(shopKey);
@@ -728,6 +735,7 @@ function skladBadges(shopKey) {
     if (row.querySelector('.sklad-badge')) return;
     const code = row.dataset.code, qty = +row.dataset.qty || 0;
     if (code.startsWith('giftslozka_')) return;
+    predatBadge(row, code, qty);
     const x = SKLAD_HOT[code] || SKLAD_HOT['SKX' + code];
     const mn = x ? x.mn : 0;
     const b = document.createElement('a');
@@ -742,20 +750,21 @@ function skladBadges(shopKey) {
       const d = document.createElement('a');
       d.className = 'sklad-badge nic'; d.href = '#'; d.textContent = '🥜 dofas'; d.title = 'Suroviny na balírnu jen pro tento výrobek';
       d.onclick = e => { e.preventDefault(); e.stopPropagation();
-        NWDofas.open({ polozky: { [code]: qty }, titulek: `Dofas — ${(row.querySelector('.prod-name') || row).firstChild.textContent.trim().slice(0, 50)} (${qty} ks)` }); };
+        NWDofas.open({ polozky: { [kodVarianty({code, name: (row.querySelector('.prod-name') || row).firstChild.textContent})]: qty }, titulek: `Dofas — ${(row.querySelector('.prod-name') || row).firstChild.textContent.trim().slice(0, 50)} (${qty} ks)` }); };
       (row.querySelector('.prod-name') || row).appendChild(d);
     }
   });
 }
 
 /* ── Dofas (dofas-modal.js): raw materials for the whole day or one product (Jan 2026-11-29) ── */
+  // gift components come as the bare product code („89“ + „Mandle uzené 50g“) → our variant code 89/50 (≥1 kg → 89/1 K)
+function kodVarianty(it) { const c = String(it.code || ''); if (!c || c.includes('/') || !/^\d+$/.test(c)) return c;
+    const kg = String(it.name || '').match(/(\d+(?:[.,]\d+)?)\s*kg\b/i), g = String(it.name || '').match(/(\d+)\s*g\b/i);
+    if (kg) return `${c}/${kg[1].replace('.', ',')} K`; if (g) return +g[1] >= 1000 ? `${c}/${+g[1] / 1000} K` : `${c}/${g[1]}`; return c; };
+
 function dofasPolozky(shops) {
   const pol = {};
   const add = (c, q) => { if (c && q > 0 && !c.startsWith('giftslozka_')) pol[c] = (pol[c] || 0) + q; };
-  // gift components come as the bare product code („89“ + „Mandle uzené 50g“) → our variant code 89/50 (≥1 kg → 89/1 K)
-  const kodVarianty = it => { const c = String(it.code || ''); if (!c || c.includes('/') || !/^\d+$/.test(c)) return c;
-    const kg = String(it.name || '').match(/(\d+(?:[.,]\d+)?)\s*kg\b/i), g = String(it.name || '').match(/(\d+)\s*g\b/i);
-    if (kg) return `${c}/${kg[1].replace('.', ',')} K`; if (g) return +g[1] >= 1000 ? `${c}/${+g[1] / 1000} K` : `${c}/${g[1]}`; return c; };
   for (const s of shops) {
     const R = REPORT && REPORT[s]; if (!R) continue;
     (R.rozklad || []).forEach(p => p.groups.forEach(g => g.variants.forEach(v => v.items.forEach(it => add(kodVarianty(it), getQty(it, activeDate))))));
@@ -763,12 +772,95 @@ function dofasPolozky(shops) {
   }
   return pol;
 }
+/* ── 🎁 Dárkovna: balírna hands over filled bags, dárkovna completes gifts (Jan 2026-11-29) ── */
+async function skPost(url, body) {
+  const r = await fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.chyba || r.status); return j;
+}
+function predatBadge(row, code, qty) {
+  if (!row.querySelector('.gift-badge') || row.querySelector('.dk-badge')) return;
+  const nm = (row.querySelector('.prod-name') || row).firstChild.textContent.trim();
+  const a = document.createElement('a');
+  a.className = 'sklad-badge nic dk-badge'; a.href = '#'; a.textContent = '📤 do dárkovny';
+  a.title = 'Sáčky jsou naplněné — předat do dárkovny (tam uvidí, že na dárek mají komponenty)';
+  a.onclick = async e => { e.preventDefault(); e.stopPropagation();
+    const ks = prompt(`${nm}\nKolik sáčků předáváš do dárkovny?`, qty); if (ks === null || !(+ks)) return;
+    try { const j = await skPost('/api/sklad/darkovna/predat', {code, name: nm, ks: +ks, den: activeDate === 'all' ? '' : activeDate});
+      a.textContent = `📤 v dárkovně ${j.v_darkovne}`; a.className = 'sklad-badge ok dk-badge'; }
+    catch (err) { alert(err.message); } };
+  (row.querySelector('.prod-name') || row).appendChild(a);
+}
+let DK = null;
+async function renderDarkovna() {
+  const box = document.getElementById('darkovna-view');
+  box.innerHTML = '<div class="state-msg">⏳ Načítám dárky…</div>';
+  try { const r = await fetch('/api/sklad/darkovna?den=' + encodeURIComponent(activeDate), {credentials: 'same-origin', cache: 'no-store'});
+    DK = await r.json(); if (!r.ok) throw new Error(DK.chyba || r.status); }
+  catch (e) { box.innerHTML = `<div class="state-msg">⚠️ ${e.message}</div>`; return; }
+  const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const D = DK.darky.filter(x => x.ks > 0).sort((a, b) => (b.zbyva > 0) - (a.zbyva > 0) || (b.lze >= b.zbyva) - (a.lze >= a.zbyva) || b.zbyva - a.zbyva);
+  const den = activeDate === 'all' ? 'všechny dny v přehledu' : new Date(activeDate).toLocaleDateString('cs-CZ');
+  const pripr = D.filter(x => x.zbyva > 0 && x.lze >= x.zbyva).length;
+  box.innerHTML = `<div style="max-width:1200px;margin:0 auto;padding:12px 16px">
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+      <b style="font-family:'Exo 2';font-size:18px;color:var(--brown-dark,#5c381f)">🎁 Dárkovna — ${h(den)} (CZ + SK)</b>
+      <span class="sklad-badge ok">připraveno ${pripr}</span><span class="sklad-badge nic">dárků ${D.length}</span>
+      <input id="dk-q" placeholder="🔍 hledat dárek" style="padding:8px 10px;border:1.5px solid #d9c9b8;border-radius:8px;font-size:15px">
+      <span style="font-size:12px;color:#a07850">Balírna u sáčků dá „📤 do dárkovny“, tady je vidět, na které dárky už komponenty jsou. ✅ Hotovo odepíše celý dárek.</span></div>
+    ${D.map((x, i) => {
+      const ok = x.lze >= x.zbyva && x.zbyva > 0, cast = x.lze > 0 && !ok, hot = !x.zbyva;
+      const barva = hot ? '#a7e3bb' : ok ? '#6fa044' : cast ? '#f7ab31' : '#d9c9b8';
+      return `<div class="dk-card" data-t="${h((x.kod + ' ' + x.nazev + ' ' + x.obal).toLowerCase())}" style="border:2px solid ${barva};border-radius:12px;padding:10px 14px;margin-bottom:10px;background:${hot ? '#f6fbf3' : '#fff'}">
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline">
+          <b style="font-size:16px">${h(x.nazev)}</b><span class="prod-code-inline">${h(x.kod)}</span><span class="sklad-badge nic">${h(x.obal)}</span>
+          <span style="flex:1"></span>
+          <span><b style="font-size:18px">${x.zbyva}</b> ks zbývá <span style="color:#a07850">(objednáno ${x.ks}${x.hotovo ? ', hotovo ' + x.hotovo : ''})</span></span>
+          ${hot ? '<span class="sklad-badge ok">✓ hotovo</span>' : `<span class="sklad-badge ${ok ? 'ok' : cast ? 'cast' : 'nic'}">${ok ? '✓ komponenty jsou' : cast ? `komponenty na ${x.lze} ks` : '⏳ čeká na balírnu'}</span>`}
+        </div>
+        <div style="font-size:14px;margin:6px 0">${x.rollup ? '<span style="color:#a07850">1 sáček podle druhu, který si zákazník vybral:</span> ' : ''}${x.slozky.map(c =>
+          `<span style="display:inline-block;margin:2px 10px 2px 0">${c.predano >= c.na_kus * Math.max(x.zbyva, 1) && !x.rollup ? '✅' : c.predano > 0 ? '🟡' : '⏳'} ${h(c.nazev)} ${c.g} g <b>${c.predano}</b>${x.rollup ? '' : '/' + c.na_kus * x.zbyva}</span>`).join('')}</div>
+        ${hot ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${window.NWUkoly && NWUkoly.on() ? dkUkol(x) : ''}
+          <button class="view-btn" data-dk="${i}" ${x.lze ? '' : 'title="Od balírny ještě nic nepřišlo — jde dokončit i tak (potvrdíš)"'}>✅ Hotovo</button></div>`}
+      </div>`; }).join('') || '<div class="state-msg">Žádné dárky v tomto dni.</div>'}
+  </div>`;
+  box.querySelector('#dk-q').oninput = e => { const q = e.target.value.trim().toLowerCase(); box.querySelectorAll('.dk-card').forEach(c => c.hidden = q && !c.dataset.t.includes(q)); };
+  box.querySelectorAll('[data-dk]').forEach(b => b.onclick = () => dkHotovo(D[b.dataset.dk]));
+}
+function dkUkol(x) {
+  const ref = 'eshop:dk:' + x.kod;
+  NWUkoly.meta[ref] = {zdroj: 'eshop', ref, firma: 'E-shop dárky', produkt: x.nazev, kod: x.kod, gram: '', ks: x.zbyva, dilna: 'darkovna', sam: true};
+  return NWUkoly.html(ref, NWUkoly.meta[ref], TODAY);
+}
+async function dkHotovo(x) {
+  let ks, varianty;
+  if (x.rollup) {
+    const zad = prompt(`${x.nazev}\nKolik kusů je hotových podle druhu? (kód=ks, oddělit čárkou)\n` +
+      x.slozky.map(c => `${c.key} ${c.nazev} — v dárkovně ${c.predano}`).join('\n'), x.slozky.filter(c => c.predano).map(c => `${c.key}=${c.predano}`).join(', '));
+    if (!zad) return;
+    varianty = {}; zad.split(',').forEach(p => { const [k, v] = p.split('=').map(t => t.trim()); if (k && +v > 0) varianty[k] = +v; });
+    ks = Object.values(varianty).reduce((a, v) => a + v, 0);
+  } else {
+    const z = prompt(`${x.nazev}\nKolik kusů je zkompletovaných?`, Math.min(x.zbyva, x.lze) || x.zbyva); if (!z || !(+z)) return; ks = +z;
+  }
+  const body = {kod: x.kod, ks, varianty, den: activeDate === 'all' ? '' : activeDate};
+  try { const j = await skPost('/api/sklad/darkovna/hotovo', body); dkDone(j); }
+  catch (e) {
+    if (/chybí/.test(e.message) && confirm(e.message + '\n\nDokončit i tak (balírna sáčky nepředala přes systém)?')) {
+      try { dkDone(await skPost('/api/sklad/darkovna/hotovo', {...body, i_bez_predani: true})); } catch (e2) { alert(e2.message); }
+    } else if (!/chybí/.test(e.message)) alert(e.message);
+  }
+}
+function dkDone(j) {
+  alert(`✓ Hotovo${j.doklad ? ' — odepsáno, doklad ' + j.doklad : ''}${(j.upozorneni || []).length ? '\n\n⚠️ ' + j.upozorneni.slice(0, 4).join('\n⚠️ ') : ''}`);
+  renderDarkovna();
+}
+
 function dofasDen() {
   if (!window.NWDofas || !NWDofas.on) return;
   const den = activeDate === 'all' ? 'všechny dny v přehledu' : new Date(activeDate).toLocaleDateString('cs-CZ');
   NWDofas.open({ polozky: dofasPolozky(['cz', 'sk']), titulek: `Dofas na den — ${den} (CZ + SK)`, typ: 'hromadny' });
 }
-if (SKLAD_ON) document.addEventListener('DOMContentLoaded', () => { ['btn-dofas', 'btn-dilna', 'btn-archiv-df'].forEach(i => { const b = document.getElementById(i); if (b) b.hidden = false; }); });
+if (SKLAD_ON) document.addEventListener('DOMContentLoaded', () => { ['btn-dofas', 'btn-dilna', 'btn-archiv-df', 'view-darkovna'].forEach(i => { const b = document.getElementById(i); if (b) b.hidden = false; }); });
 
 /* ── Done stav ───────────────────────────────────────────── */
 const TODAY = new Date().toISOString().slice(0, 10);
