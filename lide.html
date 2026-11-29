@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<script>
+  // server only (Jan only, login decides) — the GitHub copy forwards to the tools server 1:1
+  if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lidé teď — Nutworld</title>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --brown: #83502e; --brown-dark: #5c381f; --brown-soft: #f1e6da; --amber: #f7ab31; --accent: #da1668; --leaf: #6fa044;
+  --border: #d9c9b8; --bg: #e8ddd4; --ok: #2d5a1b; --nok: #b91c1c; }
+body { font-family: 'Source Sans 3', Arial, sans-serif; background: var(--bg); color: #1a0f06; min-height: 100vh; padding: 16px 12px 60px; }
+.page { max-width: 1100px; margin: 0 auto; }
+.hdr { background: linear-gradient(135deg, var(--brown-dark) 0%, var(--brown) 55%, #a0622a 100%); border-radius: 12px 12px 0 0; padding: 18px 24px; position: relative; overflow: hidden; }
+.hdr::after { content: ''; position: absolute; top: -20px; right: -20px; width: 140px; height: 140px; border-radius: 50%; background: rgba(247,171,49,.15); }
+.hdr .label { color: var(--amber); font-size: 11px; letter-spacing: 3px; text-transform: uppercase; }
+.hdr h1 { font-family: 'Exo 2', sans-serif; font-size: 24px; font-weight: 800; color: #fff; }
+.tabs { display: flex; background: var(--brown-dark); }
+.tab { flex: 1; padding: 12px; font-family: 'Exo 2', sans-serif; font-size: 14px; font-weight: 800; color: rgba(255,255,255,.6); background: none; border: none; cursor: pointer; }
+.tab.on { background: rgba(255,255,255,.18); color: #fff; }
+.panel { background: #fff; border: 1px solid var(--border); border-top: none; border-radius: 0 0 12px 12px; padding: 18px 20px; min-height: 300px; }
+.panel[hidden] { display: none; }
+h2 { font-family: 'Exo 2', sans-serif; font-size: 15px; font-weight: 800; color: var(--brown); text-transform: uppercase; letter-spacing: 1.2px; margin: 18px 0 10px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tile { background: var(--brown-soft); border: 2px solid #c8976a; border-radius: 12px; padding: 10px 14px; }
+.tile .v { font-family: 'Exo 2', sans-serif; font-size: 24px; font-weight: 800; color: var(--brown-dark); }
+.tile .l { font-size: 12px; color: #8a6a4a; }
+.muted { color: #a07850; font-size: 13px; }
+.upoz { background: #fff5f7; border: 1.5px solid var(--accent); border-radius: 10px; padding: 8px 12px; margin-bottom: 12px; font-size: 14px; }
+.os { border: 1.5px solid #e8d6c0; border-radius: 12px; padding: 10px 14px; margin-bottom: 8px; cursor: pointer; }
+.os:hover { border-color: #c8976a; }
+.os .r1 { display: flex; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+.os .jm { font-family: 'Exo 2', sans-serif; font-weight: 800; font-size: 16px; color: var(--brown-dark); min-width: 150px; }
+.os .det { display: none; margin-top: 8px; border-top: 1px dashed #e8d6c0; padding-top: 8px; font-size: 13.5px; }
+.os.open .det { display: block; }
+.dot { font-size: 15px; }
+.chip { display: inline-block; font-size: 12px; font-weight: 700; border-radius: 10px; padding: 1px 8px; background: var(--brown-soft); color: var(--brown-dark); margin: 1px 2px; }
+.chip.ok { background: #edf7f0; color: var(--ok); } .chip.bad { background: #fdf0f0; color: var(--nok); } .chip.amb { background: #fff8e6; color: #b45309; }
+.uk { padding: 3px 0; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th { background: var(--brown-soft); color: var(--brown-dark); font-size: 11px; text-transform: uppercase; padding: 7px; text-align: left; }
+td { padding: 6px 7px; border-bottom: 1px solid #efe5da; vertical-align: top; }
+.num { text-align: right; white-space: nowrap; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+input, select { border: 1.5px solid var(--border); border-radius: 8px; padding: 7px 10px; font-size: 15px; font-family: inherit; }
+.btn { background: var(--brown); color: #fff; border: none; border-radius: 9px; padding: 8px 14px; font-weight: 800; font-family: 'Exo 2', sans-serif; cursor: pointer; }
+.err { background: #fdf0f0; color: var(--nok); padding: 10px; border-radius: 8px; }
+.tbl { overflow-x: auto; }
+@media print { body { background: #fff; padding: 0; } .tabs, .row, [data-nw-asistent], .noprint { display: none !important; } .panel { border: none; } .hdr { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="hdr"><div class="label">Nutworld · jen Jan</div><h1>👥 Lidé teď</h1></div>
+  <div class="tabs"><button class="tab on" data-t="ted">🟢 Teď</button><button class="tab" data-t="mesic">📅 Měsíční souhrn</button></div>
+
+  <div class="panel" id="p-ted">
+    <div class="muted" id="t-info" style="margin-bottom:10px">Načítám…</div>
+    <div id="t-tiles" class="tiles"></div>
+    <div id="t-upoz"></div>
+    <div id="t-lide"></div>
+    <p class="muted" style="margin-top:10px">Obnovuje se samo každou minutu. Klik na člověka = jeho dnešek. Data jsou jen z toho, co lidé sami klikají (píchačka, úkoly ve výrobě, dofas, odškrtnutí v objednávkách).</p>
+  </div>
+
+  <div class="panel" id="p-mesic" hidden>
+    <div class="row"><label class="muted">Měsíc</label><input type="month" id="m-m"><button class="btn" id="m-tisk">🖨 Tisk / PDF</button></div>
+    <div id="m-out"><p class="muted">Načítám…</p></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (n, d = 1) => Number(n || 0).toLocaleString('cs-CZ', { maximumFractionDigits: d });
+  const hm = m => m == null ? '' : `${Math.floor(m / 60)}:${String(Math.round(m % 60)).padStart(2, '0')} h`;
+  const API = location.origin + '/api/nastenky/';
+  async function get(p) { const r = await fetch(API + p, { credentials: 'same-origin', cache: 'no-store' }); const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.chyba || r.status); return j; }
+  const STAV = { prace: ['🟢', 'pracuje'], pauza: ['⏸', 'pauza'], odesel: ['🏁', 'odešel'], nepritomen: ['🌴', 'nepřítomen'], nepichnul: ['⚪', 'dnes nepíchnul'] };
+  const TYPD = { holiday: 'dovolená', sick: 'nemoc', bank: 'svátek' };
+  const proti = p => p == null ? '' : `<span class="chip ${p >= 95 ? 'ok' : p >= 75 ? 'amb' : 'bad'}" title="ks/h proti průměru týmu u stejného úkonu a produktu">${p} % týmu</span>`;
+  const OPEN = new Set();
+
+  document.querySelector('.tabs').addEventListener('click', e => {
+    const b = e.target.closest('.tab'); if (!b) return;
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t === b));
+    $('p-ted').hidden = b.dataset.t !== 'ted'; $('p-mesic').hidden = b.dataset.t !== 'mesic';
+    if (b.dataset.t === 'mesic') mesic();
+  });
+
+  // ---------- TEĎ
+  async function ted() {
+    let d; try { d = await get('lide-ted'); } catch (e) { $('t-info').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+    const s = d.souhrn;
+    $('t-info').textContent = `Dnes ${new Date(d.dnes).toLocaleDateString('cs-CZ')} · aktualizováno ${d.ted}` + (d.ukoly_spusteny ? '' : ' · ⚠️ úkoly ve výrobě nejsou spuštěné');
+    $('t-tiles').innerHTML = [[`${s.pichnuto} / ${s.lidi}`, 'píchnuto'], [fmt(s.hodin), 'odpracováno dnes (h)'], [fmt(s.ks, 0), 'hotových ks'],
+      [s.dofasu, 'dofasů'], [fmt(s.dofas_kg), 'kg nafasováno']].map(([v, l]) => `<div class="tile"><div class="v">${v}</div><div class="l">${l}</div></div>`).join('');
+    $('t-upoz').innerHTML = d.upozorneni.length ? `<div class="upoz">⚠️ ${d.upozorneni.map(u => `<b>${esc(u.jmeno)}</b> — ${esc(u.text)}`).join(' · ')}</div>` : '';
+    $('t-lide').innerHTML = d.lide.map((p, i) => {
+      const [ik, txt] = STAV[p.stav];
+      const co = p.bezi ? `▶ <b>${esc(p.bezi.produkt || p.bezi.text)}</b> · ${esc(p.bezi.ukon)} · ${hm(p.bezi.minuty)} · plán ${p.bezi.ks} ks`
+        : p.stav === 'pauza' ? `pauza${p.pauza && p.pauza.typ ? ' (' + esc(p.pauza.typ) + ')' : ''} od ${esc(p.pauza && p.pauza.od)}`
+        : p.bez_ukolu_min != null ? `<span class="chip ${p.bez_ukolu_min >= 20 ? 'bad' : ''}">bez úkolu ${p.bez_ukolu_min} min</span>`
+        : p.stav === 'nepritomen' ? esc(TYPD[p.typ_dne] || p.typ_dne) : '';
+      const cas = p.od ? `${esc(p.od)}${p.do ? '–' + esc(p.do) : ''}` : '';
+      const hot = p.hotove.map(u => `<div class="uk">✅ ${esc(u.produkt || u.text)} · ${esc(u.ukon)} · <b>${u.ks_hotovo} ks</b> · ${hm(u.minuty)}${u.ks_h ? ` · ${fmt(u.ks_h)} ks/h` : ''} ${proti(u.proti_tymu)}</div>`).join('');
+      const roz = p.rozdelane.map(u => `<div class="uk">${u.stav === 'pauza' ? '⏸' : '📋'} ${esc(u.produkt || u.text)} · ${esc(u.ukon)} · ${u.ks} ks${u.minuty ? ' · ' + hm(u.minuty) : ''}</div>`).join('');
+      const df = p.dofasy.map(x => `<a href="/sklad.html#dofas=${esc(x.id)}" style="color:var(--brown)">${esc(x.id)}</a> ${esc(x.cas)} ${fmt(x.kg)} kg (${x.stav === 'vydano' ? 'vydáno' : 'čeká'})`).join(', ');
+      return `<div class="os${OPEN.has(p.jmeno) ? ' open' : ''}" data-i="${esc(p.jmeno)}"><div class="r1"><span class="dot">${ik}</span><span class="jm">${esc(p.jmeno)}</span>
+          <span class="muted">${txt}${cas ? ' · ' + cas : ''}${p.prace_min ? ' · ' + hm(p.prace_min) : ''}</span><span style="flex:1">${co}</span>
+          ${p.ks_dnes ? `<span class="chip">${p.ks_dnes} ks</span>` : ''}${p.dofasy.length ? `<span class="chip">🥜 ${p.dofasy.length}</span>` : ''}${p.vydal_pytlu ? `<span class="chip">📦 vydal ${p.vydal_pytlu} pytlů</span>` : ''}${p.odskrtnuto ? `<span class="chip">✓ ${p.odskrtnuto}</span>` : ''}
+          ${p.ucet ? '' : '<span class="chip amb" title="V Píchačkách, ale bez účtu v aplikaci">bez účtu</span>'}</div>
+        <div class="det">${hot || roz || df || p.odskrtnuto ? '' : '<span class="muted">Dnes zatím nic zaznamenaného.</span>'}
+          ${hot ? '<b>Hotovo dnes</b>' + hot : ''}${roz ? '<b>Rozdělané / zadané</b>' + roz : ''}
+          ${p.ukoly_min ? `<div class="muted">Na úkolech dnes ${hm(p.ukoly_min)}${p.prace_min ? ` z ${hm(p.prace_min)} v práci (${Math.round(p.ukoly_min / p.prace_min * 100)} %)` : ''}</div>` : ''}
+          ${df ? `<div><b>Dofasy:</b> ${df}</div>` : ''}${p.odskrtnuto ? `<div><b>Odškrtnuto v objednávkách:</b> ${p.odskrtnuto} položek</div>` : ''}
+          ${p.pauza_min ? `<div class="muted">Pauzy dnes ${hm(p.pauza_min)}</div>` : ''}</div></div>`;
+    }).join('') || '<p class="muted">Nikdo v Píchačkách ani ve výrobě.</p>';
+  }
+  $('t-lide').addEventListener('click', e => { const o = e.target.closest('.os'); if (!o || e.target.closest('a')) return;
+    o.classList.toggle('open'); o.classList.contains('open') ? OPEN.add(o.dataset.i) : OPEN.delete(o.dataset.i); });
+
+  // ---------- MĚSÍC
+  const mm = new Date(); $('m-m').value = `${mm.getFullYear()}-${String(mm.getMonth() + 1).padStart(2, '0')}`;
+  $('m-m').addEventListener('change', mesic); $('m-tisk').onclick = () => window.print();
+  async function mesic() {
+    $('m-out').innerHTML = '<p class="muted">Načítám…</p>';
+    let d; try { d = await get('lide-mesic?m=' + $('m-m').value); } catch (e) { $('m-out').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+    const L = d.lide, nazevM = new Date(d.mesic + '-01').toLocaleDateString('cs-CZ', { month: 'long', year: 'numeric' });
+    const sum = (k) => L.reduce((a, x) => a + (x[k] || 0), 0);
+    $('m-out').innerHTML = `<h2 style="margin-top:0">Souhrn pracovníků — ${esc(nazevM)}</h2>
+      <div class="tiles"><div class="tile"><div class="v">${fmt(sum('hodin'))}</div><div class="l">odpracováno (h)</div></div>
+        <div class="tile"><div class="v">${fmt(sum('ks'), 0)}</div><div class="l">hotových ks</div></div>
+        <div class="tile"><div class="v">${sum('ukolu')}</div><div class="l">úkolů</div></div>
+        <div class="tile"><div class="v">${sum('dofasu')}</div><div class="l">dofasů · ${fmt(sum('dofas_kg'))} kg</div></div></div>
+      <div class="tbl"><table><thead><tr><th>Pracovník</th><th class="num">Dnů</th><th class="num">Hodin</th><th class="num">Pauzy h</th><th>Nepřítomnost</th>
+        <th class="num">Úkolů</th><th class="num">Ks</th><th class="num">Na úkolech</th><th class="num">Výkon</th><th class="num">Dofasy</th><th class="num">Odškrtnuto</th></tr></thead><tbody>` +
+      L.map(x => `<tr><td><b>${esc(x.jmeno)}</b></td><td class="num">${x.dny}</td><td class="num"><b>${fmt(x.hodin)}</b></td><td class="num">${fmt(x.pauzy_h)}</td>
+        <td>${Object.entries(x.absence).map(([k, v]) => `${esc(TYPD[k] || k)} ${v}×`).join(', ')}</td>
+        <td class="num">${x.ukolu || ''}</td><td class="num">${x.ks ? fmt(x.ks, 0) : ''}</td><td class="num">${x.ukoly_h ? fmt(x.ukoly_h) + ' h' + (x.vyuziti != null ? ` (${x.vyuziti} %)` : '') : ''}</td>
+        <td class="num">${proti(x.proti_tymu)}</td><td class="num">${x.dofasu ? `${x.dofasu}× · ${fmt(x.dofas_kg)} kg` : ''}${x.vydal_pytlu ? `<br><span class="muted">vydal ${x.vydal_pytlu} pytlů</span>` : ''}</td>
+        <td class="num">${x.odskrtnuto || ''}</td></tr>`).join('') + `</tbody></table></div>
+      ${L.filter(x => x.ukony.length).map(x => `<h2>${esc(x.jmeno)} — úkony</h2><div class="tbl"><table><thead><tr><th>Úkon · produkt</th><th class="num">Úkolů</th><th class="num">Ks</th><th class="num">Čas</th><th class="num">Ks/h</th><th class="num">Tým ks/h</th><th class="num">Proti týmu</th></tr></thead><tbody>
+        ${x.ukony.map(u => `<tr><td>${esc(u.klic)}</td><td class="num">${u.ukolu}</td><td class="num">${fmt(u.ks, 0)}</td><td class="num">${hm(u.min)}</td><td class="num">${u.ks_h ? fmt(u.ks_h) : '–'}</td><td class="num">${u.tym_ks_h ? fmt(u.tym_ks_h) : '–'}</td><td class="num">${proti(u.proti_tymu)}</td></tr>`).join('')}</tbody></table></div>`).join('')}
+      <p class="muted" style="margin-top:10px">Hodiny = píchačka (příchod–odchod minus pauzy). Na úkolech = čas, kdy běžel úkol ve výrobě (% z odpracovaného). Výkon = ks/h proti průměru týmu u stejného úkonu a produktu (posledních 92 dní, jen platné úkoly). Nic se neodhaduje.</p>`;
+  }
+
+  ted(); setInterval(() => { if (!document.hidden && !$('p-ted').hidden) ted(); }, 60000);
+  if (location.hash === '#mesic') document.querySelector('.tab[data-t="mesic"]').click();
+})();
+</script>
+<script src="pin-guard.js"></script>
+</body>
+</html>

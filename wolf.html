@@ -627,6 +627,13 @@ async function loadPublic() {
   if (ch.konverzace7 !== undefined) k.push(['💬 Chat', ch.ceka ? ch.ceka + ' čeká' : (ch.konverzace7 || 0) + ' za 7 dní',
     `7 dní: ${ch.konverzace7||0} konverzací · 🛒 ${ch.kosik7||0} · poptávky ${ch.b2b7||0} · 👎 ${ch.neg7||0} · nevěděla ${ch.mezery||0}`]);
   $('kpis').innerHTML = k.map(([l,v,s]) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
+  // 👥 people right now (lide.html, live from píchačka + úkoly + dofas; Jan only) — 2026-11-29
+  fetch('/api/nastenky/lide-ted', {credentials: 'same-origin', cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(L => {
+    if (!L) return; const a = document.createElement('a'); a.className = 'kpi'; a.href = 'lide.html'; a.style.cssText = 'text-decoration:none;color:inherit;display:block';
+    const bez = L.upozorneni.length ? `⚠️ ${L.upozorneni.slice(0, 2).map(u => u.jmeno + ': ' + u.text).join(' · ')}` : `${L.souhrn.hodin} h · ${L.souhrn.ks} ks · ${L.souhrn.dofasu} dofasů dnes`;
+    a.innerHTML = `<div class="l">👥 Lidé teď</div><div class="v">${L.souhrn.pichnuto} / ${L.souhrn.lidi} v práci</div><div class="s">${esc(bez)}</div>`;
+    $('kpis').prepend(a);
+  }).catch(() => {});
   if (ads) {
     $('ads').innerHTML = `<table class="rep"><tr><th>Kanál</th><th>Útrata</th><th>Tržby</th><th>PNO</th></tr>` + Object.entries(ads.channels||{}).map(([n,c]) =>
       `<tr><td><b>${esc(n)}</b></td><td>${kc(c.spend)}</td><td>${kc(c.revenue)}</td><td style="color:${c.pno<20?'#6fa044':c.pno<40?'#b8860b':'#da1668'};font-weight:700">${(c.pno??0).toString().replace('.',',')} %</td></tr>`).join('')

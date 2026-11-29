@@ -620,6 +620,17 @@ window.NW_STRANKY = [
   "hlavni": 1
  },
  {
+  "soubor": "lide.html",
+  "skupina": "lide",
+  "ikona": "👥",
+  "nazev": "Lidé teď",
+  "popis": "Kdo je v práci a na čem dělá (píchačka, úkoly ve výrobě, dofas), výkon proti týmu, měsíční souhrn pracovníků — jen Jan",
+  "stitek": "nové",
+  "barva": "brown",
+  "hlavni": 1,
+  "jen": ["Jan Vlček"]
+ },
+ {
   "soubor": "pichacky.html",
   "skupina": "lide",
   "ikona": "⏱",

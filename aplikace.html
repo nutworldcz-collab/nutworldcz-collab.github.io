@@ -506,9 +506,15 @@ function openInApp(u) {
 async function drawJan() {
   const box = $('#jan'); if (!box) return;
   const get = u => fetch(u, {credentials: 'same-origin', cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
-  const [poz, ord, ads, sch] = await Promise.all([ON_SERVER ? get('/api/asistent/pozadavky') : null, get('/report_orders.json'), get('/report_ads.json'),
-    ON_SERVER ? get('/api/nastenky/schvaleni') : null]);
+  const [poz, ord, ads, sch, lid] = await Promise.all([ON_SERVER ? get('/api/asistent/pozadavky') : null, get('/report_orders.json'), get('/report_ads.json'),
+    ON_SERVER ? get('/api/nastenky/schvaleni') : null, ON_SERVER ? get('/api/nastenky/lide-ted') : null]);
   let h = '';
+  if (lid) {                          // 👥 who works on what right now (lide.html, Jan only) — 2026-11-29
+    const s = lid.souhrn, u = lid.upozorneni || [];
+    h += `<h2 class="sek">Lidé teď</h2><div class="card click" data-u="lide.html"><div class="h">👥 ${s.pichnuto} / ${s.lidi} v práci${u.length ? ` <span class="tag t-r">⚠️ ${u.length}</span>` : ''}</div>
+      <div class="s">${(lid.lide || []).filter(p => p.bezi).slice(0, 3).map(p => `▶ ${esc(p.jmeno.split(' ')[0])}: ${esc(p.bezi.produkt || p.bezi.text)}`).join(' · ') || `${s.hodin} h · ${s.ks} ks · ${s.dofasu} dofasů dnes`}</div>
+      ${u.slice(0, 2).map(x => `<div class="s">⚠️ ${esc(x.jmeno)} — ${esc(x.text)}</div>`).join('')}</div>`;
+  }
   const open = ((poz && poz.pozadavky) || []).filter(r => r.stav === 'novy');
   const warn = ((ads && ads.anomalies) || []).slice(0, 3);
   const nSch = (sch && sch.pocet) || 0;
