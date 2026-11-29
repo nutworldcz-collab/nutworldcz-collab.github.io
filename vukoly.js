@@ -48,6 +48,36 @@
 .vu-moje table{width:100%;border-collapse:collapse;font-size:12.5px}.vu-moje td{padding:4px 2px;border-bottom:1px solid #eadccd;vertical-align:top}`;
   document.head.appendChild(css);
 
+  // 👆 touch mode for tablets / touch PCs in production (Jan 2026-11-29: „větší políčka dofas, beru…“, ovládání rukou).
+  // On by itself on a touch screen; the 👆 button switches it per device (a per-device preference → localStorage).
+  const dotykCss = document.createElement('style');
+  dotykCss.textContent = `.nw-dotyk .vu-btn{font-size:17px;padding:12px 16px;min-height:48px;border-radius:11px;margin:3px 2px}
+.nw-dotyk .vu-chip{font-size:15px;padding:7px 12px}
+.nw-dotyk .sklad-badge{font-size:16px;padding:10px 14px;border-radius:12px;margin:4px 3px;display:inline-block;min-height:44px;line-height:24px}
+.nw-dotyk .darek-all,.nw-dotyk .view-btn{font-size:16px;padding:12px 16px;min-height:48px;border-radius:11px}
+.nw-dotyk input[type=checkbox]{width:28px;height:28px;min-width:28px}
+.nw-dotyk .vu-dlg .ok,.nw-dotyk .vu-dlg .zp,.nw-dotyk .vu-dlg .del{font-size:18px;padding:14px 20px;min-height:52px}
+.nw-dotyk .vu-dlg input,.nw-dotyk .vu-dlg select{font-size:19px;padding:12px}
+.nw-dotyk .vu-fab{font-size:18px;padding:15px 20px}
+.nw-dotyk .nwdf-btn{font-size:18px;padding:14px 20px;min-height:52px}
+.nw-dotyk .nwdf input,.nw-dotyk .nwdf select{font-size:19px;padding:11px 12px}
+.nw-dotyk .nwdf td{padding:11px 8px;font-size:15.5px}
+.nw-dotyk .nwdf a[data-vse],.nw-dotyk .nwdf a[data-jen],.nw-dotyk .nwdf a[data-skok]{display:inline-block;padding:10px 12px;font-size:16px}
+.vu-dotyk{position:fixed;left:max(12px,env(safe-area-inset-left,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));z-index:9989;border:2px solid #c8976a;background:#fff;color:#5c381f;
+  border-radius:999px;padding:8px 13px;font:700 14px "Source Sans 3",Arial,sans-serif;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.15)}
+.nw-dotyk .vu-dotyk{background:#83502e;color:#fff;border-color:#83502e;font-size:16px;padding:11px 16px}
+@media print{.vu-dotyk{display:none}}`;
+  document.head.appendChild(dotykCss);
+  const dotykUlozeny = () => { try { return localStorage.getItem('nw_dotyk'); } catch (e) { return null; } };
+  const dotykNastav = on => { document.documentElement.classList.toggle('nw-dotyk', on); const b = document.querySelector('.vu-dotyk');
+    if (b) b.textContent = on ? '👆 Velká tlačítka: ZAP' : '👆 Velká tlačítka'; };
+  dotykNastav(dotykUlozeny() ? dotykUlozeny() === '1' : matchMedia('(any-pointer: coarse)').matches);
+  const dotykStart = () => { if (document.querySelector('.vu-dotyk')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'vu-dotyk'; b.title = 'Velká tlačítka pro tablet / dotykový počítač';
+    b.onclick = () => { const on = !document.documentElement.classList.contains('nw-dotyk'); try { localStorage.setItem('nw_dotyk', on ? '1' : '0'); } catch (e) {} dotykNastav(on); };
+    document.body.appendChild(b); dotykNastav(document.documentElement.classList.contains('nw-dotyk')); };
+  document.body ? dotykStart() : document.addEventListener('DOMContentLoaded', dotykStart);
+
   async function api(path, body) {
     const r = await fetch(path, body ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
       : { credentials: 'same-origin', cache: 'no-store' });
