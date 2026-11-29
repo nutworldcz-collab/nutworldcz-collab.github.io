@@ -159,14 +159,14 @@ details summary { cursor: pointer; }
 
   <!-- DOFAS -->
   <div class="panel" id="p-dofas" hidden>
-    <p class="muted" style="margin-bottom:10px">Dofas = suroviny ze skladu na balírnu. <b>Balírna objedná</b> (tady, v objednávkách nebo v aplikaci) → <b>skladník</b> to má v aplikaci ve frontě, přinese pytle, pípne je → <b>✓ Vydat</b>. U každého dofasu je vidět, kdo si co fasoval. Pytel jen změní místo, odepíše se až při 🏭 Vyrobeno.</p>
+    <p class="muted" style="margin-bottom:10px">Dofas = suroviny ze skladu na balírnu. <b>Balírna objedná</b> (každý pod svým profilem v aplikaci → je vidět, kdo fasoval) (tady, v objednávkách nebo v aplikaci) → <b>skladník</b> to má v aplikaci ve frontě, přinese pytle, pípne je → <b>✓ Vydat</b>. U každého dofasu je vidět, kdo si co fasoval. Pytel jen změní místo, odepíše se až při 🏭 Vyrobeno.</p>
     <h2 style="margin-top:0">📥 Čeká na vydání <span class="chip" id="df-n">0</span></h2>
     <div id="df-fronta"><p class="muted">Načítám…</p></div>
     <div id="df-detail" hidden></div>
 
     <details id="df-novy" style="margin-top:14px"><summary><h2 style="display:inline">➕ Nový dofas</h2></summary>
       <div class="row" style="margin-top:8px">
-        <div class="f"><label>Číslo pracovníka (nebo pípni kartičku 🪪)</label><input id="df-prac" class="scan" autocomplete="off" placeholder="101" style="width:200px"></div>
+        <div class="f"><label>Za koho (prázdné = ty, přihlášený)</label><input id="df-prac" autocomplete="off" placeholder="číslo / jméno — jen za někoho jiného" style="width:260px"></div>
         <span id="df-prac-jm" class="muted" style="align-self:center"></span>
         <div class="f"><label>Kam</label><select id="df-kam"><option value="BALIRNA">🏭 Balírna</option><option value="DARKOVNA">🎁 Dárkovna</option></select></div>
         <div class="f" style="flex:1 1 200px"><label>Poznámka (nepovinné)</label><input id="df-pozn" placeholder="linka, spěchá…" style="width:100%"></div></div>
@@ -804,9 +804,6 @@ details summary { cursor: pointer; }
     try { const r = await get('pracovnik?q=' + encodeURIComponent(v)); $('df-prac-jm').innerHTML = r.pracovnik ? `✅ <b>${esc(r.pracovnik.jmeno)}</b>` : '<span class="minus">neznámé číslo</span>';
       if (r.pracovnik && /pk[\w-]{8}/.test(v)) $('df-prac').value = r.pracovnik.cislo || r.pracovnik.jmeno; } catch (e) {} }, 250); });
   $('df-prac').addEventListener('keydown', e => { if (e.key === 'Enter') e.preventDefault(); });
-  // 🪪 worker at this device (pracovnik-karta.js) fills the number automatically
-  const kartaPrac = () => { const k = window.NWKarta && NWKarta.get(); if (k && !$('df-prac').value) { $('df-prac').value = k.cislo || k.jmeno; $('df-prac').dispatchEvent(new Event('input')); } };
-  window.addEventListener('nw-karta', e => { $('df-prac').value = ''; kartaPrac(); }); setTimeout(kartaPrac, 300);
   function nastavReq(req, popis) {
     DFREQ = req; $('df-rezim').innerHTML = popis; $('df-odeslat').disabled = false;
     const R = DF.radky.filter(r => r.potreba > 0);
@@ -949,7 +946,6 @@ details summary { cursor: pointer; }
   window.addEventListener('hashchange', () => { const h = location.hash.match(/dofas=(DF\d+)/); if (h) { otevri('dofas'); otevriDf(h[1]); } });
 })();
 </script>
-<script src="pracovnik-karta.js"></script>
 <script src="pin-guard.js"></script>
 </body>
 </html>

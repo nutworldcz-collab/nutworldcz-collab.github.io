@@ -31,14 +31,15 @@
   .nwdf-flash{animation:nwdfb .7s}@keyframes nwdfb{30%{background:#fbd0d0}}`;
   document.head.appendChild(css);
 
-  let S = null;
+  let S = null, JA = null;
+  fetch('/api/sklad/pracovnik', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(j => { JA = j && j.pracovnik; }).catch(() => {});
   async function open({ polozky, titulek = 'Dofas', odecist_hotove = true, typ = 'jednotlivy' }) {
     close();
     const bg = document.createElement('div'); bg.className = 'nwdf-bg';
     bg.innerHTML = `<div class="nwdf"><div class="nwdf-h"><b>🥜 ${esc(titulek)}</b><button title="Zavřít">✕</button></div><div class="nwdf-b"><p class="nwdf-muted">Počítám…</p></div></div>`;
     bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('.nwdf-h button')) close(); });
     document.body.appendChild(bg);
-    S = { bg, data: null, polozky, titulek, odecist_hotove, typ, msg: '', prac: (() => { const k = window.NWKarta && NWKarta.get(); return k ? String(k.cislo || k.jmeno) : ''; })(), pozn: '', kam: 'BALIRNA', vse: null, vyb: null };
+    S = { bg, data: null, polozky, titulek, odecist_hotove, typ, msg: '', prac: '', pozn: '', kam: 'BALIRNA', vse: null, vyb: null };
     await load();
   }
   // which products: all (default) or only ticked ones — Jan 2026-11-29 „dofasovat vše nebo jen některé produkty“
@@ -88,7 +89,9 @@
     b.innerHTML = `<p class="nwdf-muted" style="margin-bottom:8px">Vyrobit <b>${d.vyrobit.length}</b> výrobků (objednáno − hotové ve skladu) · surovin <b>${R.filter(r => fas(r) > 0).length}</b> · fasovat <b>${fmt(kg, 1)} kg</b>.
       Odešle se skladníkovi do aplikace, ten přinese pytle. <a href="/sklad.html#dofas" target="_blank" style="color:#83502e">Fronta dofasů →</a></p>
       ${d.bez_receptury.length ? `<div class="nwdf-msg warn">Bez receptury (suroviny nespočítám): ${d.bez_receptury.slice(0, 12).map(x => `<span class="k">${esc(x.kod)}</span> ${x.ks}×`).join(', ')}${d.bez_receptury.length > 12 ? ' …' : ''}</div>` : ''}
-      <div class="nwdf-row"><div><label>Číslo pracovníka${maly ? '' : ' (nepovinné)'} — nebo pípni kartičku 🪪</label><input class="scan" id="nwdf-prac" autocomplete="off" placeholder="101" value="${esc(S.prac)}"></div>
+      <div class="nwdf-row"><div style="padding-bottom:8px;font-size:15px">👤 Fasuje: <b id="nwdf-ja">${esc(JA ? JA.jmeno : 'ty (přihlášený)')}</b>
+          <a href="#" id="nwdf-jiny" style="color:#83502e;font-size:12px;margin-left:6px"${S.jiny ? ' hidden' : ''}>za někoho jiného</a></div>
+        <div id="nwdf-jinybox"${S.jiny ? '' : ' hidden'}><label>Za koho — číslo pracovníka nebo jméno</label><input class="scan" id="nwdf-prac" autocomplete="off" placeholder="102" value="${esc(S.prac)}"></div>
         <div id="nwdf-jm" style="padding-bottom:10px;font-size:14px"></div>
         <div><label>Kam</label><select id="nwdf-kam"><option value="BALIRNA">🏭 Balírna</option><option value="DARKOVNA"${S.kam === 'DARKOVNA' ? ' selected' : ''}>🎁 Dárkovna</option></select></div>
         <div><label>Poznámka</label><input id="nwdf-pozn" placeholder="linka, spěchá…" style="width:170px" value="${esc(S.pozn)}"></div>
@@ -100,7 +103,7 @@
         <td class="num" style="${r.chybi ? 'color:#b91c1c;font-weight:700' : ''}">${r.chybi ? fmt(r.chybi) : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="nwdf-muted">Nic není potřeba — všechno je vyrobené.</td></tr>') +
       `</tbody></table></div>`;
     const pr = b.querySelector('#nwdf-prac'), jm = b.querySelector('#nwdf-jm');
-    if (matchMedia('(min-width: 700px)').matches && !S.fokus) { pr.focus(); S.fokus = 1; }
+    b.querySelector('#nwdf-jiny').onclick = e => { e.preventDefault(); S.jiny = 1; e.target.hidden = true; b.querySelector('#nwdf-jinybox').hidden = false; pr.focus(); };
     let t; const hledej = async () => { const v = pr.value.trim(); if (!v) { jm.textContent = ''; return; }
       try { const r = await fetch('/api/sklad/pracovnik?q=' + encodeURIComponent(v), { credentials: 'same-origin' }).then(r => r.json());
         jm.innerHTML = r.pracovnik ? `✅ <b>${esc(r.pracovnik.jmeno)}</b>` : '<span style="color:#b91c1c">neznámé číslo</span>';
@@ -112,7 +115,7 @@
   }
   async function odeslat() {
     const b = S.bg.querySelector('#nwdf-main') || S.bg.querySelector('.nwdf-b');
-    S.prac = b.querySelector('#nwdf-prac').value.trim(); S.kam = b.querySelector('#nwdf-kam').value; S.pozn = b.querySelector('#nwdf-pozn').value.trim();
+    S.prac = S.jiny ? b.querySelector('#nwdf-prac').value.trim() : ''; S.kam = b.querySelector('#nwdf-kam').value; S.pozn = b.querySelector('#nwdf-pozn').value.trim();
     try {
       const r = await fetch('/api/sklad/dofas/pozadavek', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ polozky: aktPolozky(), odecist_hotove: aktOdecist(), typ: S.typ,
