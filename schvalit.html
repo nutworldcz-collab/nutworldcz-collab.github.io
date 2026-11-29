@@ -1,0 +1,217 @@
+<title>Čeká na Jana</title>
+<script>
+  // server-only page (approvals act on server data) — the GitHub copy forwards to the tools server 1:1
+  if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+:root{--bg:#fdf8f4;--card:#fff;--soft:#f1e6da;--line:#e2d5c8;--brown:#83502e;--dark:#5c381f;--text:#2a1509;--muted:#8c6045;
+  --pink:#da1668;--amber:#f7ab31;--leaf:#6fa044;--ok:#4a7c2f;--shadow:0 2px 12px rgba(83,50,46,.10)}
+body{background:var(--bg);color:var(--text);font:15px/1.45 'Source Sans 3',Arial,sans-serif;padding:0 max(14px,env(safe-area-inset-right)) 60px max(14px,env(safe-area-inset-left))}
+header{max-width:980px;margin:0 auto;padding:18px 0 8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+h1{font:800 26px 'Exo 2',Arial;color:var(--dark)}
+.count{background:var(--pink);color:#fff;border-radius:20px;padding:2px 12px;font:700 15px 'Exo 2'}
+.sub{color:var(--muted);font-size:14px;flex-basis:100%}
+main{max-width:980px;margin:0 auto}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.tab{border:1.5px solid var(--line);background:var(--card);border-radius:20px;padding:6px 14px;font:600 14px 'Source Sans 3';color:var(--dark);cursor:pointer}
+.tab.on{background:var(--dark);border-color:var(--dark);color:#fff}
+.tab b{font-weight:700;margin-left:4px}
+.rules{background:var(--soft);border:1.5px solid #c8976a;border-radius:12px;padding:12px 14px;margin-bottom:16px}
+.rules h2{font:700 16px 'Exo 2';color:var(--dark);margin-bottom:6px}
+.rule{display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px dashed #d8c3ad}
+.rule:first-of-type{border-top:0}
+.rule .t{flex:1;min-width:0}.rule .t b{display:block}.rule .t span{color:var(--muted);font-size:13px}
+.sw{position:relative;width:44px;height:24px;flex:none;margin-top:2px}
+.sw input{opacity:0;width:0;height:0}
+.sw i{position:absolute;inset:0;background:#cbb9a7;border-radius:24px;cursor:pointer;transition:.2s}
+.sw i::after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+.sw input:checked+i{background:var(--ok)}.sw input:checked+i::after{left:23px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:12px 14px;margin-bottom:10px}
+.card .hd{display:flex;gap:10px;align-items:flex-start}
+.card .ic{font-size:22px;line-height:1}
+.card .tt{flex:1;min-width:0}
+.card .tt b{font:700 16px 'Exo 2';color:var(--dark);display:block;word-break:break-word}
+.card .tt p{color:var(--text);margin-top:2px;word-break:break-word}
+.card ul{margin:6px 0 0 18px;color:var(--muted);font-size:13.5px}
+.auto{display:inline-block;background:#eaf3e2;color:var(--ok);border-radius:8px;padding:1px 8px;font-size:12.5px;font-weight:700;margin-top:4px}
+.stav{display:inline-block;background:#fff4dd;color:#8a5a00;border-radius:8px;padding:2px 8px;font-size:13px;margin-top:6px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button.a{border:0;border-radius:10px;padding:8px 14px;font:700 14px 'Source Sans 3';cursor:pointer;background:var(--soft);color:var(--dark)}
+button.a.main{background:var(--ok);color:#fff}
+button.a.warn{background:var(--pink);color:#fff}
+button.a:disabled{opacity:.5;cursor:default}
+a.link{color:var(--brown);font-size:13.5px;margin-left:auto;align-self:center}
+.mail{margin-top:10px;border:1.5px solid var(--line);border-radius:10px;padding:10px;background:#fffdfb}
+.mail label{display:block;font-size:12.5px;color:var(--muted);margin:6px 0 2px;font-weight:600}
+.mail input,.mail textarea,.note{width:100%;border:1.5px solid var(--line);border-radius:8px;padding:7px 9px;font:14px 'Source Sans 3';color:var(--text);background:#fff}
+.mail textarea{min-height:230px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.4}
+.mail .meta{font-size:12.5px;color:var(--muted);margin-top:6px}
+.msg{margin-top:8px;font-size:13.5px;font-weight:600}.msg.err{color:var(--pink)}.msg.ok{color:var(--ok)}
+.empty{text-align:center;color:var(--muted);padding:40px 10px;font-size:16px}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:13.5px;min-width:720px}
+th,td{padding:7px 9px;border-bottom:1px solid #efe4d8;text-align:left;vertical-align:top}
+th{background:var(--soft);color:var(--dark);font-weight:700;position:sticky;top:0}
+td.n{text-align:right;white-space:nowrap}
+.minus{color:var(--pink);font-weight:700}.plus{color:var(--ok);font-weight:700}
+.hint{color:var(--muted);font-size:13.5px;margin:4px 0 10px}
+</style>
+
+<header>
+  <h1>✅ Čeká na Jana</h1><span class="count" id="count">…</span>
+  <div class="sub">Všechno, co potřebuje tvoje rozhodnutí, na jednom místě. Nic se neodešle ani nezmění, dokud neklikneš.</div>
+</header>
+<main>
+  <div class="tabs" id="tabs"></div>
+  <section class="rules" id="rules" hidden></section>
+  <div id="list"></div>
+  <section id="normy" hidden>
+    <p class="hint">Skutečné časy z potvrzených úkolů ve výrobě vs. normy (normy-data.js). Návrh nové normy se objeví ve frontě,
+      až je dost dat (min. 5 úkolů a 200 ks) a odchylka je aspoň 15 %. Práce na kus = 250 Kč/h ÷ kusů za hodinu.</p>
+    <div class="tw"><table><thead><tr><th>Úkon · obal · gramáž</th><th>Norma</th><th class="n">Norma ks/h</th><th class="n">Naměřeno ks/h</th>
+      <th class="n">min/ks</th><th class="n">Odchylka</th><th class="n">Kč/ks norma → skutečně</th><th class="n">Úkolů / lidí / ks</th></tr></thead>
+      <tbody id="ntb"></tbody></table></div>
+    <div class="empty" id="nempty" hidden>Zatím žádné potvrzené úkoly ve výrobě — normy se začnou počítat po spuštění úkolů
+      (Píchačky → 📊 Výkon → 🚀 Spustit pro všechny).</div>
+  </section>
+</main>
+
+<script>
+const API = '/api/nastenky/schvaleni';
+const TYPY = {vse: ['Vše', ''], cena: ['💰 Ceny'], pozadavek: ['📝 Požadavky'], spec: ['🏷️ Štítky'], dodavatel: ['✉️ Dodavatelé'], norma: ['📏 Normy (návrhy)'], chyba: ['⚠️ Chyby']};
+let DATA = {polozky: [], pravidla: {}}, TAB = 'vse';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+async function api(path, body) {
+  const r = await fetch(API + path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, credentials: 'same-origin', body: JSON.stringify(body)}
+                                        : {credentials: 'same-origin', cache: 'no-store'});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.chyba || ('chyba ' + r.status));
+  return j;
+}
+
+async function load() {
+  try { DATA = await api(''); } catch (e) { document.getElementById('list').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  document.getElementById('count').textContent = DATA.pocet;
+  try { window.parent !== window && window.parent.postMessage({nwBadge: 'schvalit', n: DATA.pocet}, '*'); } catch (e) {}
+  draw();
+}
+
+function draw() {
+  const P = DATA.polozky, cnt = t => P.filter(i => i.typ === t).length;
+  document.getElementById('tabs').innerHTML = Object.entries(TYPY).filter(([k]) => k === 'vse' || cnt(k) || k === 'norma')
+    .map(([k, [l]]) => `<button class="tab ${TAB === k ? 'on' : ''}" data-tab="${k}">${l}<b>${k === 'vse' ? P.length : cnt(k)}</b></button>`).join('')
+    + `<button class="tab ${TAB === 'mereni' ? 'on' : ''}" data-tab="mereni">📊 Normy: naměřeno</button>`;
+  drawRules();
+  const nm = TAB === 'mereni';
+  document.getElementById('normy').hidden = !nm;
+  document.getElementById('list').hidden = nm;
+  if (nm) return drawNormy();
+  const L = P.filter(i => TAB === 'vse' || i.typ === TAB);
+  document.getElementById('list').innerHTML = L.length ? L.map(card).join('') : '<div class="empty">🎉 Nic tu nečeká.</div>';
+}
+
+function drawRules() {
+  const R = DATA.pravidla || {}, el = document.getElementById('rules');
+  const keys = Object.keys(R);
+  el.hidden = !keys.length || TAB === 'mereni';
+  const n = k => DATA.polozky.filter(i => i.auto === k).length;
+  el.innerHTML = '<h2>🤖 Pravidla — co se může schvalovat samo</h2>' + keys.map(k => `<div class="rule">
+    <label class="sw"><input type="checkbox" data-rule="${k}" ${R[k].zapnuto ? 'checked' : ''}><i></i></label>
+    <div class="t"><b>${esc(R[k].nazev)} ${R[k].zapnuto ? '' : '<span style="color:#8c6045;font-weight:400">— vypnuto</span>'}</b>
+    <span>${esc(R[k].popis)} Teď by se týkalo ${n(k)} položek ve frontě (označené 🤖).</span></div></div>`).join('')
+    + '<div class="hint" style="margin:6px 0 0">E-maily dodavatelům a normy se nikdy neschvalují samy.</div>';
+}
+
+function card(i) {
+  const rad = (i.radky || []).filter(Boolean);
+  let mail = '';
+  if (i.email) {
+    const e = i.email;
+    mail = `<div class="mail" data-mail="${esc(i.id)}" hidden>
+      <label>Komu (e-mail dodavatele — uloží se pro příště)</label><input data-f="komu" value="${esc((e.komu || []).join(', '))}" placeholder="např. kvalita@dodavatel.cz">
+      <label>Předmět</label><input data-f="predmet" value="${esc(e.predmet)}">
+      <label>Text</label><textarea data-f="text">${esc(e.text)}</textarea>
+      <div class="meta">Odpověď půjde na ${esc(e.reply_to)} · kopie: ${esc((e.kopie || []).join(', '))} · stejnému dodavateli nejvýš 1× za 14 dní${e.posledni ? ' · naposledy ' + esc(e.posledni.slice(0, 10)) : ''}</div>
+    </div>`;
+  }
+  const needText = (i.akce || []).some(a => a.text);
+  return `<div class="card" data-id="${esc(i.id)}">
+    <div class="hd"><div class="ic">${i.ikona || '•'}</div><div class="tt"><b>${esc(i.titulek)}</b>
+      ${i.popis ? `<p>${esc(i.popis)}</p>` : ''}${rad.length ? `<ul>${rad.map(r => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+      ${i.auto ? `<span class="auto">🤖 pravidlo „${esc((DATA.pravidla[i.auto] || {}).nazev || i.auto)}“ by to schválilo samo</span>` : ''}
+      ${i.stav ? `<div class="stav">${esc(i.stav)}</div>` : ''}</div></div>
+    ${mail}${needText ? '<input class="note" data-note placeholder="Odpověď / poznámka (nepovinné)" style="margin-top:8px">' : ''}
+    <div class="btns">${(i.akce || []).map(a => {
+      const main = /^(schvalit|hotovo)$/.test(a.id), send = a.id === 'odeslat';
+      return `<button class="a ${main ? 'main' : ''} ${send ? 'warn' : ''}" data-act="${a.id}">${esc(send ? '👁 Náhled e-mailu' : a.label)}</button>`;
+    }).join('')}${i.odkaz ? `<a class="link" href="${esc(i.odkaz)}">Otevřít detail ›</a>` : ''}</div>
+    <div class="msg" hidden></div></div>`;
+}
+
+async function doAct(cardEl, act, btn) {
+  const id = cardEl.dataset.id, msg = cardEl.querySelector('.msg'), i = DATA.polozky.find(x => x.id === id);
+  const body = {akce: act};
+  if (act === 'odeslat') {
+    const box = cardEl.querySelector('[data-mail]');
+    if (box.hidden) { box.hidden = false; btn.textContent = '📤 Odeslat'; btn.dataset.step = '1'; return; }      // 1st click = preview
+    const f = n => box.querySelector(`[data-f="${n}"]`).value;
+    body.komu = f('komu').split(/[,;\s]+/).filter(Boolean); body.predmet = f('predmet'); body.text = f('text');
+    if (!body.komu.length) { msg.hidden = false; msg.className = 'msg err'; msg.textContent = 'Vyplň e-mail dodavatele.'; return; }
+    if (btn.dataset.step !== '2') { btn.dataset.step = '2'; btn.textContent = `Opravdu odeslat na ${body.komu.join(', ')}?`; return; }   // 2nd = confirm
+  }
+  const note = cardEl.querySelector('[data-note]');
+  if (note && note.value.trim()) body.text = note.value.trim();
+  cardEl.querySelectorAll('button').forEach(b => b.disabled = true);
+  msg.hidden = false; msg.className = 'msg'; msg.textContent = 'Ukládám…';
+  try {
+    await api('/' + encodeURIComponent(id), body);
+    msg.className = 'msg ok'; msg.textContent = act === 'odeslat' ? '✓ Odesláno' : '✓ Hotovo';
+    setTimeout(load, 700);
+  } catch (e) {
+    msg.className = 'msg err'; msg.textContent = 'Nepovedlo se: ' + e.message;
+    cardEl.querySelectorAll('button').forEach(b => b.disabled = false);
+  }
+}
+
+async function drawNormy() {
+  const tb = document.getElementById('ntb');
+  tb.innerHTML = '<tr><td colspan="8">Načítám…</td></tr>';
+  try {
+    const d = await api('/normy');
+    tb.innerHTML = d.normy.length ? d.normy.map(r => `<tr><td>${esc(r.klic)}</td><td>${esc(r.norma || '— nespárováno')}</td>
+      <td class="n">${r.norma_ks_h ?? '—'}</td><td class="n"><b>${r.ks_h}</b></td><td class="n">${r.min_ks ?? '—'}</td>
+      <td class="n ${r.odchylka_pct < 0 ? 'minus' : 'plus'}">${r.odchylka_pct != null ? (r.odchylka_pct > 0 ? '+' : '') + r.odchylka_pct + ' %' : '—'}</td>
+      <td class="n">${r.kc_ks_norma ?? '—'} → <b>${r.kc_ks ?? '—'}</b></td>
+      <td class="n">${r.ukolu} / ${r.lidi} / ${r.ks}${r.dost_dat ? '' : ' <span style="color:#8c6045">(málo dat)</span>'}</td></tr>`).join('')
+      : '';
+    document.querySelector('#normy .tw').hidden = !d.normy.length;
+    document.getElementById('nempty').hidden = !!d.normy.length;
+  } catch (e) { tb.innerHTML = `<tr><td colspan="8">${esc(e.message)}</td></tr>`; }
+}
+
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-tab]');
+  if (t) { TAB = t.dataset.tab; draw(); return; }
+  const b = e.target.closest('[data-act]');
+  if (b) doAct(b.closest('.card'), b.dataset.act, b);
+});
+document.addEventListener('change', async e => {
+  const r = e.target.closest('[data-rule]');
+  if (!r) return;
+  if (r.checked && !r.dataset.sure) {             // switching a rule ON needs a second confirmation
+    r.checked = false; r.dataset.sure = '1';
+    const t = r.closest('.rule').querySelector('.t b');
+    t.insertAdjacentHTML('beforeend', ' <span style="color:#da1668">— klikni znovu pro zapnutí</span>');
+    setTimeout(() => { delete r.dataset.sure; }, 8000);
+    return;
+  }
+  try { DATA.pravidla = (await api('/pravidla', {[r.dataset.rule]: r.checked})).pravidla; } catch (err) { alert(err.message); }
+  drawRules();
+});
+load();
+</script>

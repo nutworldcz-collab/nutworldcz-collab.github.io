@@ -499,12 +499,21 @@ function openInApp(u) {
 async function drawJan() {
   const box = $('#jan'); if (!box) return;
   const get = u => fetch(u, {credentials: 'same-origin', cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
-  const [poz, ord, ads] = await Promise.all([ON_SERVER ? get('/api/asistent/pozadavky') : null, get('/report_orders.json'), get('/report_ads.json')]);
+  const [poz, ord, ads, sch] = await Promise.all([ON_SERVER ? get('/api/asistent/pozadavky') : null, get('/report_orders.json'), get('/report_ads.json'),
+    ON_SERVER ? get('/api/nastenky/schvaleni') : null]);
   let h = '';
   const open = ((poz && poz.pozadavky) || []).filter(r => r.stav === 'novy');
   const warn = ((ads && ads.anomalies) || []).slice(0, 3);
-  if (open.length || warn.length) {
+  const nSch = (sch && sch.pocet) || 0;
+  if (open.length || warn.length || nSch) {
     h += `<h2 class="sek">Potřebuju tebe</h2>`;
+    if (nSch) {                       // one queue of all approvals (schvalit.html, 2026-11-29)
+      const c = {}; (sch.polozky || []).forEach(i => c[i.typ] = (c[i.typ] || 0) + 1);
+      const jm = {cena: '💰', pozadavek: '📝', spec: '🏷️', dodavatel: '✉️', norma: '📏', chyba: '⚠️'};
+      h += `<div class="card click" data-u="schvalit.html"><span class="tag t-r">Čeká na tebe</span>
+        <div class="h" style="margin-top:4px">✅ ${nSch} ${nSch === 1 ? 'věc' : nSch < 5 ? 'věci' : 'věcí'} ke schválení</div>
+        <div class="s">${Object.entries(c).map(([k, v]) => `${jm[k] || '•'} ${v}`).join(' · ')}</div></div>`;
+    }
     h += open.slice(0, 4).map(r => `<div class="card click" data-u="index.html#pozadavky"><span class="tag t-r">Požadavek · ${esc(r.kdo)}</span>
       <div class="h" style="margin-top:4px">${esc(String(r.text).slice(0, 120))}</div><div class="s">${esc(String(r.cas).replace('T', ' '))}</div></div>`).join('');
     if (open.length > 4) h += `<div class="s" style="margin:-4px 4px 10px">+ dalších ${open.length - 4}</div>`;
