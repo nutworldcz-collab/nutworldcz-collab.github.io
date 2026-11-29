@@ -223,6 +223,7 @@ details.gift-prehled[open] > summary::before { content: "▾ "; }
   background: var(--bg3); color: var(--fg3); cursor: pointer;
   transition: all .15s; letter-spacing: .2px;
 }
+.druh-hdr { display:flex; justify-content:space-between; gap:8px; margin:8px 0 2px; padding:3px 10px; border-left:3px solid; font-size:12.5px; font-weight:700; color:var(--fg2); background:var(--bg2); border-radius:0 6px 6px 0; }
 .view-btn.active { background: var(--brown); border-color: var(--brown); color: #fff; }
 .view-btn:hover:not(.active) { border-color: var(--brown); color: var(--brown); }
 /* ── Process view ── */
@@ -525,6 +526,8 @@ function getAllItems(shopKey) {
   return out;
 }
 
+function druhKlic(it) { const c = String(it.code || '').replace(/^SKX/i, ''), m = c.match(/^\d+/); return m ? m[0] : c; }
+function druhNazev(it) { return String(it.name || '').split(' — ')[0].replace(/\s*\d+(?:[.,]\d+)?\s*(g|kg)\b.*$/i, '').trim() || it.code; }
 function renderProcessView(shopKey) {
   const allItems  = getAllItems(shopKey);
   const container = document.getElementById(`${shopKey}-sections`);
@@ -557,9 +560,16 @@ function renderProcessView(shopKey) {
     const multiProd = subGroups.length > 1;
 
     const innerHtml = subGroups.map(({ pname, items, qty }) => {
-      const rows = items
-        .slice().sort((a, b) => b.qty_active - a.qty_active)
-        .map(it => makeProductRow(it, it.qty_active, pg.color, giftSrc)).join('');
+      // same kind together (Jan 2026-11-29: „všechny mandle tiramisu u sebe“) — kind = product number (gramáže, dárkové
+      // sáčky i SK verze stejného druhu); kinds by total pieces, inside by pieces; a small heading when a kind has more rows
+      const druhy = new Map();
+      for (const it of items) { const k = druhKlic(it); if (!druhy.has(k)) druhy.set(k, []); druhy.get(k).push(it); }
+      const rows = [...druhy.values()]
+        .map(L => ({ L: L.slice().sort((a, b) => b.qty_active - a.qty_active), q: L.reduce((a, i) => a + i.qty_active, 0) }))
+        .sort((a, b) => b.q - a.q)
+        .map(({ L, q }) => (L.length > 1 ? `<div class="druh-hdr" style="border-left-color:${pg.color}"><span>${druhNazev(L[0])}</span><b style="color:${pg.color}">${q} ks</b></div>` : '')
+          + L.map(it => makeProductRow(it, it.qty_active, pg.color, giftSrc)).join(''))
+        .join('');
       if (!multiProd) return `<div class="process-block">${rows}</div>`;
       return `
         <div class="prod-subgroup">
