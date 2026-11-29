@@ -808,7 +808,7 @@ async function renderDarkovna() {
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
       <b style="font-family:'Exo 2';font-size:18px;color:var(--brown-dark,#5c381f)">🎁 Dárkovna — ${h(den)} (CZ + SK)</b>
       <span class="sklad-badge ok">připraveno ${pripr}</span><span class="sklad-badge nic">dárků ${D.length}</span>
-      <input id="dk-q" placeholder="🔍 hledat dárek" style="padding:8px 10px;border:1.5px solid #d9c9b8;border-radius:8px;font-size:15px">
+      <input id="dk-q" placeholder="🔍 hledat dárek" style="padding:8px 10px;border:1.5px solid #d9c9b8;border-radius:8px;font-size:15px;color:var(--fg);background:var(--bg3)">
       <button class="view-btn" id="dk-dofas" title="Dárkové obaly (krabičky, mašle, etikety…) na dárky, které zbývá dokončit">🥜 Dofas obalů na dárky</button>
       <span style="font-size:12px;color:#a07850">Balírna u sáčků dá „📤 do dárkovny“, tady je vidět, na které dárky už komponenty jsou. ✅ Hotovo odepíše celý dárek.</span></div>
     ${D.map((x, i) => {
@@ -1176,7 +1176,7 @@ async function starsiDen(btn) {
   const old = dny.filter(d => !live.has(d));
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;inset:0;background:rgba(40,20,5,.45);z-index:9998;display:flex;align-items:center;justify-content:center';
-  box.innerHTML = `<div style="background:#fff;border-radius:12px;padding:16px 18px;max-width:420px;width:92%;max-height:80vh;overflow:auto;font-family:'Source Sans 3',Arial">
+  box.innerHTML = `<div style="background:#fff;color:#2a1a0e;color-scheme:light;border-radius:12px;padding:16px 18px;max-width:420px;width:92%;max-height:80vh;overflow:auto;font-family:'Source Sans 3',Arial">
     <b style="font-family:'Exo 2';font-size:17px;color:#5c381f">🗓 Starší den</b>
     <div style="margin:8px 0"><input type="date" id="sd-in" max="${new Date().toISOString().slice(0, 10)}" style="font-size:17px;padding:8px;border:1.5px solid #d9c9b8;border-radius:8px"> <button class="view-btn" id="sd-ok">Zobrazit</button></div>
     <div style="display:flex;flex-wrap:wrap;gap:6px">${old.map(d => `<button class="date-pill" data-d="${d}">${fmtDate(d)}</button>`).join('') || '<span style="color:#a07850">Zatím žádné starší dny.</span>'}</div>

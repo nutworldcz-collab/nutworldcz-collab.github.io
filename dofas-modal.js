@@ -19,7 +19,8 @@
   .nwdf-h b{font-family:'Exo 2',sans-serif;font-size:19px}.nwdf-h button{background:rgba(255,255,255,.2);border:none;color:#fff;font-size:18px;border-radius:8px;padding:4px 10px;cursor:pointer}
   .nwdf-b{padding:14px 18px}.nwdf-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:10px}
   .nwdf label{display:block;font-size:11px;font-weight:700;color:#a07850;text-transform:uppercase;letter-spacing:1px;margin-bottom:3px}
-  .nwdf input,.nwdf select{border:1.5px solid #d9c9b8;border-radius:8px;padding:8px 10px;font-size:15px;font-family:inherit}
+  .nwdf,.nwdf-bg{color-scheme:light}
+  .nwdf input,.nwdf select{border:1.5px solid #d9c9b8;border-radius:8px;padding:8px 10px;font-size:15px;font-family:inherit;color:#1a0f06;background:#fff;-webkit-text-fill-color:#1a0f06}
   .nwdf .scan{font-size:19px;font-weight:700;width:220px;border-color:#c8976a}
   .nwdf-btn{background:#2d5a1b;color:#fff;border:none;border-radius:9px;padding:10px 16px;font-weight:800;font-family:'Exo 2',sans-serif;font-size:14px;cursor:pointer}
   .nwdf-btn:disabled{background:#c8a88a;cursor:not-allowed}

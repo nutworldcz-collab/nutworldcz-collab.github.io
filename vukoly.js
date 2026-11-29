@@ -35,6 +35,8 @@
 .vu-dlg .err{color:#9b1c1c;font-size:13px;margin-top:8px}
 .vu-dlg .ukol{background:#f1e6da;border-radius:9px;padding:8px 10px;margin:6px 0;font-size:14px}
 .vu-dlg select,.vu-dlg input,.vu-dlg textarea,.vu-dlg button,.vu-moje select,.vu-moje input{pointer-events:auto!important;opacity:1!important}
+.vu-dlg,.vu-moje{color-scheme:light}
+.vu-dlg select,.vu-dlg input,.vu-dlg textarea,.vu-moje select,.vu-moje input{color:#2a1a0e!important;background:#fff;-webkit-text-fill-color:#2a1a0e}
 .vu-btn.go{background:#83502e;color:#fff}.vu-btn.ok2{border-color:#4a7c2f;color:#2d5a1b}.vu-btn.ok2:hover{background:#4a7c2f;color:#fff}
 .vu-fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));z-index:9990;background:#83502e;color:#fff;border:0;border-radius:999px;
   padding:11px 16px;font:700 14px "Source Sans 3",Arial,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer}
