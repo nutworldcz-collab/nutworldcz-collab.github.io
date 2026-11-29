@@ -83,9 +83,11 @@ details summary { cursor: pointer; }
   <div class="tabs" id="tabs">
     <button class="tab on" data-t="prehled">📊 Přehled</button>
     <button class="tab" data-t="plan">📋 Plán</button>
+    <button class="tab" data-t="dofas">🥜 Dofas</button>
     <button class="tab" data-t="vyroba">🏭 Vyrobeno / 🎁 Dárek</button>
     <button class="tab" data-t="mista">📍 Místa &amp; bedny</button>
     <button class="tab" data-t="vychystat">📦 Vychystat</button>
+    <button class="tab" data-t="baleni">📮 Balení</button>
     <button class="tab" data-t="presun">🔀 Převod</button>
     <button class="tab" data-t="inventura">🔢 Inventura</button>
     <button class="tab" data-t="sarze">🔍 Šarže</button>
@@ -155,15 +157,44 @@ details summary { cursor: pointer; }
     <div id="m-zony"></div>
   </div>
 
+  <!-- DOFAS -->
+  <div class="panel" id="p-dofas" hidden>
+    <p class="muted" style="margin-bottom:10px">Výdej surovin na balírnu podle plánu: systém spočítá, kolik kg je potřeba, odečte to, co už na balírně leží, a řekne, <b>které pytle</b> z kterého regálu vzít (nejkratší DMT první). Skladník pípne pytle → <b>✓ Vydat</b>. Nic se neváží ani nepřepisuje — pytel jen změní místo, odepíše se až při výrobě.</p>
+    <details id="df-vyber" style="margin-bottom:10px"><summary><b>Pro které výrobky</b> <span class="muted" id="df-vyber-info">(vše z plánu)</span></summary>
+      <div class="tbl" style="max-height:320px;overflow:auto;margin-top:8px"><table><tbody id="tb-df-vyber"></tbody></table></div>
+      <div class="row" style="margin-top:8px"><button class="btn lite" id="df-spocitat">↻ Spočítat pro vybrané</button><button class="btn lite" id="df-vse">Vše z plánu</button></div></details>
+    <div class="row">
+      <div class="f"><label>Pípni pytel</label><input id="df-scan" class="scan" autocomplete="off" placeholder="P000045"></div>
+      <div class="f"><label>Kam</label><select id="df-kam"><option value="BALIRNA">🏭 Balírna</option><option value="DARKOVNA">🎁 Dárkovna</option></select></div>
+      <div class="f"><label>Pro koho (nepovinné)</label><input id="df-pro" placeholder="jméno balířky / linka" style="width:190px"></div>
+      <button class="btn ok" id="df-vydat" disabled>✓ Vydat napípané</button>
+    </div>
+    <div id="df-msg"></div>
+    <div class="tbl"><table><thead><tr><th>Surovina</th><th class="num">Potřeba kg</th><th class="num">Už na balírně</th><th>Pytle k vydání (kde · pytel · kg · DMT)</th><th class="num">Chybí kg</th></tr></thead><tbody id="tb-df"></tbody></table></div>
+  </div>
+
   <!-- VYCHYSTAT -->
   <div class="panel" id="p-vychystat" hidden>
     <div id="vy-seznam">
       <div class="row"><div class="f"><label>Objednávka</label><input id="vy-q" class="scan" placeholder="pípni číslo objednávky"></div>
         <div class="f"><label>Zobrazit</label><select id="vy-f"><option value="pripravene">zaplacené / dobírka</option><option value="vse">všechny otevřené</option><option value="hotove">vychystané</option></select></div>
         <span class="muted" id="vy-cas"></span></div>
+      <div class="row" id="vy-vlna-row"><button class="btn lite" id="vy-20">☑ Vybrat 20 nejstarších zaplacených</button>
+        <button class="btn amber" id="vy-vlna" disabled>🌊 Hromadně vychystat vybrané (0)</button>
+        <span class="muted">Hromadně = jedna cesta regály pro víc objednávek, každá do své přihrádky / přepravky.</span></div>
       <div id="vy-list"></div>
     </div>
     <div id="vy-detail" hidden></div>
+  </div>
+
+  <!-- BALENÍ -->
+  <div class="panel" id="p-baleni" hidden>
+    <p class="muted" style="margin-bottom:10px">Balicí stůl: pípni číslo objednávky (nebo přihrádku z hromadného vychystání) → zkontroluj obsah → <b>📦 Zabaleno</b>. Kontrolní pípnutí je pro dražší / velké objednávky (zapne se samo od 10 ks).</p>
+    <div class="row"><div class="f"><label>Objednávka</label><input id="bl-q" class="scan" autocomplete="off" placeholder="pípni číslo objednávky"></div>
+      <span class="muted" id="bl-info"></span></div>
+    <div id="bl-detail"></div>
+    <h2>Čeká na zabalení</h2>
+    <div id="bl-list"></div>
   </div>
 
   <!-- PŘEVOD -->
@@ -481,7 +512,8 @@ details summary { cursor: pointer; }
   };
 
   // ---------- VYCHYSTAT
-  let OBJ = [], AKT = null;
+  let OBJ = [], AKT = null, VL = null;
+  const VYB = new Set();
   LOAD.vychystat = async () => {
     $('vy-list').innerHTML = '<p class="muted">Načítám objednávky…</p>';
     try { const d = await get('objednavky'); OBJ = d.objednavky; $('vy-cas').textContent = d.cas ? 'Stav z e-shopu: ' + new Date(d.cas).toLocaleString('cs-CZ') : 'Objednávky se poprvé načítají…'; }
@@ -494,15 +526,24 @@ details summary { cursor: pointer; }
     if (q) L = L.filter(o => o.cislo.includes(q));
     $('vy-list').innerHTML = L.slice(0, 200).map(o => {
       const ks = Object.values(o.polozky).reduce((a, b) => a + b, 0);
-      return `<div class="ord" data-k="${esc(o.klic)}"><div><b style="font-size:16px">${esc(o.cislo)}</b> <span class="chip">${o.zeme}</span>
+      return `<div class="ord" data-k="${esc(o.klic)}"><div>${o.vychystano ? '' : `<input type="checkbox" class="vy-ch" data-k="${esc(o.klic)}" ${VYB.has(o.klic) ? 'checked' : ''} style="width:20px;height:20px;vertical-align:middle;margin-right:6px">`}<b style="font-size:16px">${esc(o.cislo)}</b> <span class="chip">${o.zeme}</span>
         ${o.zaplaceno ? '<span class="chip green">zaplaceno</span>' : o.dobirka ? '<span class="chip amb">dobírka</span>' : '<span class="chip red">nezaplaceno</span>'}
         <div class="muted">${esc(o.vytvoreno.replace('T', ' '))} · ${esc(o.doprava)} · ${esc(o.stav)}</div></div>
-        <div style="text-align:right"><b>${Object.keys(o.polozky).length}</b> pol. / ${fmt(ks, 0)} ks${o.vychystano ? '<br><span class="chip green">✓ ' + esc(o.vychystano.doklad) + '</span>' : ''}</div></div>`;
+        <div style="text-align:right"><b>${Object.keys(o.polozky).length}</b> pol. / ${fmt(ks, 0)} ks${o.vychystano ? '<br><span class="chip green">✓ ' + esc(o.vychystano.doklad) + '</span>' + (o.vychystano.zabaleno ? ' <span class="chip green">📮 zabaleno</span>' : '') : ''}</div></div>`;
     }).join('') || '<p class="muted">Žádné objednávky.</p>';
+    $('vy-vlna').disabled = !VYB.size; $('vy-vlna').textContent = `🌊 Hromadně vychystat vybrané (${VYB.size})`;
   }
   $('vy-f').addEventListener('change', kresliObj); $('vy-q').addEventListener('input', kresliObj);
   $('vy-q').addEventListener('keydown', e => { if (e.key !== 'Enter') return; const o = OBJ.find(x => x.cislo === $('vy-q').value.trim()); if (o) otevriObj(o); else beep(false); });
-  $('vy-list').addEventListener('click', e => { const d = e.target.closest('.ord'); if (d) otevriObj(OBJ.find(o => o.klic === d.dataset.k)); });
+  $('vy-list').addEventListener('click', e => {
+    const ch = e.target.closest('.vy-ch');
+    if (ch) { ch.checked ? VYB.add(ch.dataset.k) : VYB.delete(ch.dataset.k); if (VYB.size > 40) { VYB.delete(ch.dataset.k); ch.checked = false; alert('Najednou max 40 objednávek.'); } kresliObj(); return; }
+    const d = e.target.closest('.ord'); if (d) otevriObj(OBJ.find(o => o.klic === d.dataset.k));
+  });
+  $('vy-20').onclick = () => {
+    VYB.clear(); OBJ.filter(o => !o.vychystano && (o.zaplaceno || o.dobirka)).slice(0, 20).forEach(o => VYB.add(o.klic)); $('vy-f').value = 'pripravene'; kresliObj();
+  };
+  $('vy-vlna').onclick = otevriVlnu;
   async function otevriObj(o) {
     let nv; try { nv = await get('vychystat?obj=' + encodeURIComponent(o.klic)); } catch (e) { msg('vy-list', 'err', esc(e.message)); return; }
     AKT = { o, nv: nv.radky, mam: Object.fromEntries(Object.keys(o.polozky).map(k => [k, 0])) };
@@ -552,6 +593,150 @@ details summary { cursor: pointer; }
       $('pk-ulozit').disabled = true; DATA = null;
     } catch (e) { $('pk-msg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
   }
+
+  // ---------- HROMADNÉ VYCHYSTÁNÍ (vlna): one walk through the racks, each order into its own compartment
+  async function otevriVlnu() {
+    let d; try { d = await get('vlna?obj=' + encodeURIComponent([...VYB].join(','))); } catch (e) { msg('vy-list', 'err', esc(e.message)); return; }
+    VL = { nv: d.radky, chybi: d.chybi, slot: d.objednavky.map((o, i) => ({ n: i + 1, o, mam: {} })), posl: null };
+    $('vy-seznam').hidden = true; $('vy-detail').hidden = false; kresliVlnu();
+  }
+  const potrebaVlny = k => VL.slot.reduce((a, s) => a + (s.o.polozky[k] || 0), 0);
+  const mamVlny = k => VL.slot.reduce((a, s) => a + (s.mam[k] || 0), 0);
+  function kresliVlnu() {
+    const kody = [...new Set(VL.nv.map(x => x.kod))];
+    const hotovo = kody.every(k => mamVlny(k) >= potrebaVlny(k));
+    const nazev = k => { for (const s of VL.slot) if (s.o.nazvy?.[k]) return s.o.nazvy[k]; return k; };
+    const kde = k => VL.nv.filter(x => x.kod === k).map(x => x.chybi ? '<span class="chip red">není vyrobeno</span>'
+      : `${mTag(x.misto)} ${jTag(x.jednotka)}${x.mimo ? ' <span class="chip amb">není v exp. skladu</span>' : ''} <span class="muted">${fmt(x.ks, 0)}×</span>`).join('<br>');
+    const rozd = k => VL.slot.filter(s => s.o.polozky[k]).map(s => `<span class="chip ${(s.mam[k] || 0) >= s.o.polozky[k] ? 'green' : ''}">P${s.n} ${s.mam[k] || 0}/${fmt(s.o.polozky[k], 0)}</span>`).join(' ');
+    $('vy-detail').innerHTML = `<div class="row"><button class="btn lite" id="vl-zpet">← Zpět</button>
+      <div><b style="font-size:18px">🌊 Hromadné vychystání — ${VL.slot.length} objednávek</b> <span class="muted">${kody.length} výrobků · ${fmt(kody.reduce((a, k) => a + potrebaVlny(k), 0), 0)} ks · cesta regály seřazená</span></div></div>
+      <div class="row"><div class="f"><label>Pípni výrobek</label><input id="vl-scan" class="scan" autocomplete="off" placeholder="kód z etikety"></div>
+      <button class="btn ok" id="vl-ulozit">${hotovo ? '✓ Vše napípáno — uložit výdeje' : 'Uložit výdeje (neúplné)'}</button></div>
+      <div id="vl-msg">${VL.posl ? VL.posl : '<div class="msg warn">Připrav si přepravky P1–P' + VL.slot.length + ' (popisky níž). Po pípnutí se ukáže, do které přihrádky kus patří.</div>'}</div>
+      ${VL.chybi.length ? '<div class="msg err">⚠️ ' + VL.chybi.map(esc).join('<br>⚠️ ') + '</div>' : ''}
+      <div class="tbl"><table class="pick"><thead><tr><th>Kde</th><th>Kód</th><th>Výrobek</th><th class="num">Celkem</th><th class="num">Napípáno</th><th>Do přihrádek</th></tr></thead><tbody>` +
+      kody.map(k => `<tr class="${mamVlny(k) >= potrebaVlny(k) ? 'hotovo' : ''}"><td>${kde(k)}</td><td><span class="kod">${esc(k)}</span></td><td>${esc(nazev(k))}</td>
+        <td class="num big">${fmt(potrebaVlny(k), 0)}</td><td class="num big">${mamVlny(k)}</td><td>${rozd(k)}</td></tr>`).join('') + `</tbody></table></div>
+      <h2>Přihrádky</h2><div class="tiles">` + VL.slot.map(s => { const pk = Object.entries(s.o.polozky), ok = pk.every(([k, q]) => (s.mam[k] || 0) >= q);
+        return `<div class="tile ${ok ? 'on' : ''}" style="cursor:default"><div class="n">P${s.n}</div><div class="t">${esc(s.o.cislo)} ${s.o.zeme}</div>
+        <div class="s">${pk.reduce((a, [k]) => a + (s.mam[k] || 0), 0)}/${fmt(pk.reduce((a, [, q]) => a + q, 0), 0)} ks${ok ? ' ✓' : ''}</div></div>`; }).join('') +
+      `</div><button class="btn lite" id="vl-tisk">🖨 Popisky přihrádek (QR objednávky)</button>`;
+    const s = $('vl-scan'); if (matchMedia('(min-width: 700px)').matches) s.focus();
+    s.addEventListener('keydown', e => {
+      if (e.key !== 'Enter') return; e.preventDefault();
+      const k = s.value.trim(); s.value = '';
+      const slot = VL.slot.find(x => (x.o.polozky[k] || 0) > (x.mam[k] || 0));
+      if (!slot) { beep(false); $('vy-detail').classList.remove('flash-bad'); void $('vy-detail').offsetWidth; $('vy-detail').classList.add('flash-bad');
+        $('vl-msg').innerHTML = `<div class="msg err">✗ „${esc(k)}“ ${potrebaVlny(k) ? 'už je napípaný celý' : 'v žádné objednávce není'}!</div>`; return; }
+      slot.mam[k] = (slot.mam[k] || 0) + 1; beep(true);
+      VL.posl = `<div class="msg ok" style="font-size:26px;font-weight:800;text-align:center">→ PŘIHRÁDKA P${slot.n} <span style="font-size:15px;font-weight:600">(${esc(slot.o.cislo)})</span></div>`;
+      kresliVlnu();
+    });
+    $('vl-zpet').onclick = () => { if (Object.values(VL.slot).some(x => Object.keys(x.mam).length) && !confirm('Zahodit napípané?')) return; $('vy-detail').hidden = true; $('vy-seznam').hidden = false; kresliObj(); };
+    $('vl-tisk').onclick = () => tiskni(VL.slot.map(x => ({ qr: x.o.cislo, titulek: 'P' + x.n, radky: [x.o.cislo + ' · ' + x.o.zeme, x.o.doprava || ''] })));
+    $('vl-ulozit').onclick = async () => {
+      const obj = {}, prihradky = {};
+      VL.slot.forEach(x => { const p = Object.fromEntries(Object.entries(x.mam).filter(([, v]) => v > 0)); if (Object.keys(p).length) { obj[x.o.klic] = p; prihradky[x.o.klic] = 'P' + x.n; } });
+      if (!Object.keys(obj).length) { $('vl-msg').innerHTML = '<div class="msg err">Nejdřív napípej výrobky.</div>'; return; }
+      const neuplne = VL.slot.some(x => Object.entries(x.o.polozky).some(([k, q]) => (x.mam[k] || 0) < q));
+      if (neuplne && !confirm('Některé objednávky nejsou napípané celé. Uložit výdej jen napípaných kusů?')) return;
+      try {
+        const r = await post('vlna', { objednavky: obj, prihradky });
+        beep(true); VYB.clear(); DATA = null;
+        $('vy-detail').innerHTML = `<div class="msg ok">✓ Vlna <b>${esc(r.vlna)}</b> uložena — ${r.vydeje.length} výdejů (${r.vydeje.map(v => esc(v.doklad)).join(', ')}).<br>
+          <span class="muted">${esc(r.shoptet)} Přepravky jdou na balicí stůl → záložka 📮 Balení.</span></div><button class="btn lite" id="vl-zpet2">← Zpět na objednávky</button>`;
+        $('vl-zpet2').onclick = () => { $('vy-detail').hidden = true; $('vy-seznam').hidden = false; LOAD.vychystat(); };
+      } catch (e) { $('vl-msg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+    };
+  }
+
+  // ---------- BALENÍ (packing table)
+  let BL = [], BA = null;
+  LOAD.baleni = async () => {
+    try { const d = await get('objednavky'); BL = d.objednavky.filter(o => o.vychystano && !o.vychystano.zabaleno); OBJ = d.objednavky; } catch (e) { msg('bl-list', 'err', esc(e.message)); return; }
+    $('bl-info').textContent = `${BL.length} objednávek čeká na zabalení`;
+    $('bl-list').innerHTML = BL.map(o => `<div class="ord" data-k="${esc(o.klic)}"><div><b style="font-size:16px">${esc(o.cislo)}</b> <span class="chip">${o.zeme}</span>
+      ${o.vychystano.prihradka ? '<span class="chip amb">' + esc(o.vychystano.prihradka) + '</span>' : ''}<div class="muted">${esc(o.doprava)} · vychystal ${esc(o.vychystano.kdo)} ${esc((o.vychystano.cas || '').slice(11, 16))}</div></div>
+      <div style="text-align:right"><b>${fmt(Object.values(o.polozky).reduce((a, b) => a + b, 0), 0)}</b> ks</div></div>`).join('') || '<p class="muted">Nic nečeká — nejdřív vychystej (📦 Vychystat).</p>';
+    if (BA && !BL.find(o => o.klic === BA.o.klic)) { BA = null; $('bl-detail').innerHTML = ''; }
+  };
+  $('bl-list').addEventListener('click', e => { const d = e.target.closest('.ord'); if (d) otevriBal(BL.find(o => o.klic === d.dataset.k)); });
+  $('bl-q').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return; const q = $('bl-q').value.trim(); $('bl-q').value = '';
+    if (BA && BA.kontrola) return balScan(q);
+    const o = BL.find(x => x.cislo === q) || BL.find(x => x.vychystano.prihradka === q.toUpperCase());
+    if (o) otevriBal(o); else { beep(false); $('bl-detail').innerHTML = `<div class="msg err">„${esc(q)}“ nečeká na zabalení (není vychystaná, nebo už je zabalená).</div>`; }
+  });
+  function otevriBal(o) {
+    const ks = Object.values(o.polozky).reduce((a, b) => a + b, 0);
+    BA = { o, kontrola: ks >= 10, mam: {} }; beep(true); kresliBal();
+  }
+  function balScan(k) {
+    if (!(k in BA.o.polozky) || (BA.mam[k] || 0) >= BA.o.polozky[k]) { beep(false); $('bl-detail').classList.remove('flash-bad'); void $('bl-detail').offsetWidth; $('bl-detail').classList.add('flash-bad'); return; }
+    BA.mam[k] = (BA.mam[k] || 0) + 1; beep(true); kresliBal();
+  }
+  function kresliBal() {
+    const o = BA.o, ok = !BA.kontrola || Object.entries(o.polozky).every(([k, q]) => (BA.mam[k] || 0) >= q);
+    $('bl-detail').innerHTML = `<div style="border:2px solid var(--brown);border-radius:12px;padding:12px 16px;margin-bottom:12px">
+      <div class="row"><div><b style="font-size:20px">📮 ${esc(o.cislo)}</b> <span class="chip">${o.zeme}</span> ${o.vychystano.prihradka ? '<span class="chip amb">' + esc(o.vychystano.prihradka) + '</span>' : ''}
+        <div class="muted">${esc(o.doprava)} · ${o.dobirka ? '💰 DOBÍRKA' : o.zaplaceno ? 'zaplaceno' : 'nezaplaceno'} · výdej ${esc(o.vychystano.doklad)}</div></div></div>
+      <label style="display:block;margin:6px 0"><input type="checkbox" id="bl-kon" ${BA.kontrola ? 'checked' : ''}> Kontrolní pípnutí (pípej výrobky do pole nahoře)</label>
+      <div class="tbl"><table class="pick"><thead><tr><th>Kód</th><th>Výrobek</th><th class="num">Ks</th>${BA.kontrola ? '<th class="num">Zkontrolováno</th>' : ''}</tr></thead><tbody>` +
+      Object.entries(o.polozky).map(([k, q]) => `<tr class="${BA.kontrola && (BA.mam[k] || 0) >= q ? 'hotovo' : ''}"><td><span class="kod">${esc(k)}</span></td><td>${esc(o.nazvy?.[k] || k)}</td><td class="num big">${fmt(q, 0)}</td>
+        ${BA.kontrola ? `<td class="num big">${BA.mam[k] || 0}</td>` : ''}</tr>`).join('') + `</tbody></table></div>
+      <div class="row" style="margin-top:10px"><div class="f"><label>Balíků</label><input id="bl-bal" type="number" min="1" value="1" style="width:80px"></div>
+        <button class="btn ok" id="bl-ok" ${ok ? '' : 'disabled'}>📦 Zabaleno → štítek dopravce</button><button class="btn lite" id="bl-zrus">Zrušit</button></div>
+      <div id="bl-msg"></div></div>`;
+    $('bl-kon').onchange = e => { BA.kontrola = e.target.checked; kresliBal(); };
+    $('bl-zrus').onclick = () => { BA = null; $('bl-detail').innerHTML = ''; };
+    $('bl-ok').onclick = async () => {
+      try { const r = await post('zabaleno', { objednavka: o.klic, baliku: +$('bl-bal').value || 1, kontrola: BA.kontrola });
+        beep(true); $('bl-detail').innerHTML = `<div class="msg ok">✓ ${esc(o.cislo)} zabaleno.<br><span class="muted">${esc(r.shoptet)}</span></div>`; BA = null; LOAD.baleni(); }
+      catch (e) { $('bl-msg').innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+    };
+    if (matchMedia('(min-width: 700px)').matches) $('bl-q').focus();
+  }
+
+  // ---------- DOFAS (raw materials → packing room)
+  let DF = null; const DFK = new Set(), DFVYB = new Set();
+  LOAD.dofas = async () => {
+    $('tb-df').innerHTML = '<tr><td colspan="5" class="muted">Počítám z plánu…</td></tr>';
+    try { DF = await get('dofas' + (DFVYB.size ? '?kody=' + encodeURIComponent([...DFVYB].join(',')) : '')); } catch (e) { msg('df-msg', 'err', esc(e.message)); return; }
+    $('df-vyber-info').textContent = DFVYB.size ? `(vybráno ${DFVYB.size})` : `(vše z plánu — ${DF.vyrobit.length} výrobků)`;
+    $('tb-df-vyber').innerHTML = DF.vyrobit.map(x => `<tr><td><input type="checkbox" class="df-ch" value="${esc(x.kod)}" ${DFVYB.has(x.kod) ? 'checked' : ''}></td>
+      <td><span class="kod">${esc(x.kod)}</span></td><td>${esc(x.nazev)}</td><td class="num">vyrobit <b>${fmt(x.vyrobit, 0)}</b> ks</td></tr>`).join('');
+    kresliDf();
+  };
+  const dfNavrh = () => new Set(DF.radky.flatMap(r => r.pytle.map(p => p.jednotka)));
+  function kresliDf() {
+    const R = DF.radky.filter(r => r.potreba > 0).sort((a, b) => (b.pytle.length > 0) - (a.pytle.length > 0) || b.chybi - a.chybi);
+    $('tb-df').innerHTML = R.map(r => `<tr><td><span class="kod">${esc(r.kod)}</span> ${esc(r.nazev)}</td><td class="num">${fmt(r.potreba, 2)}</td>
+      <td class="num">${r.na_balirne ? fmt(r.na_balirne, 2) : '<span class="muted">0</span>'}</td>
+      <td>${r.pytle.map(p => `<div${DFK.has(p.jednotka) ? ' style="background:#edf7f0;border-radius:6px"' : ''}>${DFK.has(p.jednotka) ? '✅' : '☐'} ${mTag(p.misto)} ${jTag(p.jednotka)} <b>${fmt(p.kg, 2)} kg</b> <span class="lots">${esc(p.sarze)}</span> <span class="${dmtCls(p.dmt)}">${fdate(p.dmt)}</span></div>`).join('')
+        || (r.chybi ? '' : '<span class="chip green">✓ stačí, co je na balírně</span>')}</td>
+      <td class="num ${r.chybi ? 'minus' : ''}">${r.chybi ? fmt(r.chybi, 2) : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">Plán nepotřebuje žádné suroviny.</td></tr>';
+    const n = dfNavrh(), vyd = R.reduce((a, r) => a + r.pytle.length, 0);
+    $('df-vydat').disabled = !DFK.size; $('df-vydat').textContent = `✓ Vydat napípané (${DFK.size}/${vyd} pytlů)`;
+    if (!$('df-msg').dataset.keep) $('df-msg').innerHTML = R.some(r => r.chybi) ? `<div class="msg warn">⚠️ U ${R.filter(r => r.chybi).length} surovin nestačí ani celý sklad → nákup (📋 Plán).</div>` : '';
+  }
+  $('tb-df-vyber').addEventListener('change', e => { const c = e.target.closest('.df-ch'); if (c) c.checked ? DFVYB.add(c.value) : DFVYB.delete(c.value); });
+  $('df-spocitat').onclick = () => { DFK.clear(); LOAD.dofas(); };
+  $('df-vse').onclick = () => { DFVYB.clear(); DFK.clear(); LOAD.dofas(); };
+  $('df-scan').addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return; e.preventDefault(); const j = $('df-scan').value.trim().toUpperCase(); $('df-scan').value = '';
+    delete $('df-msg').dataset.keep;
+    if (!/^P\d{6}$/.test(j)) { beep(false); msg('df-msg', 'err', `„${esc(j)}“ není pytel (P……).`); $('df-msg').dataset.keep = 1; return; }
+    if (!dfNavrh().has(j) && !confirm(`Pytel ${j} není v návrhu (jiný pytel / delší DMT). Přesto vydat?`)) { beep(false); return; }
+    DFK.add(j); beep(true); kresliDf();
+  });
+  $('df-vydat').onclick = async () => {
+    const kam = $('df-kam').value, pro = $('df-pro').value.trim();
+    try { const r = await post('premistit', { jednotky: [...DFK], misto: kam, pozn: 'Dofas' + (pro ? ' pro ' + pro : '') });
+      beep(true); msg('df-msg', 'ok', `✓ Vydáno ${r.presuny.length} pytlů na ${esc(ZONY[kam] || kam)}${r.doklad ? ' — doklad <b>' + esc(r.doklad.cislo) + '</b>' : ''}. Odepíše se až při 🏭 Vyrobeno.`);
+      $('df-msg').dataset.keep = 1; DFK.clear(); DATA = null; LOAD.dofas(); }
+    catch (e) { msg('df-msg', 'err', esc(e.message)); }
+  };
 
   // ---------- PŘEVOD
   async function presun(ulozit) {
