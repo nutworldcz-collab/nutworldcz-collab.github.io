@@ -259,7 +259,7 @@ details summary { cursor: pointer; }
     <p class="muted" style="margin-bottom:10px">Všechno, co sklad potřebuje znát — bez K2. Kódy obalů jsou dál naše čísla (dnešní K2 kódy zůstávají jako kód položky).</p>
     <div id="km-msg"></div>
     <h2>🥜 Originální balení surovin (dofas = celé balení)</h2>
-    <p class="muted">Po kolika kg surovinu přijímáme (pytel / karton). Dofas vydává vždy celá balení, co zbyde, zůstane na skladu balírny. Zdroj: <b>dodací list</b> = velikost napsaná v názvu položky na dokladu (např. „22,68kg“), <b>ručně</b> = zadané tady. ❔ = neznám — doplň (návrh = velikost, kterou jdou všechny dosavadní příjmy beze zbytku, jen nápověda).</p>
+    <p class="muted">Po kolika kg surovinu přijímáme (pytel / karton). Dofas vydává vždy celá balení, co zbyde, zůstane na skladu balírny. Zdroj: <b>dodací list</b> = velikost napsaná v názvu položky na dokladu (např. „22,68kg“), <b>ručně</b> = zadané tady. ❔ = neznám — doplň (návrh = velikost, kterou jdou všechny dosavadní příjmy beze zbytku, jen nápověda). Jeden konkrétní pytel, který nesedí, opraví skladník v 📍 Místa &amp; bedny (pípni pytel → ✏️ váha / ✂ rozdělit).</p>
     <div class="row"><input id="km-bal-q" placeholder="hledat surovinu" style="width:200px"><label class="muted"><input type="checkbox" id="km-bal-jen"> jen ❔ neznámé</label><span class="muted" id="km-bal-info"></span></div>
     <div class="tbl" style="max-height:420px;overflow:auto"><table><thead><tr><th>Surovina</th><th>Balení kg</th><th>Zdroj</th></tr></thead><tbody id="tb-km-bal"></tbody></table></div>
     <button class="btn ok" id="km-ulozit-bal" style="margin-top:10px">✓ Uložit balení</button>
@@ -498,8 +498,30 @@ details summary { cursor: pointer; }
           `<div class="tbl"><table><thead><tr><th>Sklad</th><th>Kód</th><th>Název</th><th class="num">Množství</th><th>Šarže</th><th>DMT</th></tr></thead><tbody>` +
           (d.obsah.map(x => `<tr><td>${esc(SKLADY[x.sklad] || x.sklad)}</td><td><span class="kod">${esc(x.kod)}</span></td><td>${esc(x.nazev)}</td><td class="num">${fmt(x.mn)} ${esc(x.mj)}</td><td class="lots">${esc(x.sarze)}</td><td class="${dmtCls(x.dmt)}">${fdate(x.dmt)}</td></tr>`).join('') || '<tr><td colspan="6" class="muted">Prázdná.</td></tr>') +
           `</tbody></table></div><div class="lots" style="margin-top:6px">Historie: ${d.historie.map(h => esc(h.cislo)).join(' → ')}</div>
-          <button class="btn lite" style="margin-top:8px" id="m-tisk-j">🖨 Tisk štítku</button>`;
+          <button class="btn lite" style="margin-top:8px" id="m-tisk-j">🖨 Tisk štítku</button>` +
+          (d.obsah.length === 1 && ['SUROVINY', 'KARANTENA'].includes(d.obsah[0].sklad) ? `
+          <div style="margin-top:12px;background:var(--brown-soft);border-radius:10px;padding:10px 12px">
+            <b>Nesedí pytel?</b> <span class="muted">(oprava jen tohoto pytle, zapíše se s tvým jménem)</span>
+            <div class="row" style="margin-top:6px"><div class="f"><label>✏️ Skutečná váha</label><input id="pj-kg" type="number" step="any" min="0" placeholder="${esc(d.obsah[0].mn)}" style="width:110px"></div>
+              <button class="btn lite" id="pj-ok">Uložit váhu</button>
+              <div class="f"><label>✂ Je to víc balení — po kolika ${esc(d.obsah[0].mj)}</label><input id="pj-po" type="number" step="any" min="0" style="width:110px"></div>
+              <button class="btn lite" id="pj-rozd">Rozdělit</button></div><div id="pj-msg"></div></div>` : '');
         $('m-tisk-j').onclick = () => tiskJednotky(d.id);
+        if ($('pj-ok')) {
+          const x = d.obsah[0];
+          $('pj-ok').onclick = async () => { const kg = $('pj-kg').value; if (kg === '') return;
+            if (!confirm(`${d.id}: skutečně ${kg} ${x.mj} (evidence ${fmt(x.mn)})?`)) return;
+            try { const r = await post('pytel/opravit', { id: d.id, kg: +kg }); beep(true); DATA = null; await ukaz(d.id);
+              msg('pj-msg', 'ok', r.doklad ? `✓ Opraveno o ${fmt(r.rozdil)} ${esc(x.mj)} — doklad ${esc(r.doklad.cislo)}` : 'Sedí s evidencí.'); }
+            catch (e) { beep(false); msg('pj-msg', 'err', esc(e.message)); } };
+          $('pj-rozd').onclick = async () => { const po = +$('pj-po').value; if (!(po > 0) || po >= x.mn) return msg('pj-msg', 'err', 'Zadej velikost jednoho balení (menší než pytel).');
+            const n = Math.floor(x.mn / po + 1e-6), zb = Math.round((x.mn - n * po) * 1000) / 1000;
+            const kusy = Array(n).fill(po).concat(zb > 0.02 * po ? [zb] : []); if (zb > 0 && zb <= 0.02 * po) kusy[kusy.length - 1] = Math.round((po + zb) * 1000) / 1000;
+            if (!confirm(`${d.id} (${fmt(x.mn)} ${x.mj}) rozdělit na ${kusy.length} balení: ${kusy.map(k => fmt(k)).join(' + ')}? Nové pytle dostanou štítky.`)) return;
+            try { const r = await post('pytel/opravit', { id: d.id, rozdelit: kusy }); beep(true); DATA = null; await ukaz(d.id);
+              msg('pj-msg', 'ok', `✓ Rozděleno — nové pytle: ${r.nove.map(j => jTag(j)).join(' ')} (vytiskni jim štítky)`); }
+            catch (e) { beep(false); msg('pj-msg', 'err', esc(e.message)); } };
+        }
       } else {
         const d = await get('misto?kod=' + encodeURIComponent(code));
         const m = MISTA.find(x => x.kod === code);
