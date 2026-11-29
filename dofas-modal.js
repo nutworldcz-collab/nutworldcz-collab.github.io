@@ -144,17 +144,28 @@
     let d; try { const r = await fetch('/api/sklad/dilna?zona=' + zona, { credentials: 'same-origin' }); d = await r.json(); if (!r.ok) throw new Error(d.chyba || r.status); }
     catch (e) { b.innerHTML = `<div class="nwdf-msg err">${esc(e.message)}</div>`; return; }
     const P = d.polozky, kg = P.filter(x => x.mj === 'kg').reduce((a, x) => a + x.mn, 0);
-    b.innerHTML = `<div class="nwdf-row" style="justify-content:space-between"><p class="nwdf-muted" style="margin:0">Co u nás leží (zbylo po výrobě) — <b>${P.length}</b> položek · <b>${fmt(kg, 1)} kg</b>.
-        Než pošleš dofas, podívej se sem; dofas to odečítá sám. Výroba bere nejdřív odsud.</p>
-        <select id="nwdl-z"><option value="BALIRNA">🏭 Balírna</option><option value="DARKOVNA"${zona === 'DARKOVNA' ? ' selected' : ''}>🎁 Dárkovna</option></select></div>
-      <div id="nwdl-msg">${S.msg}</div>
-      <div style="overflow-x:auto;max-height:65vh"><table><thead><tr><th>Položka</th><th class="num">Má být</th><th>Pytle (pytel · kg · šarže · DMT)</th><th>⚖ Zbylo skutečně</th><th>↩ Vrátit do skladu</th></tr></thead><tbody>` +
-      (P.map((x, i) => `<tr><td><span class="k">${esc(x.kod)}</span> ${esc(x.nazev)}</td><td class="num"><b>${fmt(x.mn)}</b> ${esc(x.mj)}</td>
-        <td>${x.jednotky.map(u => `<div><span class="k j">${esc(u.jednotka)}</span> ${fmt(u.mn)} <span class="nwdf-muted">${esc(u.sarze)}</span> <span style="${dmtCls(u.dmt)}">${fdate(u.dmt)}</span></div>`).join('')}</td>
+    const radek = (x, i) => `<tr data-t="${esc((x.kod + ' ' + x.nazev).toLowerCase())}"><td><span class="k">${esc(x.kod)}</span> ${esc(x.nazev)}</td><td class="num"><b>${fmt(x.mn)}</b> ${esc(x.mj)}</td>
+        <td>${x.jednotky.map(u => `<div><span class="k j">${esc(u.jednotka)}</span> ${fmt(u.mn)} · šarže <b>${esc(u.sarze) || '<span style="color:#b91c1c">⚠ chybí</span>'}</b> · DMT <span style="${dmtCls(u.dmt)}">${fdate(u.dmt) || '<span style="color:#b91c1c">⚠ chybí</span>'}</span></div>`).join('')}</td>
         <td style="white-space:nowrap">${x.sklad === 'SUROVINY' ? `<input type="number" min="0" step="any" data-zb="${i}" placeholder="kg" style="width:80px;padding:5px"> <button class="nwdf-btn" data-zbok="${i}" style="padding:6px 10px">✓</button>` : ''}</td>
-        <td style="white-space:nowrap"><select data-vm="${i}" style="padding:5px">${d.vratit_mista.map(m => `<option>${esc(m)}</option>`).join('')}</select> <button class="nwdf-btn" data-vr="${i}" style="padding:6px 10px;background:#83502e">↩</button></td></tr>`).join('')
-        || '<tr><td colspan="5" class="nwdf-muted">Na dílně nic neleží.</td></tr>') + `</tbody></table></div>
-      <p class="nwdf-muted" style="margin-top:8px">⚖ Zbylo = převážíš, co opravdu zbylo; rozdíl se odepíše jako ztráta (s tvým jménem). ↩ = celé pytle zpátky do skladu surovin (regál vyber).</p>`;
+        <td style="white-space:nowrap"><select data-vm="${i}" style="padding:5px">${d.vratit_mista.map(m => `<option>${esc(m)}</option>`).join('')}</select> <button class="nwdf-btn" data-vr="${i}" style="padding:6px 10px;background:#83502e">↩</button></td></tr>`;
+    const druhy = [...new Set(P.map(x => x.druh))];
+    b.innerHTML = `<div class="nwdf-row" style="justify-content:space-between"><p class="nwdf-muted" style="margin:0">Co u nás leží (zbylo po výrobě) — <b>${P.length}</b> položek · <b>${fmt(kg, 1)} kg</b>.
+        Než pošleš dofas, podívej se sem; dofas to odečítá sám. Výroba bere nejdřív odsud (nejkratší DMT první).</p>
+        <select id="nwdl-z"><option value="BALIRNA">🏭 Balírna</option><option value="DARKOVNA"${zona === 'DARKOVNA' ? ' selected' : ''}>🎁 Dárkovna</option></select></div>
+      <div class="nwdf-row"><input id="nwdl-q" placeholder="🔍 hledat surovinu, kód, šarži…" style="width:280px" value="${esc(S.q || '')}">
+        <span class="nwdf-muted">${druhy.map(dr => `<a href="#nwdl-${esc(dr)}" data-skok="${esc(dr)}" style="color:#83502e;margin-right:8px">${esc(dr)} (${P.filter(x => x.druh === dr).length})</a>`).join('')}</span></div>
+      <div id="nwdl-msg">${S.msg}</div>
+      <div id="nwdl-box" style="overflow-x:auto;max-height:62vh"><table><thead><tr><th>Položka</th><th class="num">Má být</th><th>Pytle (pytel · kg · šarže · DMT)</th><th>⚖ Zbylo skutečně</th><th>↩ Vrátit do skladu</th></tr></thead>` +
+      (druhy.map(dr => `<tbody data-druh="${esc(dr)}"><tr class="nwdl-h"><td colspan="5" id="nwdl-${esc(dr)}" style="background:#f1e6da;font-weight:800;color:#5c381f;font-family:'Exo 2',sans-serif">${esc(dr)}</td></tr>` +
+        P.map((x, i) => x.druh === dr ? radek(x, i) : '').join('') + '</tbody>').join('') || '<tbody><tr><td colspan="5" class="nwdf-muted">Na dílně nic neleží.</td></tr></tbody>') + `</table></div>
+      <p class="nwdf-muted" style="margin-top:8px">⚖ Zbylo = převážíš, co opravdu zbylo; rozdíl se odepíše jako ztráta (s tvým jménem). ↩ = celé pytle zpátky do skladu surovin (regál vyber). Šarže a DMT zůstávají u každého pytle.</p>`;
+    const filtr = () => { const q = (b.querySelector('#nwdl-q').value || '').trim().toLowerCase(); S.q = q;
+      b.querySelectorAll('#nwdl-box tbody[data-druh]').forEach(tb => { let n = 0;
+        tb.querySelectorAll('tr[data-t]').forEach(tr => { const ok = !q || tr.dataset.t.includes(q) || tr.textContent.toLowerCase().includes(q); tr.hidden = !ok; n += ok; });
+        tb.hidden = !n; }); };
+    b.querySelector('#nwdl-q').addEventListener('input', filtr); filtr();
+    if (matchMedia('(min-width: 700px)').matches) b.querySelector('#nwdl-q').focus();
+    b.querySelectorAll('[data-skok]').forEach(a => a.onclick = e => { e.preventDefault(); const t = b.querySelector(`tbody[data-druh="${CSS.escape(a.dataset.skok)}"]`); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
     b.querySelector('#nwdl-z').onchange = e => { S.dilna = e.target.value; S.msg = ''; loadDilna(); };
     const post = async (url, body, ok) => {
       try { const r = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
