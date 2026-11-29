@@ -785,14 +785,30 @@ function predatBadge(row, code, qty) {
   const nm = (row.querySelector('.prod-name') || row).firstChild.textContent.trim();
   const a = document.createElement('a');
   a.className = 'sklad-badge nic dk-badge'; a.href = '#'; a.textContent = '📤 do dárkovny';
+  a.dataset.code = code; a.dataset.name = nm;
   a.title = 'Sáčky jsou naplněné — předat do dárkovny (tam uvidí, že na dárek mají komponenty)';
   a.onclick = async e => { e.preventDefault(); e.stopPropagation();
     const ks = prompt(`${nm}\nKolik sáčků předáváš do dárkovny?`, qty); if (ks === null || !(+ks)) return;
     try { const j = await skPost('/api/sklad/darkovna/predat', {code, name: nm, ks: +ks, den: activeDate === 'all' ? '' : activeDate});
-      a.textContent = `📤 v dárkovně ${j.v_darkovne}`; a.className = 'sklad-badge ok dk-badge'; }
+      a.textContent = `📤 v dárkovně ${j.v_darkovne}`; a.className = 'sklad-badge ok dk-badge'; dkBadgesRefresh(); }
     catch (err) { alert(err.message); } };
   (row.querySelector('.prod-name') || row).appendChild(a);
+  clearTimeout(predatBadge.t); predatBadge.t = setTimeout(dkBadgesRefresh, 300);
 }
+// what is already in the dárkovna comes from the server — survives a reload and shows what others handed over (Jan 2026-11-29)
+async function dkBadgesRefresh() {
+  const B = [...document.querySelectorAll('.dk-badge[data-code]')]; if (!B.length) return;
+  try {
+    const items = [...new Map(B.map(b => [b.dataset.code + '|' + b.dataset.name, {code: b.dataset.code, name: b.dataset.name}])).values()];
+    const j = await skPost('/api/sklad/darkovna/klice', {items});
+    B.forEach(b => { const x = j[b.dataset.code + '|' + b.dataset.name]; if (!x) return;
+      b.textContent = x.v_darkovne ? `📤 v dárkovně ${x.v_darkovne}` : '📤 do dárkovny';
+      b.className = 'sklad-badge dk-badge ' + (x.v_darkovne ? 'ok' : 'nic');
+      const p = Object.entries(x.predali || {}).map(([k, v]) => `${k} ${v}`).join(', ');
+      b.title = (x.v_darkovne ? `V dárkovně ${x.v_darkovne} ks (${x.key})` : 'Sáčky jsou naplněné — předat do dárkovny') + (p ? ` · předali: ${p}` : '') + ' · klik = předat další'; });
+  } catch (e) {}
+}
+setInterval(() => { if (!document.hidden) dkBadgesRefresh(); }, 20000);
 let DK = null;
 async function renderDarkovna() {
   const box = document.getElementById('darkovna-view');
