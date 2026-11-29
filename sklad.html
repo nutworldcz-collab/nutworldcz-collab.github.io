@@ -757,9 +757,9 @@ details summary { cursor: pointer; }
     const F = DFQ.pozadavky.filter(p => p.stav === 'ceka' || p.stav === 'castecne').reverse();   // oldest first
     $('df-n').textContent = F.length;
     $('df-fronta').innerHTML = F.map(p => `<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;border:1.5px solid #e8d6c0;border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer" data-df="${esc(p.id)}">
-        <b style="font-family:'Exo 2'">${esc(p.id)}</b> ${p.typ === 'hromadny' ? '<span class="chip">🌊 hromadný</span>' : '<span class="chip">👤 malý</span>'} ${STAV_DF[p.stav]}
+        <b style="font-family:'Exo 2'">${esc(p.id)}</b> ${p.typ === 'obaly' ? '<span class="chip amb">📦 doplnění obalů</span>' : p.typ === 'hromadny' ? '<span class="chip">🌊 hromadný</span>' : '<span class="chip">👤 malý</span>'} ${STAV_DF[p.stav]}
         <span>${kdoDf(p)}</span><span class="muted">${ft(p.cas)} · → ${esc(ZONY[p.kam] || p.kam)}</span>
-        <span style="flex:1"><b>${fmt(sumKg(p.zbyva), 1)} kg</b> · ${Object.keys(p.zbyva).length} surovin${Object.keys(p.zbyva_obaly || {}).length ? ` · 📦 ${Object.keys(p.zbyva_obaly).length} obalů` : ''}${p.titulek ? ' · ' + esc(p.titulek) : ''}${p.pozn ? ' · <i>' + esc(p.pozn) + '</i>' : ''}</span>
+        <span style="flex:1">${p.typ === 'obaly' ? '' : `<b>${fmt(sumKg(p.zbyva), 1)} kg</b> · ${Object.keys(p.zbyva).length} surovin`}${Object.keys(p.zbyva_obaly || {}).length ? ` · 📦 ${Object.keys(p.zbyva_obaly).length} obalů` : ''}${p.titulek ? ' · ' + esc(p.titulek) : ''}${p.pozn ? ' · <i>' + esc(p.pozn) + '</i>' : ''}</span>
         <button class="btn ok">Vydat →</button></div>`).join('') || '<p class="muted">Nic nečeká. 🐿️</p>';
     kresliHist();
     const h = location.hash.match(/dofas=(DF\d+)/); if (h && !DFDET) otevriDf(h[1]);
