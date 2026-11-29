@@ -759,7 +759,7 @@ details summary { cursor: pointer; }
     $('df-fronta').innerHTML = F.map(p => `<div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;border:1.5px solid #e8d6c0;border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer" data-df="${esc(p.id)}">
         <b style="font-family:'Exo 2'">${esc(p.id)}</b> ${p.typ === 'hromadny' ? '<span class="chip">🌊 hromadný</span>' : '<span class="chip">👤 malý</span>'} ${STAV_DF[p.stav]}
         <span>${kdoDf(p)}</span><span class="muted">${ft(p.cas)} · → ${esc(ZONY[p.kam] || p.kam)}</span>
-        <span style="flex:1"><b>${fmt(sumKg(p.zbyva), 1)} kg</b> · ${Object.keys(p.zbyva).length} surovin${p.titulek ? ' · ' + esc(p.titulek) : ''}${p.pozn ? ' · <i>' + esc(p.pozn) + '</i>' : ''}</span>
+        <span style="flex:1"><b>${fmt(sumKg(p.zbyva), 1)} kg</b> · ${Object.keys(p.zbyva).length} surovin${Object.keys(p.zbyva_obaly || {}).length ? ` · 📦 ${Object.keys(p.zbyva_obaly).length} obalů` : ''}${p.titulek ? ' · ' + esc(p.titulek) : ''}${p.pozn ? ' · <i>' + esc(p.pozn) + '</i>' : ''}</span>
         <button class="btn ok">Vydat →</button></div>`).join('') || '<p class="muted">Nic nečeká. 🐿️</p>';
     kresliHist();
     const h = location.hash.match(/dofas=(DF\d+)/); if (h && !DFDET) otevriDf(h[1]);
@@ -792,7 +792,7 @@ details summary { cursor: pointer; }
       <div class="row" style="justify-content:space-between"><h2 style="margin:0">🥜 ${esc(p.id)} ${STAV_DF[p.stav] || ''}</h2><button class="btn lite" id="dd-x">✕ Zavřít</button></div>
       <p style="margin:6px 0">Pro: ${kdoDf(p)} · poslal ${esc(p.zadal)} ${ft(p.cas)} · → <b>${esc(ZONY[p.kam] || p.kam)}</b>${p.titulek ? ' · ' + esc(p.titulek) : ''}${p.pozn ? ' · <i>' + esc(p.pozn) + '</i>' : ''}</p>
       ${otevreny ? `<div class="row"><div class="f"><label>Pípni pytel</label><input id="dd-scan" class="scan" autocomplete="off" placeholder="P000045"></div>
-        <button class="btn ok" id="dd-vydat" ${DFK.size ? '' : 'disabled'}>✓ Vydat napípané (${DFK.size}/${vyd})</button>
+        <button class="btn ok" id="dd-vydat" ${DFK.size || Object.keys(p.zbyva_obaly || {}).length ? '' : 'disabled'}>✓ Vydat napípané (${DFK.size}/${vyd})${Object.keys(p.zbyva_obaly || {}).length ? ' + obaly' : ''}</button>
         <button class="btn lite" id="dd-hotovo" title="Zbytek se nevydá (není / nebude potřeba)">Hotovo — zbytek ne</button>
         <button class="btn lite" id="dd-zrusit">🗑 Zrušit</button></div>` : ''}
       <div id="dd-msg">${zprava}</div>
@@ -802,7 +802,12 @@ details summary { cursor: pointer; }
         <td>${otevreny && r ? r.pytle.map(x => `<div${DFK.has(x.jednotka) ? ' style="background:#edf7f0;border-radius:6px"' : ''}>${DFK.has(x.jednotka) ? '✅' : '☐'} ${mTag(x.misto)} ${jTag(x.jednotka)} <b>${fmt(x.kg, 2)} kg</b> <span class="lots">${esc(x.sarze)}</span> <span class="${dmtCls(x.dmt)}">${fdate(x.dmt)}</span></div>`).join('') : ''}
           ${otevreny && !(p.zbyva[k] > 0) ? '<span class="chip green">✓ vydáno</span>' : ''}</td>
         <td class="num ${r && r.chybi ? 'minus' : ''}">${otevreny && r && r.chybi ? fmt(r.chybi, 2) : ''}</td></tr>`; }).join('') + `</tbody></table></div>
-      ${p.vydeje.length ? `<h3 style="margin:10px 0 4px">Vydáno</h3>` + p.vydeje.map(v => `<div class="lots">${ft(v.cas)} · <b>${esc(v.kdo)}</b> · ${v.jednotky.map(jTag).join(' ')}${v.doklad ? ' · doklad ' + esc(v.doklad) : ''} — ${v.obsah.map(o => `${esc(o.kod)} ${fmt(o.mn, 2)} ${esc(o.mj)} <span class="muted">${esc(o.sarze)}</span>`).join(', ')}</div>`).join('') : ''}
+      ${Object.keys(p.chce_obaly || {}).length ? `<h3 style="margin:10px 0 4px">📦 Obaly → ${esc(ZONY[p.kam] || p.kam)}</h3><div class="tbl"><table><thead><tr><th>Obal</th><th class="num">Chce ks</th><th class="num">Vydáno</th><th class="num">${otevreny ? 'Vydat teď ks' : ''}</th><th class="num">${otevreny ? 'Ve skladu' : ''}</th></tr></thead><tbody>` +
+        Object.entries(p.chce_obaly).map(([k, n]) => { const o = (p.radky_obaly || []).find(x => x.kod === k), zb = (p.zbyva_obaly || {})[k] || 0;
+          return `<tr><td><span class="kod">${esc(k)}</span> ${esc(p.nazvy[k] || '')}</td><td class="num">${fmt(n, 0)}</td><td class="num">${(p.vydano_obaly || {})[k] ? '<b>' + fmt(p.vydano_obaly[k], 0) + '</b>' : '<span class="muted">0</span>'}</td>
+            <td class="num">${otevreny && zb > 0 ? `<input type="number" min="0" data-dd-ob="${esc(k)}" value="${Math.min(zb, o ? o.skladem : 0)}" style="width:90px">` : otevreny ? '<span class="chip green">✓</span>' : ''}</td>
+            <td class="num ${o && o.skladem < zb ? 'minus' : ''}">${otevreny && o ? fmt(o.skladem, 0) : ''}</td></tr>`; }).join('') + `</tbody></table></div>` : ''}
+      ${p.vydeje.length ? `<h3 style="margin:10px 0 4px">Vydáno</h3>` + p.vydeje.map(v => `<div class="lots">${ft(v.cas)} · <b>${esc(v.kdo)}</b> · ${v.jednotky.map(jTag).join(' ')}${v.doklad ? ' · doklad ' + esc(v.doklad) : ''} — ${v.obsah.map(o => `${esc(o.kod)} ${fmt(o.mn, 2)} ${esc(o.mj)} <span class="muted">${esc(o.sarze)}</span>`).join(', ')}${Object.entries(v.obaly || {}).map(([k, n]) => ` · 📦 ${esc((v.obaly_nazvy || {})[k] || k)} ${n} ks`).join('')}</div>`).join('') : ''}
       ${p.vyrobit && p.vyrobit.length ? `<details style="margin-top:8px"><summary class="muted">Na co (${p.vyrobku} výrobků${p.bez_receptury ? ', ' + p.bez_receptury + ' bez receptury' : ''})</summary><div class="lots">${p.vyrobit.map(x => `<span class="kod">${esc(x.kod)}</span> ${esc(x.nazev)} × ${x.ks}`).join('<br>')}</div></details>` : ''}
     </div>`;
     $('dd-x').onclick = () => { DFDET = null; $('df-detail').hidden = true; if (/dofas=/.test(location.hash)) history.replaceState(null, '', '#dofas'); };
@@ -815,7 +820,8 @@ details summary { cursor: pointer; }
       DFK.add(j); beep(true); kresliDet();
     });
     const vydat = async hotovo => {
-      try { const r = await post('dofas/vydat', { id: p.id, jednotky: [...DFK], hotovo });
+      const obaly = {}; document.querySelectorAll('[data-dd-ob]').forEach(i => { if (+i.value > 0) obaly[i.dataset.ddOb] = +i.value; });
+      try { const r = await post('dofas/vydat', { id: p.id, jednotky: [...DFK], obaly, hotovo });
         beep(true); DFK.clear(); DATA = null; DFDET = await get('dofas/pozadavek?id=' + encodeURIComponent(p.id));
         kresliDet(`<div class="msg ok">✓ ${r.pozadavek.stav === 'vydano' ? 'Dofas vydán' : 'Vydáno, zbytek ještě čeká'}${r.doklad ? ' — doklad <b>' + esc(r.doklad.cislo) + '</b>' : ''}.</div>`); LOAD.dofas(); }
       catch (e) { beep(false); kresliDet(`<div class="msg err">${esc(e.message)}</div>`); }

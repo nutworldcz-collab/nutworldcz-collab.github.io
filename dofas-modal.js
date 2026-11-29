@@ -33,13 +33,13 @@
 
   let S = null, JA = null;
   fetch('/api/sklad/pracovnik', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).then(j => { JA = j && j.pracovnik; }).catch(() => {});
-  async function open({ polozky, titulek = 'Dofas', odecist_hotove = true, typ = 'jednotlivy' }) {
+  async function open({ polozky, titulek = 'Dofas', odecist_hotove = true, typ = 'jednotlivy', kam = 'BALIRNA', bez_surovin = false }) {
     close();
     const bg = document.createElement('div'); bg.className = 'nwdf-bg';
     bg.innerHTML = `<div class="nwdf"><div class="nwdf-h"><b>🥜 ${esc(titulek)}</b><button title="Zavřít">✕</button></div><div class="nwdf-b"><p class="nwdf-muted">Počítám…</p></div></div>`;
     bg.addEventListener('click', e => { if (e.target === bg || e.target.closest('.nwdf-h button')) close(); });
     document.body.appendChild(bg);
-    S = { bg, data: null, polozky, titulek, odecist_hotove, typ, msg: '', prac: '', pozn: '', kam: 'BALIRNA', vse: null, vyb: null };
+    S = { bg, data: null, polozky, titulek, odecist_hotove, typ, msg: '', prac: '', pozn: '', kam, bez_surovin, vse: null, vyb: null };
     await load();
   }
   // which products: all (default) or only ticked ones — Jan 2026-11-29 „dofasovat vše nebo jen některé produkty“
@@ -48,10 +48,10 @@
   const aktOdecist = () => vsechnyVybrane() ? S.odecist_hotove : false;   // subset uses already-netted ks
   async function load() {
     const b = S.bg.querySelector('.nwdf-b');
-    if (S.vse && !S.vyb.size) { S.data = { radky: [], vyrobit: [], bez_receptury: [] }; return draw(); }
+    if (S.vse && !S.vyb.size) { S.data = { radky: [], vyrobit: [], bez_receptury: [], obaly: { BALIRNA: [], DARKOVNA: [] } }; return draw(); }
     try {
       const r = await fetch('/api/sklad/dofas', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ polozky: aktPolozky(), odecist_hotove: aktOdecist() }) });
+        body: JSON.stringify({ polozky: aktPolozky(), odecist_hotove: aktOdecist(), bez_surovin: S.bez_surovin }) });
       const j = await r.json(); if (!r.ok) throw new Error(j.chyba || r.status); S.data = j;
     } catch (e) { (b.querySelector('#nwdf-main') || b).innerHTML = `<div class="nwdf-msg err">${esc(e.message)}</div>`; return; }
     if (!S.vse) { S.vse = S.data.vyrobit.slice().sort((a, b) => a.nazev.localeCompare(b.nazev, 'cs')); S.vyb = new Set(S.vse.map(x => x.kod)); kresliVyber(); }
@@ -87,6 +87,9 @@
     S.vyp = S.vyp || new Set();                       // raw materials unticked by hand (Jan 2026-11-29: tick each, then bulk)
     const fas = r => Math.max(r.potreba - r.na_balirne, 0), zap = r => !S.vyp.has(r.kod) && fas(r) > 0;
     const kg = R.filter(zap).reduce((a, r) => a + fas(r), 0), maly = S.typ !== 'hromadny', nZap = R.filter(zap).length, nFas = R.filter(r => fas(r) > 0).length;
+    S.vypOb = S.vypOb || new Set();                   // packaging of the chosen workshop (Jan 2026-11-29)
+    const O = ((d.obaly || {})[S.kam] || []).filter(o => o.potreba > 0), zapO = o => !S.vypOb.has(o.kod) && o.fasovat > 0;
+    const nOb = O.filter(zapO).length;
     const b = S.bg.querySelector('#nwdf-main') || S.bg.querySelector('.nwdf-b');
     b.innerHTML = `<p class="nwdf-muted" style="margin-bottom:8px">Vyrobit <b>${d.vyrobit.length}</b> výrobků (objednáno − hotové ve skladu) · surovin <b>${R.filter(r => fas(r) > 0).length}</b> · fasovat <b>${fmt(kg, 1)} kg</b>.
       Odešle se skladníkovi do aplikace, ten přinese pytle. Co už leží u nás, se odečítá samo (sloupec „Už na balírně“). <a href="/sklad.html#dofas" target="_blank" style="color:#83502e">Fronta dofasů →</a></p>
@@ -97,7 +100,7 @@
         <div id="nwdf-jm" style="padding-bottom:10px;font-size:14px"></div>
         <div><label>Kam</label><select id="nwdf-kam"><option value="BALIRNA">🏭 Balírna</option><option value="DARKOVNA"${S.kam === 'DARKOVNA' ? ' selected' : ''}>🎁 Dárkovna</option></select></div>
         <div><label>Poznámka</label><input id="nwdf-pozn" placeholder="linka, spěchá…" style="width:170px" value="${esc(S.pozn)}"></div>
-        <button class="nwdf-btn" id="nwdf-send" ${kg > 0 ? '' : 'disabled'}>📤 Odeslat skladníkovi (${nZap === nFas ? 'vše' : nZap + ' z ' + nFas} · ${fmt(kg, 1)} kg)</button></div>
+        <button class="nwdf-btn" id="nwdf-send" ${kg > 0 || nOb ? '' : 'disabled'}>📤 Odeslat skladníkovi (${S.bez_surovin ? '' : (nZap === nFas ? 'vše' : nZap + ' z ' + nFas) + ' · ' + fmt(kg, 1) + ' kg · '}${nOb} obalů)</button></div>
       <div id="nwdf-msg">${S.msg}</div>
       <div class="nwdf-row" style="margin-bottom:4px"><span class="nwdf-muted">Zaškrtni, co se má fasovat:</span>
         <a href="#" data-vse="1" style="color:#83502e">☑ vše</a><a href="#" data-vse="0" style="color:#83502e">☐ nic</a>
@@ -106,7 +109,18 @@
       (R.map(r => `<tr data-sk="${esc(r.kod)}" data-t="${esc((r.kod + ' ' + r.nazev).toLowerCase())}" style="${zap(r) ? '' : 'opacity:.45'}"><td>${fas(r) > 0 ? `<input type="checkbox" ${zap(r) ? 'checked' : ''}>` : ''}</td><td><span class="k">${esc(r.kod)}</span> ${esc(r.nazev)}</td><td class="num">${fmt(r.potreba)}</td><td class="num">${r.na_balirne ? fmt(r.na_balirne) : '<span class="nwdf-muted">0</span>'}</td>
         <td class="num">${fas(r) > 0 ? '<b>' + fmt(fas(r)) + '</b>' : '<span style="color:#2d5a1b;font-weight:700">✓ stačí</span>'}</td>
         <td class="num" style="${r.chybi ? 'color:#b91c1c;font-weight:700' : ''}">${r.chybi ? fmt(r.chybi) : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="nwdf-muted">Nic není potřeba — všechno je vyrobené.</td></tr>') +
+      `</tbody></table></div>` +
+      `<h3 style="font-family:'Exo 2',sans-serif;color:#5c381f;margin:14px 0 6px">📦 Obaly → ${S.kam === 'DARKOVNA' ? '🎁 dárkovna (dárkové obaly)' : '🏭 balírna (doypacky, celofány, skleničky, sáčky)'}</h3>
+      <div style="overflow-x:auto;max-height:40vh"><table><thead><tr><th style="width:28px"></th><th>Obal</th><th class="num">Potřeba ks</th><th class="num">Už na dílně</th><th class="num">Fasovat ks</th><th class="num">Ve skladu chybí</th></tr></thead><tbody>` +
+      (O.map(o => `<tr data-ob="${esc(o.kod)}" style="${zapO(o) ? '' : 'opacity:.45'}"><td>${o.fasovat > 0 ? `<input type="checkbox" ${zapO(o) ? 'checked' : ''}>` : ''}</td>
+        <td><span class="k">${esc(o.kod)}</span> ${esc(o.nazev)}${o.znamy ? '' : ' <span style="color:#b45309" title="Komponenta nemá položku skladu — 🗂 Kmenová data">❔</span>'}</td>
+        <td class="num">${fmt(o.potreba, 0)}</td><td class="num">${o.na_dilne ? fmt(o.na_dilne, 0) : '<span class="nwdf-muted">0</span>'}</td>
+        <td class="num">${o.fasovat > 0 ? '<b>' + fmt(o.fasovat, 0) + '</b>' : '<span style="color:#2d5a1b;font-weight:700">✓ stačí</span>'}</td>
+        <td class="num" style="${o.chybi ? 'color:#b91c1c;font-weight:700' : ''}">${o.chybi ? fmt(o.chybi, 0) : ''}</td></tr>`).join('') || '<tr><td colspan="6" class="nwdf-muted">Žádné obaly pro tuto dílnu.</td></tr>') +
       `</tbody></table></div>`;
+    b.querySelectorAll('tr[data-ob] input[type=checkbox]').forEach(c => c.onchange = () => { const k = c.closest('tr').dataset.ob;
+      c.checked ? S.vypOb.delete(k) : S.vypOb.add(k); uloz(); draw(); });
+    b.querySelector('#nwdf-kam').onchange = () => { uloz(); S.vypOb = new Set(); draw(); };
     const uloz = () => { S.pozn = b.querySelector('#nwdf-pozn').value; S.kam = b.querySelector('#nwdf-kam').value; if (S.jiny) S.prac = b.querySelector('#nwdf-prac').value; };
     const filtrS = () => { const q = (b.querySelector('#nwdf-sq').value || '').trim().toLowerCase(); S.sq = q;
       b.querySelectorAll('tr[data-sk]').forEach(tr => tr.hidden = q && !tr.dataset.t.includes(q)); };
@@ -134,6 +148,8 @@
       const r = await fetch('/api/sklad/dofas/pozadavek', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ polozky: aktPolozky(), odecist_hotove: aktOdecist(), typ: S.typ,
           jen_suroviny: S.vyp && S.vyp.size ? S.data.radky.filter(r => !S.vyp.has(r.kod)).map(r => r.kod) : undefined,
+          jen_obaly: S.vypOb && S.vypOb.size ? ((S.data.obaly || {})[S.kam] || []).filter(o => !S.vypOb.has(o.kod)).map(o => o.kod) : undefined,
+          bez_surovin: S.bez_surovin || (S.vyp && S.data.radky.length && S.data.radky.every(r => S.vyp.has(r.kod))) || undefined,
           titulek: (S.titulek + (vsechnyVybrane() ? '' : ` — ${S.vyb.size} výrobků`)).slice(0, 80), pracovnik: S.prac, kam: S.kam, pozn: S.pozn }) });
       const j = await r.json(); if (!r.ok) throw new Error(j.chyba || r.status);
       beep(true); const kg = Object.values(j.pozadavek.chce).reduce((a, v) => a + v, 0);
