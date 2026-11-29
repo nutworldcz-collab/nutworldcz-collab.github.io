@@ -267,6 +267,164 @@
     };
   }
 
+  // ── 📤 hand-over of boxes: balírna → dárkovna → expediční sklad → expedice (Jan 2026-11-29) ──
+  // Hand over = label with QR on the box (predavka-tisk.html); the receiver scans it -> „✅ Převzato“ (or the real count -> leads).
+  const MI = {BALIRNA: '🥜 Balírna', DARKOVNA: '🎁 Dárkovna', EXPEDICNI: '🗄 Expediční sklad', EXPEDICE: '🚚 Expedice'};
+  const DALSI = {BALIRNA: 'DARKOVNA', DARKOVNA: 'EXPEDICNI', EXPEDICNI: 'EXPEDICE', EXPEDICE: 'EXPEDICNI'};
+  const PST = {predano: '⏳ čeká na převzetí', prevzato: '✅ převzato', rozdil: '⚠️ převzato s rozdílem', zruseno: '↩ zrušeno'};
+  const tisk = id => { const u = 'predavka-tisk.html?id=' + encodeURIComponent(id); typeof openPage === 'function' ? openPage(u) : (location.href = '/' + u); };
+  const gtxt = i => esc(i.nazev) + (i.gram ? ' ' + esc(i.gram) + ' g' : '');
+  async function drawPredat() {
+    title('📤 Předat bednu');
+    box().innerHTML = css + '<div class="card"><div class="s">Načítám…</div></div>';
+    const st = await stav(true), op = await orderPicker('pd-k', true);
+    const od = (st.mista && st.mista[0]) || 'BALIRNA';
+    let rows = [{kod: '', nazev: '', gram: '', ks: '', sarze: '', dmt: ''}], kp = null;
+    box().innerHTML = css + `<style>#appka .pol{border:1px solid #e5d6c6;border-radius:12px;padding:8px;margin:6px 0;background:#fffdf9}
+        #appka .pol input{font:16px Arial;padding:8px;border:1px solid #e5d6c6;border-radius:8px;box-sizing:border-box;width:100%}
+        #appka .pol .g{display:grid;grid-template-columns:1.1fr 2.4fr;gap:6px}#appka .pol .g2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:6px}</style>
+      <div class="card"><div class="lab">Odkud</div>${chips('pd-od', MI, od)}<div class="lab">Kam</div>${chips('pd-kam', MI, DALSI[od])}
+      <div class="lab">Zakázka (nepovinné — bez ní e-shop / zásoba)</div>${op.html}<div id="pd-zk"></div>
+      <div class="lab">Co je v bedně</div><div id="pd-rows"></div><button class="big b-l" id="pd-add">＋ Další položka</button>
+      <div class="row2"><div><div class="lab">Den (výroby / balení)</div><input type="date" id="pd-den" value="${new Date().toISOString().slice(0, 10)}"></div>
+        <div><div class="lab">Počet beden</div><input type="number" id="pd-b" value="1" min="1" max="50" inputmode="numeric" style="width:100%;box-sizing:border-box;font:16px Arial;padding:10px;border:1px solid #e5d6c6;border-radius:10px;margin:4px 0"></div></div>
+      <div class="lab">Poznámka (nepovinné)</div><textarea id="pd-x" rows="2" placeholder="např. chybí 20 ks mandlí, dodáme zítra"></textarea>
+      <button class="big b-h" id="pd-go" style="margin-top:10px">📤 Předat a vytisknout lístek</button><div id="pd-m"></div></div>
+      <button class="big b-l" onclick="go('predavky')">📋 Předávky — co čeká, co je převzaté</button>`;
+    const draw = () => {
+      $('#pd-rows').innerHTML = rows.map((r, i) => `<div class="pol" data-i="${i}"><div class="g"><input data-f="kod" placeholder="Kód" value="${esc(r.kod)}" autocapitalize="characters">
+          <input data-f="nazev" placeholder="Název (doplní se podle kódu)" value="${esc(r.nazev)}"></div>
+        <div class="g2"><input data-f="gram" placeholder="g" inputmode="numeric" value="${esc(r.gram)}"><input data-f="ks" placeholder="ks" inputmode="numeric" value="${esc(r.ks)}" style="font-weight:700">
+          <button class="big b-l" data-del="${i}" style="margin:0;padding:6px">✕</button></div>
+        <div class="g2"><input data-f="sarze" placeholder="Šarže (nepovinné)" value="${esc(r.sarze)}" style="grid-column:span 2"><input data-f="dmt" type="date" title="DMT" value="${esc(r.dmt)}"></div>
+        ${r.vy ? `<div class="s" style="margin-top:4px">🏭 šarže a DMT z poslední výroby ${esc(r.vy)} — přepiš, když je bedna z jiné</div>` : ''}</div>`).join('');
+      $('#pd-rows').querySelectorAll('input').forEach(inp => {
+        inp.oninput = () => { const r = rows[+inp.closest('.pol').dataset.i]; r[inp.dataset.f] = inp.value; if (inp.dataset.f === 'sarze' || inp.dataset.f === 'dmt') r.vy = ''; };
+        if (inp.dataset.f === 'kod') inp.onchange = async () => {
+          const i = +inp.closest('.pol').dataset.i; if (!inp.value.trim()) return;
+          if (!rows[i].nazev) try { const r = await api('produkt?kod=' + encodeURIComponent(inp.value.trim())); if (r.nazev) rows[i].nazev = r.nazev; } catch (e) {}
+          await lot(rows[i]); draw();
+        };
+        if (inp.dataset.f === 'gram') inp.onchange = async () => { const r = rows[+inp.closest('.pol').dataset.i]; if (await lot(r)) draw(); };
+      });
+      $('#pd-rows').querySelectorAll('[data-del]').forEach(b => b.onclick = () => { rows.splice(+b.dataset.del, 1); if (!rows.length) rows.push({kod: '', nazev: '', gram: '', ks: '', sarze: '', dmt: ''}); draw(); });
+    };
+    // lot + DMT of the last production of that code+grams (sklad: VY/DA doklad, lot V<yymmdd><nn>) — only into empty fields
+    const lot = async r => {
+      const k = String(r.kod || '').trim(); if (!k || r.sarze || r.dmt) return false;
+      const g = String(r.gram || '').replace(/\D/g, ''), kod = k.includes('/') || !g ? k : k + '/' + (+g >= 1000 ? (+g / 1000) + ' K' : g);
+      try {
+        const v = await fetch('/api/sklad/posledni_vyroba?kod=' + encodeURIComponent(kod), {credentials: 'same-origin', cache: 'no-store'}).then(x => x.ok ? x.json() : null);
+        if (!v || !v.nalezeno || !(v.sarze || v.dmt) || r.sarze || r.dmt) return false;
+        r.sarze = v.sarze || ''; r.dmt = v.dmt || ''; r.vy = v.doklad || 'VY'; return true;
+      } catch (e) { return false; }
+    };
+    const fill = () => {          // bags from balírna, finished gifts from dárkovna onwards
+      if (!kp) return;
+      const odk = document.querySelector('input[name=pd-od]:checked').value;
+      const src = odk === 'BALIRNA' ? kp.sacky : kp.darky;
+      rows = src.map(x => ({kod: x.kod, nazev: x.nazev, gram: x.gram, ks: String(x.ks || ''), sarze: '', dmt: ''}));
+      if (!rows.length) rows = [{kod: '', nazev: '', gram: '', ks: '', sarze: '', dmt: ''}];
+      Promise.all(rows.map(lot)).then(ch => { if (ch.some(Boolean)) draw(); });
+      $('#pd-zk').innerHTML = `<div class="s" style="margin:4px 0">Předvyplněno ze zakázky (${odk === 'BALIRNA' ? 'sáčky' : 'hotové dárky'}) — uprav počty podle toho, co je opravdu v bedně.${kp.termin ? ' Termín ' + fmtD(kp.termin) + ' ' + kp.termin.slice(0, 4) : ''}</div>`;
+      draw();
+    };
+    op.bind(); draw();
+    let last = '';
+    $('#pd-k-l').addEventListener('click', () => setTimeout(async () => {
+      const k = $('#pd-k').value; if (k === last) return; last = k; kp = null; $('#pd-zk').innerHTML = '';
+      if (!k) return;
+      try { kp = await api('karta-polozky?karta=' + encodeURIComponent(k)); fill(); } catch (e) { $('#pd-zk').innerHTML = `<div class="s">Položky ze zakázky nejdou načíst — vypiš je ručně.</div>`; }
+    }, 0));
+    document.querySelectorAll('input[name=pd-od]').forEach(r => r.onchange = () => {
+      const k = document.querySelector(`input[name=pd-kam][value=${DALSI[r.value]}]`); if (k) k.checked = true; fill();
+    });
+    $('#pd-add').onclick = () => { rows.push({kod: '', nazev: '', gram: '', ks: '', sarze: '', dmt: ''}); draw(); };
+    $('#pd-go').onclick = async () => {
+      const b = $('#pd-go'); b.disabled = true; b.textContent = 'Ukládám…';
+      try {
+        const r = await api('predavka', {odkud: document.querySelector('input[name=pd-od]:checked').value, kam: document.querySelector('input[name=pd-kam]:checked').value,
+          karta: $('#pd-k').value, den: $('#pd-den').value, bedny: $('#pd-b').value, pozn: $('#pd-x').value, polozky: rows});
+        box().innerHTML = css + `<div class="card" style="border-left:4px solid #6fa044"><div class="h">✅ Předáno · ${esc(r.id)}</div>
+            <div class="s">${esc(r.odkud_nazev)} → <b>${esc(r.kam_nazev)}</b> · ${r.bedny} ${r.bedny === 1 ? 'bedna' : r.bedny < 5 ? 'bedny' : 'beden'}${r.karta_nazev ? ' · ' + esc(r.karta_nazev) : ''}</div>
+            <div class="s">Přebírající dostal upozornění. Lístek nalep na bednu — naskenováním se bedna převezme.</div></div>
+          <button class="big b-h" id="pd-t">🖨 Vytisknout lístek${r.bedny > 1 ? 'y (' + r.bedny + ')' : ''}</button>
+          <button class="big b-l" onclick="APPKA.routes.predat()">📤 Předat další</button><button class="big b-l" onclick="go('domu')">← Domů</button>`;
+        $('#pd-t').onclick = () => tisk(r.id);
+        tisk(r.id);
+      } catch (e) { b.disabled = false; b.textContent = '📤 Předat a vytisknout lístek'; say($('#pd-m'), e.message, true); }
+    };
+  }
+  async function drawPrevzit(id) {
+    if (!id) return drawPrevzitScan();
+    title('📥 Převzít bednu');
+    box().innerHTML = '<div class="card"><div class="s">Načítám…</div></div>';
+    let r; try { r = await api('predavka/' + encodeURIComponent(id)); } catch (e) { box().innerHTML = `<div class="card"><div class="s">${esc(e.message)}</div></div><button class="big b-l" onclick="go('prevzit')">📷 Naskenovat jiný lístek</button>`; return; }
+    const st = await stav(), open = r.stav === 'predano';
+    box().innerHTML = css + `<div class="card" style="border-left:4px solid ${open ? '#f7ab31' : r.stav === 'rozdil' ? '#da1668' : '#6fa044'}">
+        <div class="s">${esc(r.id)} · ${PST[r.stav] || r.stav}</div><div class="h" style="font-size:20px">${esc(r.odkud_nazev)} → ${esc(r.kam_nazev)}</div>
+        <div class="s">${r.karta_nazev ? '📦 <b>' + esc(r.karta_nazev) + '</b>' + (r.termin ? ' · termín ' + fmtD(r.termin) : '') : '🛒 e-shop / zásoba'}</div>
+        <div class="s">Den ${fmtD(r.den)} ${r.den.slice(0, 4)} · předal(a) ${esc(r.kdo)} ${fmtD(r.cas)} ${r.cas.slice(11, 16)} · ${r.bedny} bed.</div>
+        ${r.pozn ? `<div class="s">📝 ${esc(r.pozn)}</div>` : ''}
+        ${!open && r.prevzal ? `<div class="s"><b>${r.stav === 'zruseno' ? 'Zrušil(a)' : 'Převzal(a)'} ${esc(r.prevzal)}</b> ${fmtD(r.prevzato)} ${r.prevzato.slice(11, 16)}${r.pozn_prevzeti ? ' — ' + esc(r.pozn_prevzeti) : ''}</div>` : ''}</div>
+      <div class="card" style="padding:6px 12px">${r.polozky.map((i, n) => `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #f1e6da">
+          <div style="flex:1"><b>${gtxt(i)}</b><div class="s">${i.kod ? 'kód ' + esc(i.kod) : ''}${i.sarze ? ' · LOT ' + esc(i.sarze) : ''}${i.dmt ? ' · DMT ' + fmtD(i.dmt) + ' ' + i.dmt.slice(0, 4) : ''}</div></div>
+          ${open ? `<input class="pv-ks" data-n="${n}" inputmode="numeric" value="${i.ks}" style="width:74px;font:700 18px Arial;padding:8px;border:1px solid #e5d6c6;border-radius:8px;text-align:right">`
+            : `<b style="font-size:18px">${r.prevzato_ks.length && r.prevzato_ks[n] !== i.ks ? `<s class="s">${i.ks}</s> ${r.prevzato_ks[n]}` : i.ks} ks</b>`}</div>`).join('')}</div>
+      ${open ? `<div class="card"><div class="s">Spočítej kusy. Když sedí, jen potvrď. Když ne, přepiš počet — vedoucí dostanou upozornění.</div>
+          <textarea id="pv-x" rows="1" placeholder="Poznámka (nepovinné)"></textarea>
+          <button class="big b-z" id="pv-go">✅ Převzato</button><div id="pv-m"></div></div>` : ''}
+      <button class="big b-l" id="pv-t">🖨 Lístek znovu</button>
+      ${open && (r.kdo === ME.jmeno || st.vedouci) ? '<button class="big b-l" id="pv-z">↩ Zrušit předávku</button>' : ''}
+      <button class="big b-l" onclick="go('prevzit')">📷 Další lístek</button>`;
+    $('#pv-t').onclick = () => tisk(r.id);
+    const z = $('#pv-z'); if (z) z.onclick = async () => { if (!confirm('Opravdu zrušit předávku ' + r.id + '? (např. špatně zadaná)')) return; try { await api('predavka/' + r.id + '/zrusit', {}); drawPrevzit(r.id); } catch (e) { alert(e.message); } };
+    const g = $('#pv-go');
+    if (g) {
+      const upd = () => { const diff = [...document.querySelectorAll('.pv-ks')].some(x => String(+x.value) !== String(r.polozky[+x.dataset.n].ks));
+        g.textContent = diff ? '⚠️ Převzato — počet nesedí' : '✅ Převzato'; g.className = 'big ' + (diff ? 'b-h' : 'b-z'); };
+      document.querySelectorAll('.pv-ks').forEach(x => x.oninput = upd);
+      g.onclick = async () => {
+        g.disabled = true;
+        try { await api('predavka/' + r.id + '/prevzit', {ks: [...document.querySelectorAll('.pv-ks')].map(x => x.value), pozn: $('#pv-x').value}); stav(true); drawPrevzit(r.id); }
+        catch (e) { g.disabled = false; say($('#pv-m'), e.message, true); }
+      };
+    }
+  }
+  async function drawPrevzitScan() {
+    title('📥 Převzít bednu');
+    box().innerHTML = css + `<div class="card"><div class="h">Naskenuj lístek na bedně</div>
+      <label class="big b-h" style="display:block;text-align:center;cursor:pointer">📷 Vyfotit QR na lístku<input id="ps-f" type="file" accept="image/*" capture="environment" hidden></label>
+      <div class="ask"><input id="ps-q" placeholder="nebo opiš číslo, např. P261129-03" autocapitalize="characters" autocomplete="off"><button id="ps-go">→</button></div>
+      <div class="s">Fotoaparát telefonu QR přečte i sám — otevře rovnou tuhle obrazovku.</div></div><div id="ps-l"></div>`;
+    const openId = t => { const m = String(t || '').toUpperCase().match(/P\d{6}-\d{2,3}/); if (!m) return alert('Tohle není předávací lístek.'); go('prevzit/' + m[0]); };
+    $('#ps-go').onclick = () => openId($('#ps-q').value);
+    $('#ps-q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); openId($('#ps-q').value); } });
+    $('#ps-f').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      try { const t = await decode(f); t ? openId(t) : alert('QR na fotce nevidím — zkus blíž a ostře, nebo opiš číslo.'); } catch (x) { alert('Fotku se nepodařilo přečíst.'); } };
+    const st = await stav(true);
+    try {
+      const l = (await api('predavky')).filter(p => p.stav === 'predano' && (st.mista || []).includes(p.kam));
+      $('#ps-l').innerHTML = l.length ? '<h2 class="sek">Čeká na převzetí u nás</h2>' + l.map(pCard).join('') : '';
+      bindP();
+    } catch (e) {}
+  }
+  const pCard = p => `<div class="card click" data-p="${esc(p.id)}" style="border-left:4px solid ${p.stav === 'predano' ? '#f7ab31' : p.stav === 'rozdil' ? '#da1668' : '#6fa044'}">
+    <div class="h">${esc(p.odkud_nazev)} → ${esc(p.kam_nazev)} <span class="s" style="font-weight:400">· ${esc(p.id)}</span></div>
+    <div class="s">${p.karta_nazev ? '📦 ' + esc(p.karta_nazev) : '🛒 e-shop / zásoba'} · ${p.polozky.map(gtxt).slice(0, 3).join(', ')}${p.polozky.length > 3 ? '…' : ''}</div>
+    <div class="s">${PST[p.stav] || p.stav} · ${esc(p.kdo)} ${fmtD(p.cas)} ${p.cas.slice(11, 16)}${p.prevzal && p.stav !== 'predano' ? ' → ' + esc(p.prevzal) + ' ' + p.prevzato.slice(11, 16) : ''}</div></div>`;
+  const bindP = () => document.querySelectorAll('[data-p]').forEach(c => c.onclick = () => go('prevzit/' + c.dataset.p));
+  async function drawPredavky() {
+    title('📋 Předávky');
+    box().innerHTML = '<div class="card"><div class="s">Načítám…</div></div>';
+    let l = []; try { l = await api('predavky?dni=3'); } catch (e) { box().innerHTML = `<div class="card"><div class="s">${esc(e.message)}</div></div>`; return; }
+    const ceka = l.filter(p => p.stav === 'predano'), ost = l.filter(p => p.stav !== 'predano');
+    box().innerHTML = css + `<div class="row2"><button class="big b-h" onclick="go('predat')">📤 Předat</button><button class="big b-z" onclick="go('prevzit')">📥 Převzít</button></div>
+      <h2 class="sek">⏳ Čeká na převzetí (${ceka.length})</h2>${ceka.map(pCard).join('') || '<div class="card"><div class="s">Nic nečeká 👍</div></div>'}
+      ${ost.length ? `<h2 class="sek">Poslední 3 dny</h2>${ost.map(pCard).join('')}` : ''}`;
+    bindP();
+  }
+
   // ── offline banner: writes waiting on the phone (service worker queue) ──
   function offBar(n) {
     let b = document.getElementById('nw-off');
@@ -285,12 +443,16 @@
   }
 
   // ── entry points for aplikace.html ──
-  const routes = {problem: drawProblem, problemy: drawProblemy, foto: drawFoto, volno: drawVolno, zadosti: drawZadosti, vykaz: () => drawVykaz(), sarze: () => drawSarze(), ukol: drawUkol};
+  const routes = {problem: drawProblem, problemy: drawProblemy, foto: drawFoto, volno: drawVolno, zadosti: drawZadosti, vykaz: () => drawVykaz(), sarze: () => drawSarze(), ukol: drawUkol,
+    predat: () => drawPredat(), prevzit: id => drawPrevzit(id), predavky: () => drawPredavky()};
   function more() {
     if (!ON) return '';
     const it = (r, i, n, p) => `<div class="it" onclick="go('${r}')"><span class="i">${i}</span><div><div class="n">${n}</div><div class="p">${p}</div></div></div>`;
     if (brig()) return it('vykaz', '🧾', 'Můj výkaz', 'hodiny za měsíc, potvrzení');
-    return it('problem', '⚠️', 'Nahlásit problém', 'chybí surovina, obal, štítek… + fotka')
+    return it('predat', '📤', 'Předat bednu', 'balírna → dárkovna → expediční sklad — lístek s QR')
+      + it('prevzit', '📥', 'Převzít bednu', 'naskenuj lístek, potvrď kusy')
+      + it('predavky', '📋', 'Předávky', 'co čeká na převzetí, co je převzaté')
+      + it('problem', '⚠️', 'Nahlásit problém', 'chybí surovina, obal, štítek… + fotka')
       + it('foto', '📸', 'Foto hotové zakázky', 'před expedicí — uloží se na kartu')
       + it('volno', '🌴', 'Žádost o volno', 'dovolená, lékař — schválení a kalendář')
       + it('vykaz', '🧾', 'Můj výkaz', 'hodiny za měsíc, potvrzení')
@@ -302,7 +464,8 @@
     if (brig()) { el.innerHTML = ''; return; }
     const st = await stav(true);
     const b = (r, t, n) => `<button class="big ${n ? 'b-h' : 'b-l'}" style="flex:1;min-width:46%;margin:0" onclick="go('${r}')">${t}${n ? ' (' + n + ')' : ''}</button>`;
-    el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${b('problem', '⚠️ Nahlásit problém')}${b('foto', '📸 Foto zakázky')}
+    el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${b('predat', '📤 Předat bednu')}${b(st.predavky ? 'predavky' : 'prevzit', '📥 Převzít', st.predavky)}
+      ${b('problem', '⚠️ Nahlásit problém')}${b('foto', '📸 Foto zakázky')}
       ${st.vedouci ? b('problemy', '📋 Hlášení', st.problemy) : ''}${st.schvaluje ? b('zadosti', '🌴 Žádosti', st.zadosti) : b('volno', '🌴 Volno')}
       ${role() === 'admin' ? b('ukol', '🎤 Úkol pro mě') : ''}</div>`;
   }
