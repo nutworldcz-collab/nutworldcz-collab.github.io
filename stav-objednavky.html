@@ -84,6 +84,7 @@ details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); fon
     vychystano: ['📮', 'Vychystáno', 'grn'], zabaleno: ['📦', 'Zabaleno', 'grn'], uzavreno: ['✔', 'Vyřízeno', 'grn']};
   const chip = st => { const c = CH[st] || ['', st, 'brn']; return `<span class="chip ${c[2]}">${c[0]} ${esc(c[1])}</span>`; };
   const R = {ok: '✅ na dílně je', poslat_dofas: '→ poslat dofas', dofas: '→ dofas u skladníka', nakoupit: '→ NAKOUPIT', dochazi: '→ na dílně dochází, doplnit'};
+  const ZN = {EXPEDICNI: 'expediční sklad', EXPEDICE: 'expedice', BALIRNA: 'balírna', DARKOVNA: 'dárkovna', SKLAD: 'sklad'};
   const n0 = x => fmt(x, 0);
   const kg = (v, mj) => fmt(v, mj === 'kg' ? 2 : 0) + ' ' + mj;
   const kdo = L => (L || []).map(u => `<div class="kdo">👷 <b>${esc(u.osoba)}</b> · ${esc(u.ukon)} · ${esc(u.stav_text)} <span class="muted">(${n0(u.ks_hotovo)} / ${n0(u.ks)} ks celkem)</span></div>`).join('');
@@ -106,7 +107,7 @@ details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); fon
   function drawObj(o) {
     const radky = o.radky.map(x => `<div class="it ${esc(x.stav)}">
       <div class="h"><b>${esc(x.nazev)}</b><span class="ks"><span class="${x.pripraveno >= x.ks ? 'ok' : ''}">${n0(x.pripraveno)}</span> / ${n0(x.ks)} ks</span></div>
-      <div class="r2">${chip(x.stav)}${x.mista && x.mista.length ? ` <span class="muted">📍 ${x.mista.map(esc).join(', ')}</span>` : ''}<span class="muted kod">${esc(x.kod)}</span></div>
+      <div class="r2">${chip(x.stav)}${x.mista && x.mista.length ? ` <span class="muted">📍 ${x.mista.map(m => esc(ZN[m] || m)).join(', ')}</span>` : ''}<span class="muted kod">${esc(x.kod)}</span></div>
       ${kdo(x.kdo)}${proc(x)}${detail(x)}${x.nezname && x.nezname.length ? `<div class="err">${x.nezname.map(esc).join('<br>')}</div>` : ''}</div>`).join('');
     $('out').innerHTML = `<div class="box head">
         <div class="hrow"><h2>${o.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${esc(o.cislo)}</h2>${chip(o.stav)}</div>
