@@ -1017,6 +1017,8 @@ function predatBadge(row, code, qty) {
   a.title = 'Sáčky jsou naplněné — předat do dárkovny (tam uvidí, že na dárek mají komponenty)';
   // 📤 = a hand-over of the staff app (lístek s QR → dárkovna převezme v aplikaci → sáčky se připíšou k dárkům), Jan 2026-11-29
   a.onclick = async e => { e.preventDefault(); e.stopPropagation();
+    // bags with today's gifts go through the Hotovo window (multi-kind boxes = KOMPLET label, Jan 2026-11-30)
+    if (row.querySelector('.ing-src-row')) return hotovoOkno(row);
     const ks = prompt(`${nm}\nKolik sáčků předáváš do dárkovny?\n(vznikne předávka s lístkem; dárkovna ji převezme v aplikaci)`, qty); if (ks === null || !(+ks)) return;
     const gm = nm.match(/(\d+)\s*g\b/i), kg = nm.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
     const gram = kg ? Math.round(parseFloat(kg[1].replace(',', '.')) * 1000) : gm ? +gm[1] : '';
@@ -1340,6 +1342,7 @@ async function hotovoOkno(row) {
     isBag && key.includes('/') ? fetch('/api/sklad/darky_se_sackem?key=' + encodeURIComponent(key), {credentials: 'same-origin'}).then(r => r.json()).then(j => j.darky || []).catch(() => []) : [],
   ]);
   const dnes = p.nalezeno && String(p.cas || '').slice(0, 10) === TODAY;
+  const PRIPR = [];
   const dmt = d => d ? d.split('-').reverse().map(x => +x).join('. ') : '<span style="color:#b91c1c;font-size:15px">neznámé — u surovin ve skladu chybí DMT</span>';
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;inset:0;background:rgba(40,20,5,.5);z-index:9998;display:flex;align-items:center;justify-content:center;padding:12px';
@@ -1354,15 +1357,20 @@ async function hotovoOkno(row) {
     nazev: ((r.querySelector('.ing-src-name') || {}).textContent || '').trim(), kod: ((r.querySelector('.ing-src-code') || {}).textContent || '').trim()})).filter(x => x.kod && x.ks);
   const poz = kod => { const x = D.find(d => d.kod === kod || d.kod === kod.replace(/^SKX/i, '')); return x && !x.rollup ? x.pozice.join('+') + '/' + x.n : ''; };
   src.forEach(x => x.pozice = poz(x.kod));
+  // 🎁 a box of several kinds: bags wait in balírna as „připraveno“, ONE label KOMPLET when every kind is there (Jan 2026-11-30)
+  src.forEach(x => { const d = D.find(g => g.kod === x.kod || g.kod === x.kod.replace(/^SKX/i, '')); x.kombi = !!(d && d.n > 1 && !d.rollup); });
+  await Promise.all(src.filter(x => x.kombi).map(async x => {
+    x.st = await fetch('/api/appka/pripraveno?darek=' + encodeURIComponent(x.kod), {credentials: 'same-origin'}).then(r => r.ok ? r.json() : null).catch(() => null); }));
+  const stTxt = st => st ? `📦 krabička z ${st.druhu} druhů · připraveno <b>${st.hotovo_druhu}/${st.druhu}</b>${st.chybi.length ? ' · chybí: ' + h(st.chybi.join(', ')) : ''}` : '';
   const darky = isBag ? (src.length ? `<div style="font-size:13px;font-weight:700;color:#5c381f;margin-top:10px">🎁 Do dárků (dnešní objednávky):</div>` + src.map(x => `
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #efe5da;padding:7px 0">
         <div style="flex:1;min-width:180px"><span style="font-family:'Exo 2',sans-serif;font-size:20px;font-weight:800;color:#2d5a1b">${x.ks}×</span>
           ${x.pozice ? `<span style="font-family:'Exo 2',sans-serif;font-size:20px;font-weight:800;color:#da1668">${h(x.pozice)}</span> z` : 'do'} kód: <b style="font-size:16px">${h(x.kod)}</b><br>
-          <span style="font-size:12.5px;color:#83502e">${h(x.nazev)}</span></div>
+          <span style="font-size:12.5px;color:#83502e">${h(x.nazev)}</span>${x.kombi ? `<div style="font-size:12px;color:#5c381f;margin-top:2px">${stTxt(x.st)}</div>` : ''}</div>
         <a target="_blank" href="/api/sklad/stitek_sacku?key=${encodeURIComponent(key)}&darek=${encodeURIComponent(x.kod)}${dnes ? '&sarze=' + encodeURIComponent(p.sarze || '') + (p.dmt ? '&dmt=' + encodeURIComponent(p.dmt) : '') : ''}" style="${LOT_BTN}background:#2d5a1b;color:#fff;padding:7px 11px">🏷 CZ</a>
         <a target="_blank" href="/api/sklad/stitek_sacku?key=${encodeURIComponent(key)}&darek=${encodeURIComponent(x.kod)}${dnes ? '&sarze=' + encodeURIComponent(p.sarze || '') + (p.dmt ? '&dmt=' + encodeURIComponent(p.dmt) : '') : ''}&jazyk=sk" style="${LOT_BTN}background:#83502e;color:#fff;padding:7px 11px">🏷 SK</a></div>`).join('')
-      + `<button id="ho-predat" style="${LOT_BTN}background:#da1668;color:#fff;border:0;cursor:pointer;width:100%;margin-top:10px">📤 Předat do dárkovny + 🖨 štítek</button>
-         <div style="font-size:12px;color:#a07850;margin-top:4px">Štítek 45×20 s QR vyjede sám na Zebře v balírně (za každý dárek jeden). Dárkovna ho načte a uvidí sáčky, šarži a do kterých dárků patří.</div>`
+      + `<div id="ho-vysledek"></div><button id="ho-predat" style="${LOT_BTN}background:#da1668;color:#fff;border:0;cursor:pointer;width:100%;margin-top:10px">📤 Předat do dárkovny + 🖨 štítek</button>
+         <div style="font-size:12px;color:#a07850;margin-top:4px">${src.some(x => x.kombi) ? 'Krabička z více druhů: sáčky se zapíšou jako připravené (zůstávají u vás) a <b>jeden štítek KOMPLET</b> vyjede, až budou všechny druhy. ' : ''}${src.some(x => !x.kombi) ? 'Dárek z jednoho druhu: štítek vyjede hned. ' : ''}Tiskne Zebra v balírně (45×20).</div>`
       : `<div style="font-size:12.5px;color:#a07850;margin-top:8px">U řádku nejsou dnešní dárky — sáček předáš tlačítkem 📤 do dárkovny.</div>`) : '';
   box.innerHTML = `<div style="background:#fff;color:#2a1a0e;color-scheme:light;border-radius:14px;padding:16px 18px;max-width:520px;width:100%;max-height:88vh;overflow:auto;font-family:'Source Sans 3',Arial">
     <div style="font-family:'Exo 2',sans-serif;font-size:18px;font-weight:800;color:#2d5a1b">✅ Hotovo · ${qty} ks</div>
@@ -1378,18 +1386,40 @@ async function hotovoOkno(row) {
   document.body.appendChild(box);
   box.onclick = async e => {
     if (e.target === box || e.target.id === 'ho-x') return box.remove();
-    if (e.target.id === 'ho-zpet') { box.remove(); if (doneSet.has(key)) toggleDone(key); return; }
+    if (e.target.id === 'ho-zpet') {          // also take back bags recorded as „připraveno“ (only if no box set used them yet)
+      for (const id of PRIPR.splice(0)) { try { await skPost('/api/appka/pripraveno/' + id + '/zrusit', {}); } catch (err) { alert(err.message); } }
+      box.remove(); if (doneSet.has(key)) toggleDone(key); return; }
     if (e.target.id === 'ho-predat') {
       const gm = nm.match(/(\d+)\s*g\b/i), kg = nm.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
       const gram = kg ? Math.round(parseFloat(kg[1].replace(',', '.')) * 1000) : gm ? +gm[1] : '';
-      const zaklad = nm.replace(/\s*\d+(?:[.,]\d+)?\s*(g|kg)\b.*$/i, '');
+      const zaklad = nm.replace(/\s*\d+(?:[.,]\d+)?\s*(g|kg)\b.*$/i, ''), kod = key.split('/')[0];
+      const sarze = dnes ? p.sarze : '', dmtV = dnes ? p.dmt : '', out = [];
       e.target.disabled = true; e.target.textContent = '⏳ Předávám…';
-      try {
-        const j = await skPost('/api/appka/predavka', {odkud: 'BALIRNA', kam: 'DARKOVNA', bedny: 1, den: activeDate === 'all' ? '' : activeDate, tisk: 'BALIRNA',
-          polozky: src.map(x => ({kod: key.split('/')[0], nazev: zaklad, gram, ks: x.ks, sarze: dnes ? p.sarze : '', dmt: dnes ? p.dmt : '',
-            darek: x.kod, darek_nazev: x.nazev, pozice: x.pozice}))});
-        box.remove(); dkBadgesRefresh(); tiskInfo(j, src.length);
-      } catch (err) { e.target.disabled = false; e.target.textContent = '📤 Předat do dárkovny + 🖨 štítek'; alert('Předávka se nepovedla: ' + err.message); }
+      for (const x of src) {
+        try {
+          if (x.kombi) {
+            const j = await skPost('/api/appka/pripraveno', {darek: x.kod, darek_nazev: x.nazev, kod, gram, nazev: zaklad, ks: x.ks, sarze, dmt: dmtV});
+            PRIPR.push(j.id);
+            (j.doplneni || []).forEach(d => out.push(`🖨 <b>DOPLNĚNÍ ${h(x.kod)}</b> ${d.ks}× k lístku ${h(d.k)} — štítek se tiskne`));
+            if (j.komplet) out.push(`🖨 <b>KOMPLET ${h(x.kod)} ×${j.komplet.komplet.krabic}</b> — štítek se tiskne (${h(j.komplet.id)})`);
+            const st = j.stav;
+            if (st.hotovo_druhu || st.pripraveno.some(q => q.ks)) out.push(`📝 ${h(x.kod)}: připraveno ${st.hotovo_druhu}/${st.druhu} druhů${st.chybi.length ? ' · chybí ' + h(st.chybi.join(', ')) : ''}
+              <button data-neu="${h(x.kod)}" style="${LOT_BTN}background:#fff;color:#b45309;border:1.5px solid #f7ab31;cursor:pointer;padding:5px 10px;font-size:13px">🖨 Tisknout i neúplné</button>`);
+          } else {
+            const j = await skPost('/api/appka/predavka', {odkud: 'BALIRNA', kam: 'DARKOVNA', bedny: 1, den: activeDate === 'all' ? '' : activeDate, tisk: 'BALIRNA',
+              polozky: [{kod, nazev: zaklad, gram, ks: x.ks, sarze, dmt: dmtV, darek: x.kod, darek_nazev: x.nazev, pozice: x.pozice}]});
+            out.push(`🖨 <b>${h(x.kod)}</b> ${x.ks}× — štítek se tiskne (${h(j.id)})`);
+          }
+        } catch (err) { out.push(`<span style="color:#b91c1c">⚠️ ${h(x.kod)}: ${h(err.message)}</span>`); }
+      }
+      e.target.remove(); dkBadgesRefresh();
+      box.querySelector('#ho-vysledek').innerHTML = `<div style="border:2px solid #2d5a1b;border-radius:10px;padding:8px 12px;margin-top:10px;background:#f3faef;font-size:14px;line-height:1.7">${out.join('<br>')}</div>`;
+      return;
+    }
+    if (e.target.dataset && e.target.dataset.neu) {
+      const b = e.target; b.disabled = true;
+      try { const j = await skPost('/api/appka/pripraveno/neuplne', {darek: b.dataset.neu}); b.outerHTML = `<b style="color:#b45309">🖨 NEÚPLNÉ — štítek se tiskne (${h(j.id)})</b>`; }
+      catch (err) { b.disabled = false; alert(err.message); }
       return;
     }
     if (e.target.id === 'ho-zapis') {
