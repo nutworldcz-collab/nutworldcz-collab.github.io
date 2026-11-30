@@ -447,8 +447,29 @@
     setTimeout(flush, 3000);
   }
 
+  // ── 🎁 Čeká na komplet / sběrná bedna (QR /K/<dárek>, Jan 2026-11-30): what a multi-kind gift box still misses ──
+  async function drawKomplet(darek) {
+    title('🎁 Čeká na komplet');
+    box().innerHTML = '<div class="card"><div class="s">Načítám…</div></div>';
+    let L;
+    try { L = darek ? [await api('pripraveno?darek=' + encodeURIComponent(darek))] : await api('pripraveno/prehled'); }
+    catch (e) { box().innerHTML = `<div class="card"><div class="s">${esc(e.message)}</div></div>`; return; }
+    const kartu = x => `<div class="card" style="border-left:4px solid ${x.chybi.length ? '#f7ab31' : '#6fa044'}">
+        <div class="h">${esc(x.darek)} · ${x.hotovo_druhu}/${x.druhu} druhů</div><div class="s">${esc(x.nazev)}</div>
+        ${x.pripraveno.map(q => `<div class="s" style="margin-top:4px">${q.ks >= q.na_krabicku ? '✅' : '⏳'} ${esc(q.nazev)} — <b>${q.ks}</b> sáčků</div>`).join('')}
+        ${x.chybi.length ? `<div class="s" style="margin-top:6px;color:#b45309;font-weight:700">Chybí: ${esc(x.chybi.join(', '))}</div>` : ''}
+        ${x.od ? `<div class="s">Leží od ${fmtD(x.od)} ${x.od.slice(11, 16)}</div>` : ''}
+        ${x.sacku && x.chybi.length ? `<button class="big b-l" data-neu="${esc(x.darek)}">🖨 Tisknout i neúplné</button>` : ''}</div>`;
+    box().innerHTML = css + (L.filter(x => x.sacku).map(kartu).join('') || '<div class="card"><div class="s">Nic nečeká — všechny krabičky jsou kompletní 👍</div></div>')
+      + (darek ? `<button class="big b-l" onclick="go('komplet')">🎁 Vše, co čeká na komplet</button>` : '');
+    box().querySelectorAll('[data-neu]').forEach(b => b.onclick = async () => {
+      if (!confirm('Poslat do dárkovny i neúplné? Na štítku bude, co chybí; dodělaný druh pak vyjede jako DOPLNĚNÍ.')) return;
+      b.disabled = true; try { const r = await api('pripraveno/neuplne', {darek: b.dataset.neu}); b.outerHTML = `<div class="s" style="font-weight:700;color:#4a7c2f">🖨 NEÚPLNÉ — štítek se tiskne (${esc(r.id)})</div>`; }
+      catch (e) { b.disabled = false; alert(e.message); } });
+  }
+
   // ── entry points for aplikace.html ──
-  const routes = {problem: drawProblem, problemy: drawProblemy, foto: drawFoto, volno: drawVolno, zadosti: drawZadosti, vykaz: () => drawVykaz(), sarze: () => drawSarze(), ukol: drawUkol,
+  const routes = {komplet: darek => drawKomplet(darek), problem: drawProblem, problemy: drawProblemy, foto: drawFoto, volno: drawVolno, zadosti: drawZadosti, vykaz: () => drawVykaz(), sarze: () => drawSarze(), ukol: drawUkol,
     predat: () => drawPredat(), prevzit: id => drawPrevzit(id), predavky: () => drawPredavky()};
   // extensions (appka-plus.js, sklad-appka.js): APPKA.add({routes, more(it, st), home(b, st)}) — their tiles join Více / Domů
   const EXT = [];
@@ -461,6 +482,7 @@
     if (brig()) return it('vykaz', '🧾', 'Můj výkaz', 'hodiny za měsíc, potvrzení') + extMore(it, ST || {});
     return extMore(it, ST || {}) + it('predat', '📤', 'Předat bednu', 'balírna → dárkovna → expediční sklad — lístek s QR')
       + it('prevzit', '📥', 'Převzít bednu', 'naskenuj lístek, potvrď kusy')
+      + it('komplet', '🎁', 'Čeká na komplet', 'krabičky z více druhů — co je hotové a co chybí')
       + it('predavky', '📋', 'Předávky', 'co čeká na převzetí, co je převzaté')
       + it('problem', '⚠️', 'Nahlásit problém', 'chybí surovina, obal, štítek… + fotka')
       + it('foto', '📸', 'Foto hotové zakázky', 'před expedicí — uloží se na kartu')

@@ -362,6 +362,9 @@ body.nh-trzby .nh-trz { display: flex !important; }
 .product-row.nh-sk-only { box-shadow: inset 4px 0 0 #0b4ea2; background: rgba(11,78,162,.06); }
 .nh-sk-banner { background: #0b4ea2; color: #fff; font: 800 14px 'Exo 2', sans-serif; letter-spacing: .5px; padding: 8px max(20px, env(safe-area-inset-left, 0px)); }
 #tab-sk .variant-header { box-shadow: inset 0 -2px 0 rgba(11,78,162,.35); }
+
+.nh-kp { display: inline-block; margin-left: 6px; background: #f7ab31; color: #3e2c1c; font-size: 11px; font-weight: 800; border-radius: 10px; padding: 1px 8px; white-space: nowrap; text-decoration: none; animation: nhkp 1.6s ease-in-out 3; }
+@keyframes nhkp { 50% { box-shadow: 0 0 0 4px rgba(247,171,49,.35); } }
 </style>
 </head>
 <body>
@@ -382,6 +385,7 @@ body.nh-trzby .nh-trz { display: flex !important; }
   <button class="view-btn" id="btn-dofas" onclick="dofasDen()" hidden title="Suroviny na balírnu pro celý den (nebo vybraný den) — které pytle vydat">🥜 Dofas na den</button>
   <button class="view-btn" id="btn-archiv-df" onclick="NWDofas.archiv()" hidden title="Všechny dofasy, vrácení, převody a opravy — kdo, kdy, co, šarže">📜 Archiv dofasů</button>
   <button class="view-btn" id="btn-dilna" onclick="NWDofas.dilna('BALIRNA')" hidden title="Co u nás na balírně / v dárkovně leží (zbylo po výrobě) — než pošleš dofas">📦 Sklad balírny</button>
+  <a class="view-btn" id="btn-komplet" href="/aplikace.html#/komplet" target="_blank" hidden title="Krabičky z více druhů: co leží v balírně, co chybí do kompletu" style="text-decoration:none">🎁 Čeká na komplet</a>
   <a class="view-btn" id="btn-stavobj" href="/stav-objednavky.html" hidden title="Zadej číslo objednávky → na co čeká (hotové, balírna, dárkovna, dofas, surovina)" style="text-decoration:none">🔎 Stav objednávky</a>
   </div></details>
 </div>
@@ -837,6 +841,7 @@ function renderCurrentView(shopKey) {
   if (activeView === 'druh') renderSections(shopKey);
   else renderProcessView(shopKey);
   skladBadges(shopKey);
+  kompletBadges();
   if (shopKey === 'sk') renderCurrentView('cs');
 }
 
@@ -1330,6 +1335,32 @@ function nhProgres() {
 }
 /* ── ✅ Hotovo window (Jan 2026-11-30: „udělám 1/4 z krabičky 4×80 a vyjede kód šarže, jaké krabičky je to součást“):
    lot + DMT of today's production (or write the production → new lot) and the gifts this bag belongs to („1/4 z kód …“). ── */
+/* ⚡ „do kompletu chybí“ (Jan 2026-11-30): a bag kind that is the missing piece of a gift box waiting in balírna gets
+   a badge — make it first, it closes the boxes. Data: /api/appka/pripraveno/prehled (refreshed every minute). */
+let KP = null;
+async function kompletNacti() {
+  if (!SKLAD_ON) return;
+  try { const r = await fetch('/api/appka/pripraveno/prehled', {credentials: 'same-origin', cache: 'no-store'}); if (r.ok) KP = await r.json(); } catch (e) {}
+  const b = document.getElementById('btn-komplet');
+  if (b && Array.isArray(KP)) { b.hidden = false; b.textContent = `🎁 Čeká na komplet${KP.length ? ' (' + KP.length + ')' : ''}`; }
+  kompletBadges();
+}
+function kompletBadges() {
+  if (!Array.isArray(KP)) return;
+  document.querySelectorAll('.nh-kp').forEach(x => x.remove());
+  if (!KP.length) return;
+  document.querySelectorAll('.product-row[data-code]').forEach(row => {
+    const key = row.dataset.vref || row.dataset.code;
+    const darky = [...row.querySelectorAll('.ing-src-code')].map(x => x.textContent.trim().replace(/^SKX/i, ''));
+    KP.filter(x => x.chybi_kody.includes(key) && darky.includes(x.darek)).forEach(x => {
+      const b = document.createElement('a'); b.className = 'nh-kp'; b.href = '/aplikace.html#/komplet/' + encodeURIComponent(x.darek); b.target = '_blank';
+      b.title = `V balírně leží ${x.sacku} sáčků pro ${x.darek}, chybí: ${x.chybi.join(', ')}`;
+      b.textContent = `⚡ uzavře ${x.darek} (${x.hotovo_druhu}/${x.druhu})`; b.onclick = e => e.stopPropagation();
+      (row.querySelector('.prod-name') || row).appendChild(b);
+    });
+  });
+}
+setInterval(() => { if (!document.hidden) kompletNacti(); }, 60000);
 // 🖨 the slip goes straight to the Zebra in balírna (45×20, print helper in the company) — Jan 2026-11-30
 function tiskInfo(j, n) {
   const t = document.createElement('div');
@@ -1410,6 +1441,7 @@ async function hotovoOkno(row) {
             const j = await skPost('/api/appka/pripraveno', {darek: x.kod, darek_nazev: x.nazev, kod, gram, nazev: zaklad, ks: x.ks, sarze, dmt: dmtV});
             PRIPR.push(j.id);
             (j.doplneni || []).forEach(d => out.push(`🖨 <b>DOPLNĚNÍ ${h(x.kod)}</b> ${d.ks}× k lístku ${h(d.k)} — štítek se tiskne`));
+            if (j.sberna) out.push(`📦 <b>SBĚRNÁ BEDNA ${h(x.kod)}</b> — štítek se tiskne, dávejte do ní všechny druhy této krabičky`);
             if (j.komplet) out.push(`🖨 <b>KOMPLET ${h(x.kod)} ×${j.komplet.komplet.krabic}</b> — štítek se tiskne (${h(j.komplet.id)})`);
             const st = j.stav;
             if (st.hotovo_druhu || st.pripraveno.some(q => q.ks)) out.push(`📝 ${h(x.kod)}: připraveno ${st.hotovo_druhu}/${st.druhu} druhů${st.chybi.length ? ' · chybí ' + h(st.chybi.join(', ')) : ''}
@@ -1421,7 +1453,7 @@ async function hotovoOkno(row) {
           }
         } catch (err) { out.push(`<span style="color:#b91c1c">⚠️ ${h(x.kod)}: ${h(err.message)}</span>`); }
       }
-      e.target.remove(); dkBadgesRefresh();
+      e.target.remove(); dkBadgesRefresh(); kompletNacti();
       box.querySelector('#ho-vysledek').innerHTML = `<div style="border:2px solid #2d5a1b;border-radius:10px;padding:8px 12px;margin-top:10px;background:#f3faef;font-size:14px;line-height:1.7">${out.join('<br>')}</div>`;
       return;
     }
@@ -1854,7 +1886,7 @@ async function loadData() {
 
     document.getElementById('state-msg').hidden = true;
     loadDone(); syncDone();
-    vyrizenoStart();
+    vyrizenoStart(); kompletNacti();
     buildHeader();
     buildDatePills();
     renderSummary('cz');
