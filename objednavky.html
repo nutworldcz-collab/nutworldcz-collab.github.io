@@ -1351,8 +1351,8 @@ async function hotovoOkno(row) {
         <div style="flex:1;min-width:180px"><span style="font-family:'Exo 2',sans-serif;font-size:20px;font-weight:800;color:#2d5a1b">${x.ks}×</span>
           ${x.pozice ? `<span style="font-family:'Exo 2',sans-serif;font-size:20px;font-weight:800;color:#da1668">${h(x.pozice)}</span> z` : 'do'} kód: <b style="font-size:16px">${h(x.kod)}</b><br>
           <span style="font-size:12.5px;color:#83502e">${h(x.nazev)}</span></div>
-        <a target="_blank" href="/api/sklad/stitek_sacku?key=${encodeURIComponent(key)}&darek=${encodeURIComponent(x.kod)}" style="${LOT_BTN}background:#2d5a1b;color:#fff;padding:7px 11px">🏷 CZ</a>
-        <a target="_blank" href="/api/sklad/stitek_sacku?key=${encodeURIComponent(key)}&darek=${encodeURIComponent(x.kod)}&jazyk=sk" style="${LOT_BTN}background:#83502e;color:#fff;padding:7px 11px">🏷 SK</a></div>`).join('')
+        <a target="_blank" href="/api/sklad/stitek_sacku?key=${encodeURIComponent(key)}&darek=${encodeURIComponent(x.kod)}${dnes ? '&sarze=' + encodeURIComponent(p.sarze || '') + (p.dmt ? '&dmt=' + encodeURIComponent(p.dmt) : '') : ''}" style="${LOT_BTN}background:#2d5a1b;color:#fff;padding:7px 11px">🏷 CZ</a>
+        <a target="_blank" href="/api/sklad/stitek_sacku?key=${encodeURIComponent(key)}&darek=${encodeURIComponent(x.kod)}${dnes ? '&sarze=' + encodeURIComponent(p.sarze || '') + (p.dmt ? '&dmt=' + encodeURIComponent(p.dmt) : '') : ''}&jazyk=sk" style="${LOT_BTN}background:#83502e;color:#fff;padding:7px 11px">🏷 SK</a></div>`).join('')
       + `<button id="ho-predat" style="${LOT_BTN}background:#da1668;color:#fff;border:0;cursor:pointer;width:100%;margin-top:10px">📤 Předat do dárkovny + lístek s QR</button>
          <div style="font-size:12px;color:#a07850;margin-top:4px">Dárkovna lístek načte a uvidí sáčky, šarži a do kterých dárků patří.</div>`
       : `<div style="font-size:12.5px;color:#a07850;margin-top:8px">U řádku nejsou dnešní dárky — sáček předáš tlačítkem 📤 do dárkovny.</div>`) : '';
