@@ -47,6 +47,20 @@ body { font-family: 'Source Sans 3', Arial, sans-serif; background: var(--bg); c
 a { color: var(--brown); font-weight: 700; }
 .err { color: var(--nok); font-weight: 700; }
 .nahled { background: #fff3d6; color: #7a4f00; border-radius: 10px; padding: 8px 12px; font-size: 14px; margin-bottom: 10px; }
+.chip { display: inline-block; border-radius: 99px; padding: 3px 11px; font-size: 14px; font-weight: 800; white-space: nowrap; }
+.chip.red { background: #fde8e8; color: var(--nok); } .chip.amb { background: #fff3d6; color: #7a4f00; }
+.chip.brn { background: #f1e6da; color: var(--brown-dark); } .chip.grn { background: #e4f3e7; color: var(--ok); }
+.hrow { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.tot { display: flex; gap: 22px; margin-top: 10px; }
+.tot .big { font-family: 'Exo 2', sans-serif; font-size: 28px; font-weight: 800; color: var(--brown-dark); line-height: 1.1; }
+.ok { color: var(--ok); }
+.it .r2 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 5px; }
+.it .r2 .kod { margin-left: auto; font-size: 12px; }
+.it .ks .ok { color: var(--ok); }
+.kdo { font-size: 15px; margin-top: 5px; color: #3a2a1c; }
+.proc { font-size: 14px; margin-top: 5px; color: #7a2a10; font-weight: 600; }
+details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); font-weight: 700; font-size: 14px; }
+.st { font-size: 16px !important; }
 </style>
 </head>
 <body>
@@ -64,37 +78,58 @@ a { color: var(--brown); font-weight: 700; }
   const ft = t => t ? new Date(t).toLocaleString('cs-CZ', {day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
   const API = location.origin + '/api/sklad/';
   async function get(p) { const r = await fetch(API + p, {credentials: 'same-origin', cache: 'no-store'}); let j = {}; try { j = await r.json(); } catch (e) {} if (!r.ok || j.chyba) throw new Error(j.chyba || ('chyba ' + r.status)); return j; }
-  const W = {  // what one item waits for
-    surovina_chybi: '🛒 chybí surovina / obal — nakoupit', poslat_dofas: '🥜 balírna musí poslat dofas', dofas: '🥜 čeká na skladníka (dofas)',
-    balirna: '🏭 čeká na balírnu', darkovna: '🎁 čeká na dárkovnu', hotovo: '✅ hotové na skladě',
-    vychystano: '📮 vychystáno', zabaleno: '📦 zabaleno', uzavreno: '✔ vyřízeno'};
-  const R = {ok: '✅ na dílně je', poslat_dofas: '🥜 je ve skladu → poslat dofas', dofas: '🥜 dofas', nakoupit: '🛒 není → nakoupit', dochazi: '📦 na dílně dochází → doplnit'};
-
-  function potreba(rows) {
-    return rows.filter(r => r.stav !== 'ok' || r.druh === 'surovina').map(r => `<div>${r.druh === 'obal' ? '📦' : '🥜'} <b>${esc(r.nazev)}</b> ${fmt(r.potreba, r.mj === 'kg' ? 2 : 0)} ${esc(r.mj)}
-      — ${R[r.stav] || esc(r.stav)}${r.dofas ? ` <a href="/dofasy.html#${esc(r.dofas.id)}">${esc(r.dofas.id)}</a>${r.dofas.kdo ? ' (chystá ' + esc(r.dofas.kdo) + ')' : ''}` : ''}
-      <span class="muted">· na dílně ${fmt(r.na_dilne, r.mj === 'kg' ? 2 : 0)} · ve skladu ${fmt(r.ve_skladu, r.mj === 'kg' ? 1 : 0)}</span></div>`).join('');
+  // short chip per item state: icon, word, colour
+  const CH = {surovina_chybi: ['🛒', 'Nakoupit', 'red'], poslat_dofas: ['🥜', 'Poslat dofas', 'amb'], dofas: ['🥜', 'U skladníka', 'amb'],
+    balirna: ['🏭', 'Balírna', 'brn'], darkovna: ['🎁', 'Dárkovna', 'brn'], hotovo: ['✅', 'Hotové', 'grn'],
+    vychystano: ['📮', 'Vychystáno', 'grn'], zabaleno: ['📦', 'Zabaleno', 'grn'], uzavreno: ['✔', 'Vyřízeno', 'grn']};
+  const chip = st => { const c = CH[st] || ['', st, 'brn']; return `<span class="chip ${c[2]}">${c[0]} ${esc(c[1])}</span>`; };
+  const R = {ok: '✅ na dílně je', poslat_dofas: '→ poslat dofas', dofas: '→ dofas u skladníka', nakoupit: '→ NAKOUPIT', dochazi: '→ na dílně dochází, doplnit'};
+  const n0 = x => fmt(x, 0);
+  const kg = (v, mj) => fmt(v, mj === 'kg' ? 2 : 0) + ' ' + mj;
+  const kdo = L => (L || []).map(u => `<div class="kdo">👷 <b>${esc(u.osoba)}</b> · ${esc(u.ukon)} · ${esc(u.stav_text)} <span class="muted">(${n0(u.ks_hotovo)} / ${n0(u.ks)} ks celkem)</span></div>`).join('');
+  // one short line: what blocks this item (no packaging noise)
+  function proc(x) {
+    const bad = (x.potreba || []).filter(r => ['nakoupit', 'poslat_dofas', 'dofas'].includes(r.stav));
+    const sac = Object.keys(x.chybi_sacky || {}).map(k => ((x.sacky || []).find(s => s.key === k) || {}).nazev || k);
+    const parts = [];
+    if (sac.length) parts.push('sáčky ' + sac.join(', '));
+    bad.forEach(r => parts.push(`${r.nazev} ${kg(r.potreba, r.mj)} ${R[r.stav]}${r.dofas ? ' ' + r.dofas.id : ''}`));
+    return parts.length ? `<div class="proc">⚠️ ${parts.slice(0, 3).map(esc).join(' · ')}${parts.length > 3 ? ` <span class="muted">+${parts.length - 3}</span>` : ''}</div>` : '';
   }
+  function detail(x) {
+    const rows = (x.sacky || []).map(s => `<div>🛍 sáček <b>${esc(s.nazev)}</b>: v dárkovně ${n0(s.v_darkovne)} / potřeba ${n0(s.potreba)}</div>`)
+      .concat((x.potreba || []).map(r => `<div>${r.druh === 'obal' ? '📦' : '🥜'} <b>${esc(r.nazev)}</b> ${kg(r.potreba, r.mj)} ${R[r.stav] || esc(r.stav)}${r.dofas ? ` <a href="/dofasy.html#${esc(r.dofas.id)}">${esc(r.dofas.id)}</a>` : ''}
+        <span class="muted">· na dílně ${kg(r.na_dilne, r.mj)} · ve skladu ${fmt(r.ve_skladu, r.mj === 'kg' ? 1 : 0)}</span></div>`));
+    return rows.length ? `<details><summary>Podrobnosti</summary><div class="sub">${rows.join('')}</div></details>` : '';
+  }
+  function bar(h, c) { const p = c ? Math.min(100, Math.round(h / c * 100)) : 0; return `<div class="prog"><i style="width:${p}%"></i></div>`; }
   function drawObj(o) {
-    const pct = o.celkem ? Math.round(o.hotovo / o.celkem * 100) : 0;
-    const radky = o.radky.map(x => `<div class="it ${esc(x.stav)}"><div class="h"><b>${esc(x.nazev)}</b> <span class="muted">${esc(x.kod)}</span><span class="ks">× ${fmt(x.ks, 0)}</span></div>
-      <div class="w">${W[x.stav] || esc(x.stav)}${x.chybi > 0 && x.pripraveno > 0 ? ` <span class="muted">(${fmt(x.pripraveno, 0)} hotové, ${fmt(x.chybi, 0)} chybí)</span>` : ''}${x.mista && x.mista.length ? ` <span class="muted">· 📍 ${x.mista.map(esc).join(', ')}</span>` : ''}</div>
-      <div class="sub">${x.sacky ? x.sacky.map(s => `<div>🛍 sáček <b>${esc(s.nazev)}</b> — v dárkovně ${fmt(s.v_darkovne, 0)} / potřeba ${fmt(s.potreba, 0)}${s.v_darkovne >= s.potreba ? ' ✅' : ' → balírna'}</div>`).join('') : ''}
-        ${x.potreba ? potreba(x.potreba) : ''}${x.nezname && x.nezname.length ? `<div class="err">${x.nezname.map(esc).join('<br>')}</div>` : ''}</div></div>`).join('');
-    $('out').innerHTML = `<div class="box head"><h2>${o.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${esc(o.cislo)}</h2>
-        <div class="muted">vytvořena ${ft(o.vytvoreno)} · ${esc(o.stav_shoptet)} · ${o.zaplaceno ? 'zaplaceno' : o.dobirka ? 'dobírka' : 'nezaplaceno'} · ${esc(o.doprava)}</div>
+    const radky = o.radky.map(x => `<div class="it ${esc(x.stav)}">
+      <div class="h"><b>${esc(x.nazev)}</b><span class="ks"><span class="${x.pripraveno >= x.ks ? 'ok' : ''}">${n0(x.pripraveno)}</span> / ${n0(x.ks)} ks</span></div>
+      <div class="r2">${chip(x.stav)}${x.mista && x.mista.length ? ` <span class="muted">📍 ${x.mista.map(esc).join(', ')}</span>` : ''}<span class="muted kod">${esc(x.kod)}</span></div>
+      ${kdo(x.kdo)}${proc(x)}${detail(x)}${x.nezname && x.nezname.length ? `<div class="err">${x.nezname.map(esc).join('<br>')}</div>` : ''}</div>`).join('');
+    $('out').innerHTML = `<div class="box head">
+        <div class="hrow"><h2>${o.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${esc(o.cislo)}</h2>${chip(o.stav)}</div>
+        <div class="muted">${ft(o.vytvoreno)} · ${esc(o.stav_shoptet)} · ${o.zaplaceno ? 'zaplaceno' : o.dobirka ? 'dobírka' : 'nezaplaceno'} · ${esc(o.doprava)}</div>
+        <div class="tot"><div><div class="big"><span class="${o.ks_hotovo >= o.ks_celkem ? 'ok' : ''}">${n0(o.ks_hotovo)}</span> / ${n0(o.ks_celkem)} ks</div><div class="muted">hotovo kusů</div></div>
+          <div><div class="big">${o.hotovo} / ${o.celkem}</div><div class="muted">hotových položek</div></div></div>
+        ${bar(o.ks_hotovo, o.ks_celkem)}
         <div class="st ${esc(o.stav)}">${esc(o.stav_text)}</div>
-        <div class="muted" style="margin-top:6px">hotovo ${o.hotovo} z ${o.celkem} položek</div><div class="prog"><i style="width:${pct}%"></i></div>
         ${o.vychystano ? `<div class="muted" style="margin-top:6px">📮 vychystal ${esc(o.vychystano.kdo)} ${ft(o.vychystano.cas)}${o.vychystano.zabaleno ? ` · 📦 zabalil ${esc(o.vychystano.zabaleno.kdo)} ${ft(o.vychystano.zabaleno.cas)}` : ''}</div>` : ''}</div>
-      <div class="box"><b>Položky</b>${radky}</div>
+      <div class="box"><b>Položky</b> <span class="muted">— nahoře to, co objednávku drží</span>${radky}</div>
       ${o.kroky.length ? `<div class="box"><b>Co dál</b><ol class="kroky">${o.kroky.map(k => `<li>${esc(k)}</li>`).join('')}</ol></div>` : ''}
-      <div class="muted" style="text-align:center">objednávky z e-shopu načteny ${ft(o.data_cas)} · hotové kusy berou nejdřív starší objednávky</div>`;
+      <div class="muted" style="text-align:center">objednávky z e-shopu načteny ${ft(o.data_cas)} · hotové kusy dostávají nejdřív starší objednávky · 👷 = úkol ve výrobě</div>`;
   }
   function drawB2B(z) {
-    $('out').innerHTML = `<div class="box head"><h2>🏢 ${esc(z.nazev)}</h2><div class="muted">${esc(z.sloupec)}${z.url ? ` · <a href="${esc(z.url)}" target="_blank">karta zakázky</a>` : ''}</div>
-        <div class="st ${esc(z.stav)}">${esc(z.stav_text)}</div></div>
-      <div class="box"><b>Suroviny</b><div class="sub">${potreba(z.radky) || '<div class="muted">Bez surovin v rozpisu.</div>'}</div></div>
-      ${Object.keys(z.obaly).length ? `<div class="box"><b>Obaly</b><div class="sub">${Object.entries(z.obaly).map(([k, n]) => `<div>📦 ${esc(k)} × ${fmt(n, 0)}</div>`).join('')}</div></div>` : ''}`;
+    const rows = z.radky.map(r => `<div class="it ${r.stav === 'ok' ? 'hotovo' : r.stav === 'nakoupit' ? 'surovina_chybi' : 'dofas'}">
+      <div class="h"><b>${esc(r.nazev)}</b><span class="ks">${kg(r.potreba, r.mj)}</span></div>
+      <div class="r2">${chip(r.stav === 'ok' ? 'hotovo' : r.stav === 'nakoupit' ? 'surovina_chybi' : r.stav === 'dofas' ? 'dofas' : 'poslat_dofas')}
+        <span class="muted">na dílně ${kg(r.na_dilne, r.mj)} · ve skladu ${fmt(r.ve_skladu, 1)}</span></div></div>`).join('');
+    $('out').innerHTML = `<div class="box head"><div class="hrow"><h2>🏢 ${esc(z.nazev)}</h2>${chip(z.stav)}</div>
+        <div class="muted">${esc(z.sloupec)}${z.url ? ` · <a href="${esc(z.url)}" target="_blank">karta zakázky</a>` : ''}</div>
+        <div class="st ${esc(z.stav)}">${esc(z.stav_text)}</div>${kdo(z.kdo)}</div>
+      <div class="box"><b>Suroviny</b>${rows || '<div class="muted">Bez surovin v rozpisu.</div>'}</div>
+      ${Object.keys(z.obaly).length ? `<div class="box"><b>Obaly</b><div class="sub">${Object.entries(z.obaly).map(([k, n]) => `<div>📦 ${esc(k)} × ${n0(n)}</div>`).join('')}</div></div>` : ''}`;
   }
   async function hledej(q, extra = '') {
     if (!q && !extra) return;
