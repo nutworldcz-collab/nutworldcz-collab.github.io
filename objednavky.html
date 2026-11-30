@@ -356,6 +356,12 @@ body.nh-trzby .nh-trz { display: flex !important; }
   font: 700 11px 'Exo 2', sans-serif; cursor: pointer; white-space: nowrap; }
 .nh-cela:hover { border-color: var(--leaf); }
 .variant-header .variant-title { flex: 1; min-width: 0; }
+
+/* 🇸🇰 Slovensko výrazně (Jan 2026-11-30) — modrá slovenské vlajky jen tady */
+.nh-sk { display: inline-block; margin-left: 6px; background: #0b4ea2; color: #fff; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 1px 8px; white-space: nowrap; vertical-align: 1px; }
+.product-row.nh-sk-only { box-shadow: inset 4px 0 0 #0b4ea2; background: rgba(11,78,162,.06); }
+.nh-sk-banner { background: #0b4ea2; color: #fff; font: 800 14px 'Exo 2', sans-serif; letter-spacing: .5px; padding: 8px max(20px, env(safe-area-inset-left, 0px)); }
+#tab-sk .variant-header { box-shadow: inset 0 -2px 0 rgba(11,78,162,.35); }
 </style>
 </head>
 <body>
@@ -420,6 +426,7 @@ body.nh-trzby .nh-trz { display: flex !important; }
 </div>
 
 <div id="tab-sk" class="tab-content">
+  <div class="nh-sk-banner">🇸🇰 SLOVENSKÝ E-SHOP — štítky SK, ceny v €</div>
   <div class="shop-summary" id="sk-summary"></div>
   <div id="sk-badge" style="padding:6px max(20px,env(safe-area-inset-left,0px));background:var(--bg);border-bottom:1px solid var(--border);font-size:11px;color:var(--fg3);display:none;align-items:center;gap:6px"></div>
   <div id="sk-sections"></div>
@@ -790,7 +797,7 @@ function vuHtml(it, qty) {          // 📋 „🙋 Beru si“ + who is doing it
 const csKey = it => (it.is_gift ? 'G:' : 'P:') + String(vuKod(it) || '').replace(/^SKX/i, '').replace(/(\/\d+)G\b/i, '$1').toUpperCase();
 function buildCS() {
   const R = REPORT, cz = R.cz || {}, sk = R.sk || {};
-  const copy = it => ({...it, by_date: {...(it.by_date || {})}, _bd: undefined, cs_sk: 0});
+  const copy = it => ({...it, by_date: {...(it.by_date || {})}, _bd: undefined, cs_sk: 0, sk_bd: {}});
   const roz = (cz.rozklad || []).map(p => ({...p, groups: p.groups.map(g => ({...g, variants: g.variants.map(v => ({...v, items: v.items.map(copy)}))}))}));
   const map = new Map();
   roz.forEach(p => p.groups.forEach(g => g.variants.forEach(v => v.items.forEach(it => map.set(csKey(it), it)))));
@@ -798,13 +805,13 @@ function buildCS() {
   (sk.rozklad || []).forEach(p => p.groups.forEach(g => g.variants.forEach(v => v.items.forEach(it => {
     const t = map.get(csKey(it));
     if (t) {
-      for (const [d, q] of Object.entries(it.by_date || {})) t.by_date[d] = (t.by_date[d] || 0) + q;
+      for (const [d, q] of Object.entries(it.by_date || {})) { t.by_date[d] = (t.by_date[d] || 0) + q; t.sk_bd[d] = (t.sk_bd[d] || 0) + q; }
       t.qty += it.qty; t.cs_sk += it.qty;
     } else {
       const P = najdi(roz, 'parent', p.parent, () => ({...p, groups: []}));
       const G = najdi(P.groups, 'group', g.group, () => ({...g, variants: []}));
       const V = najdi(G.variants, 'variant', v.variant, () => ({...v, items: []}));
-      const n = {...copy(it), cs_sk: it.qty}; V.items.push(n); map.set(csKey(it), n);
+      const n = {...copy(it), cs_sk: it.qty, sk_bd: {...(it.by_date || {})}}; V.items.push(n); map.set(csKey(it), n);
     }
   }))));
   const dk = new Map();
@@ -819,7 +826,7 @@ function renderCurrentView(shopKey) {
   if (shopKey === 'cs') { REPORT.cs = buildCS();
     const sum = (REPORT.cs.rozklad || []).reduce((a, p) => a + p.groups.reduce((b, g) => b + g.variants.reduce((c, v) => c + v.items.reduce((d, it) => d + getQty(it, activeDate), 0), 0), 0), 0);
     const el = document.getElementById('cs-summary');
-    if (el) el.innerHTML = `<div style="padding:8px 16px;font-size:13px;color:var(--fg2)">🇨🇿 + 🇸🇰 sečtené: <b id="cs-sum-ks">${sum.toLocaleString('cs-CZ')} ks</b> · stejné výrobky z obou e-shopů v jednom řádku (u řádku 🇸🇰 = kolik z toho je SK)</div>`; }
+    if (el) el.innerHTML = `<div style="padding:8px 16px;font-size:13px;color:var(--fg2)">🇨🇿 + 🇸🇰 sečtené: <b id="cs-sum-ks">${sum.toLocaleString('cs-CZ')} ks</b> · stejné výrobky z obou e-shopů v jednom řádku · <span class="nh-sk" style="margin:0">CZ + SK</span> = kolik štítků česky a kolik slovensky, <span class="nh-sk" style="margin:0">🇸🇰 jen SK</span> = celé na Slovensko</div>`; }
   const dk = activeView === 'darkovna';           // 🎁 Dárkovna = its own view over CZ + SK (Jan 2026-11-29)
   document.getElementById('darkovna-view').hidden = !dk;
   document.querySelectorAll('.tab-bar, .tab-content, .search-bar').forEach(el => el.style.display = dk ? 'none' : '');
@@ -1337,6 +1344,7 @@ async function hotovoOkno(row) {
   const nm = ((row.querySelector('.prod-name') || row).firstChild || {}).textContent.trim();
   const h = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const isBag = !!row.querySelector('.gift-badge');
+  const skq = +row.dataset.sk || 0, czq = Math.max(0, qty - skq);
   const [p, D] = await Promise.all([
     fetch('/api/sklad/posledni_vyroba?kod=' + encodeURIComponent(key), {credentials: 'same-origin'}).then(r => r.json()).catch(() => ({})),
     isBag && key.includes('/') ? fetch('/api/sklad/darky_se_sackem?key=' + encodeURIComponent(key), {credentials: 'same-origin'}).then(r => r.json()).then(j => j.darky || []).catch(() => []) : [],
@@ -1375,10 +1383,11 @@ async function hotovoOkno(row) {
   box.innerHTML = `<div style="background:#fff;color:#2a1a0e;color-scheme:light;border-radius:14px;padding:16px 18px;max-width:520px;width:100%;max-height:88vh;overflow:auto;font-family:'Source Sans 3',Arial">
     <div style="font-family:'Exo 2',sans-serif;font-size:18px;font-weight:800;color:#2d5a1b">✅ Hotovo · ${qty} ks</div>
     <div style="font-size:14px;color:#5c381f">${h(nm)} <span style="font-family:monospace;color:#a07850">${h(key)}</span></div>
+    ${skq ? `<div style="background:#0b4ea2;color:#fff;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:700">🇸🇰 Pozor: ${skq >= qty ? 'celé' : skq + ' z ' + qty + ' ks'} na slovenský e-shop → SK štítek${skq < qty ? ` (${czq} ks CZ)` : ''}</div>` : ''}
     ${lot}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      ${p.nalezeno ? `<a target="_blank" href="/api/sklad/stitek_vyrobku?doklad=${encodeURIComponent(p.doklad)}" style="${LOT_BTN}background:#2d5a1b;color:#fff">🏷 Štítky CZ</a>
-      <a target="_blank" href="/api/sklad/stitek_vyrobku?doklad=${encodeURIComponent(p.doklad)}&jazyk=sk" style="${LOT_BTN}background:#83502e;color:#fff">🏷 Štítky SK</a>` : ''}
+      ${p.nalezeno ? (czq ? `<a target="_blank" href="/api/sklad/stitek_vyrobku?doklad=${encodeURIComponent(p.doklad)}" style="${LOT_BTN}background:#2d5a1b;color:#fff">🏷 ${czq}× CZ</a>` : '')
+        + (skq ? `<a target="_blank" href="/api/sklad/stitek_vyrobku?doklad=${encodeURIComponent(p.doklad)}&jazyk=sk" style="${LOT_BTN}background:#0b4ea2;color:#fff">🏷 ${skq}× SK 🇸🇰</a>` : '') : ''}
       ${dnes ? '' : `<button id="ho-zapis" style="${LOT_BTN}background:#f7ab31;color:#3e2c1c;border:0;cursor:pointer">✍️ Zapsat výrobu → nová šarže</button>`}</div>
     ${darky}
     <div style="display:flex;gap:8px;margin-top:12px"><button id="ho-zpet" style="${LOT_BTN}background:#fff;color:#b91c1c;border:1.5px solid #f3c4c4;cursor:pointer">↩ Není hotovo</button>
@@ -1479,9 +1488,14 @@ function makeProductRow(it, qty, color, giftSrc) {
     const grams  = gramsM ? parseInt(gramsM[1]) : 0;
     src = giftSrcHtml(giftSrc[`${it.code}:${grams}`], color);
   }
-  const giftBadge = (it.is_gift ? ' <span class="gift-badge">🎁</span>' : '') + (VU_SHOP === 'cs' && it.cs_sk ? ` <span class="sklad-badge nic" title="Z toho SK e-shop">🇸🇰 ${it.cs_sk}</span>` : '');
+  // 🇸🇰 how many of the pieces go to the SK e-shop (SK label!) — for the chosen day, not the whole week (Jan 2026-11-30)
+  const skq = VU_SHOP === 'sk' ? qty : VU_SHOP === 'cs' ? Math.min(qty, activeDate === 'all' ? (it.cs_sk || 0) : ((it.sk_bd || {})[activeDate] || 0)) : 0;
+  const skCls = VU_SHOP === 'cs' && skq > 0 && skq >= qty ? ' nh-sk-only' : '';
+  const giftBadge = (it.is_gift ? ' <span class="gift-badge">🎁</span>' : '') + (VU_SHOP === 'cs' && skq > 0
+    ? (skq >= qty ? ` <span class="nh-sk" title="Celé na slovenský e-shop — SK štítek">🇸🇰 jen SK</span>`
+                  : ` <span class="nh-sk" title="Štítky: ${qty - skq}× CZ, ${skq}× SK">${qty - skq} 🇨🇿 + ${skq} 🇸🇰</span>`) : '');
   if (src) {
-    return `<div class="product-row ing-row" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" onclick="toggleDone('${vuKod(it)}', this)">
+    return `<div class="product-row ing-row${skCls}" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" data-sk="${skq}" onclick="toggleDone('${vuKod(it)}', this)">
       <span class="done-check">✓</span>
       <span class="qty-badge" style="color:${color}">${qty}×</span>
       <div class="ing-name-wrap">
@@ -1492,7 +1506,7 @@ function makeProductRow(it, qty, color, giftSrc) {
       </div>
     </div>`;
   }
-  return `<div class="product-row" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" onclick="toggleDone('${vuKod(it)}', this)">
+  return `<div class="product-row${skCls}" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" data-sk="${skq}" onclick="toggleDone('${vuKod(it)}', this)">
     <span class="done-check">✓</span>
     <span class="qty-badge" style="color:${color}">${qty}×</span>
     <span class="prod-name">${it.name}${giftBadge}${vuHtml(it, qty)}</span>
