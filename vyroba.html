@@ -2022,6 +2022,16 @@ function vzUkol(vz, it, idx){
     text:`Vzorek ${vz.id}: ${it.pocet||1} ks ${it.produkt||''}${it.gramaz?' '+it.gramaz:''}${it.obal?' · '+it.obal:''}${vz.deadline?' · do '+vzFmtD(vz.deadline):''}`};
   return `<div style="margin-top:4px">${NWUkoly.html(ref,NWUkoly.meta[ref])}</div>`;
 }
+// the whole batch of samples at once (Jan 2026-11-30: „ne jen na jednotlivé kusy v jedné várce“) — ref vzorek:<id>
+function vzUkolVse(vz){
+  if(!window.NWUkoly||!NWUkoly.on()) return '';
+  const items=vz.items||[]; if(items.length<2) return '';
+  const ref=`vzorek:${vz.id}`, ks=items.reduce((a,it)=>a+(+it.pocet||1),0);
+  NWUkoly.meta[ref]={zdroj:'vyroba',ref,karta:'',firma:`Vzorek ${vz.id} · ${vz.klient||''}`.trim(),produkt:`Celá várka vzorků ${vz.id} (${items.length} druhů)`,
+    kod:'',obal:'',gram:'',ks,dilna:'balirna',
+    text:`Celá várka vzorků ${vz.id}${vz.klient?' · '+vz.klient:''}${vz.deadline?' · do '+vzFmtD(vz.deadline):''}: `+items.map(it=>`${it.pocet||1} ks ${it.produkt||'?'}${it.gramaz?' '+it.gramaz:''}${it.obal?' ('+it.obal+')':''}`).join('; ')};
+  return `<div class="vz-vse" style="background:#f6efe7;border-radius:10px;padding:8px 10px;margin:2px 0 8px"><div style="font-size:12px;font-weight:700;color:#5c381f;margin-bottom:2px">Celá várka (${items.length} druhů · ${ks} ks)</div>${NWUkoly.html(ref,NWUkoly.meta[ref])}</div>`;
+}
 function renderVzorky(){
   const mc=document.getElementById('main-content');
   document.getElementById('summary').style.display='none';
@@ -2099,6 +2109,7 @@ function renderVzorky(){
         </div>
       </div>
       <div class="vz-body">
+        ${vzUkolVse(vz)}
         ${itemsHtml}
         ${pozHtml}
         <div class="vz-actions">${acts.join('')}</div>
