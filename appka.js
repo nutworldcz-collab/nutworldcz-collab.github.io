@@ -368,7 +368,7 @@
         ${r.pozn ? `<div class="s">📝 ${esc(r.pozn)}</div>` : ''}
         ${!open && r.prevzal ? `<div class="s"><b>${r.stav === 'zruseno' ? 'Zrušil(a)' : 'Převzal(a)'} ${esc(r.prevzal)}</b> ${fmtD(r.prevzato)} ${r.prevzato.slice(11, 16)}${r.pozn_prevzeti ? ' — ' + esc(r.pozn_prevzeti) : ''}</div>` : ''}</div>
       <div class="card" style="padding:6px 12px">${r.polozky.map((i, n) => `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #f1e6da">
-          <div style="flex:1"><b>${gtxt(i)}</b><div class="s">${i.kod ? 'kód ' + esc(i.kod) : ''}${i.sarze ? ' · LOT ' + esc(i.sarze) : ''}${i.dmt ? ' · DMT ' + fmtD(i.dmt) + ' ' + i.dmt.slice(0, 4) : ''}</div></div>
+          <div style="flex:1"><b>${gtxt(i)}</b><div class="s">${i.darek ? `🎁 do dárku ${i.pozice ? esc(i.pozice) + ' z ' : ''}kód <b>${esc(i.darek)}</b>${i.darek_nazev ? ' ' + esc(i.darek_nazev) : ''} · ` : ''}${i.kod ? 'kód ' + esc(i.kod) : ''}${i.sarze ? ' · LOT ' + esc(i.sarze) : ''}${i.dmt ? ' · DMT ' + fmtD(i.dmt) + ' ' + i.dmt.slice(0, 4) : ''}</div></div>
           ${open ? `<input class="pv-ks" data-n="${n}" inputmode="numeric" value="${i.ks}" style="width:74px;font:700 18px Arial;padding:8px;border:1px solid #e5d6c6;border-radius:8px;text-align:right">`
             : `<b style="font-size:18px">${r.prevzato_ks.length && r.prevzato_ks[n] !== i.ks ? `<s class="s">${i.ks}</s> ${r.prevzato_ks[n]}` : i.ks} ks</b>`}</div>`).join('')}</div>
       ${open ? `<div class="card"><div class="s">Spočítej kusy. Když sedí, jen potvrď. Když ne, přepiš počet — vedoucí dostanou upozornění.</div>

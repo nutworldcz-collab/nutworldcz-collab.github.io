@@ -1332,7 +1332,7 @@ async function hotovoOkno(row) {
     isBag && key.includes('/') ? fetch('/api/sklad/darky_se_sackem?key=' + encodeURIComponent(key), {credentials: 'same-origin'}).then(r => r.json()).then(j => j.darky || []).catch(() => []) : [],
   ]);
   const dnes = p.nalezeno && String(p.cas || '').slice(0, 10) === TODAY;
-  const dmt = d => d ? d.split('-').reverse().map(x => +x).join('. ') : '—';
+  const dmt = d => d ? d.split('-').reverse().map(x => +x).join('. ') : '<span style="color:#b91c1c;font-size:15px">neznámé — u surovin ve skladu chybí DMT</span>';
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;inset:0;background:rgba(40,20,5,.5);z-index:9998;display:flex;align-items:center;justify-content:center;padding:12px';
   const lot = p.nalezeno
@@ -1341,13 +1341,21 @@ async function hotovoOkno(row) {
         <div style="font-family:'Exo 2',sans-serif;font-size:28px;font-weight:800;color:#2d5a1b">Šarže: ${h(p.sarze)}</div>
         <div style="font-family:'Exo 2',sans-serif;font-size:19px;font-weight:800;color:#5c381f">Min. trvanlivost do: ${dmt(p.dmt)}</div></div>`
     : `<div style="border:3px solid #b45309;border-radius:12px;padding:10px 14px;background:#fff8e6;margin:8px 0;font-weight:700;color:#b45309">Pro tenhle výrobek ještě není zapsaná výroba — šarži dostaneš zapsáním.</div>`;
-  const darky = isBag ? (D.length ? `<div style="font-size:13px;font-weight:700;color:#5c381f;margin-top:10px">🎁 Patří do dárku:</div>` + D.slice(0, 6).map(x => `
+  // the gifts of THIS row (today's orders: „13× 99853, 1× 3535“) + bag position from the gift recipe („1/2 z kód 99853“)
+  const src = [...row.querySelectorAll('.ing-src-row')].map(r => ({ks: parseInt((r.querySelector('.ing-src-qty') || {}).textContent) || 0,
+    nazev: ((r.querySelector('.ing-src-name') || {}).textContent || '').trim(), kod: ((r.querySelector('.ing-src-code') || {}).textContent || '').trim()})).filter(x => x.kod && x.ks);
+  const poz = kod => { const x = D.find(d => d.kod === kod || d.kod === kod.replace(/^SKX/i, '')); return x && !x.rollup ? x.pozice.join('+') + '/' + x.n : ''; };
+  src.forEach(x => x.pozice = poz(x.kod));
+  const darky = isBag ? (src.length ? `<div style="font-size:13px;font-weight:700;color:#5c381f;margin-top:10px">🎁 Do dárků (dnešní objednávky):</div>` + src.map(x => `
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #efe5da;padding:7px 0">
-        <div style="flex:1;min-width:180px"><span style="font-family:'Exo 2',sans-serif;font-size:20px;font-weight:800;color:#da1668">${x.rollup ? 'sáček' : h(x.pozice.join(', ')) + '/' + x.n}</span> z kód: <b style="font-size:16px">${h(x.kod)}</b><br>
-          <span style="font-size:12.5px;color:#83502e">${h(x.nazev)}${x.objednano ? ` · objednáno ${x.objednano} ks` : ''}</span></div>
+        <div style="flex:1;min-width:180px"><span style="font-family:'Exo 2',sans-serif;font-size:20px;font-weight:800;color:#2d5a1b">${x.ks}×</span>
+          ${x.pozice ? `<span style="font-family:'Exo 2',sans-serif;font-size:20px;font-weight:800;color:#da1668">${h(x.pozice)}</span> z` : 'do'} kód: <b style="font-size:16px">${h(x.kod)}</b><br>
+          <span style="font-size:12.5px;color:#83502e">${h(x.nazev)}</span></div>
         <a target="_blank" href="/api/sklad/stitek_sacku?key=${encodeURIComponent(key)}&darek=${encodeURIComponent(x.kod)}" style="${LOT_BTN}background:#2d5a1b;color:#fff;padding:7px 11px">🏷 CZ</a>
         <a target="_blank" href="/api/sklad/stitek_sacku?key=${encodeURIComponent(key)}&darek=${encodeURIComponent(x.kod)}&jazyk=sk" style="${LOT_BTN}background:#83502e;color:#fff;padding:7px 11px">🏷 SK</a></div>`).join('')
-      : `<div style="font-size:12.5px;color:#a07850;margin-top:8px">Dárek s tímhle sáčkem jsem nenašel.</div>`) : '';
+      + `<button id="ho-predat" style="${LOT_BTN}background:#da1668;color:#fff;border:0;cursor:pointer;width:100%;margin-top:10px">📤 Předat do dárkovny + lístek s QR</button>
+         <div style="font-size:12px;color:#a07850;margin-top:4px">Dárkovna lístek načte a uvidí sáčky, šarži a do kterých dárků patří.</div>`
+      : `<div style="font-size:12.5px;color:#a07850;margin-top:8px">U řádku nejsou dnešní dárky — sáček předáš tlačítkem 📤 do dárkovny.</div>`) : '';
   box.innerHTML = `<div style="background:#fff;color:#2a1a0e;color-scheme:light;border-radius:14px;padding:16px 18px;max-width:520px;width:100%;max-height:88vh;overflow:auto;font-family:'Source Sans 3',Arial">
     <div style="font-family:'Exo 2',sans-serif;font-size:18px;font-weight:800;color:#2d5a1b">✅ Hotovo · ${qty} ks</div>
     <div style="font-size:14px;color:#5c381f">${h(nm)} <span style="font-family:monospace;color:#a07850">${h(key)}</span></div>
@@ -1363,6 +1371,19 @@ async function hotovoOkno(row) {
   box.onclick = async e => {
     if (e.target === box || e.target.id === 'ho-x') return box.remove();
     if (e.target.id === 'ho-zpet') { box.remove(); if (doneSet.has(key)) toggleDone(key); return; }
+    if (e.target.id === 'ho-predat') {
+      const gm = nm.match(/(\d+)\s*g\b/i), kg = nm.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
+      const gram = kg ? Math.round(parseFloat(kg[1].replace(',', '.')) * 1000) : gm ? +gm[1] : '';
+      const zaklad = nm.replace(/\s*\d+(?:[.,]\d+)?\s*(g|kg)\b.*$/i, '');
+      e.target.disabled = true; e.target.textContent = '⏳ Předávám…';
+      try {
+        const j = await skPost('/api/appka/predavka', {odkud: 'BALIRNA', kam: 'DARKOVNA', bedny: 1, den: activeDate === 'all' ? '' : activeDate,
+          polozky: src.map(x => ({kod: key.split('/')[0], nazev: zaklad, gram, ks: x.ks, sarze: dnes ? p.sarze : '', dmt: dnes ? p.dmt : '',
+            darek: x.kod, darek_nazev: x.nazev, pozice: x.pozice}))});
+        box.remove(); window.open('/predavka-tisk.html?id=' + encodeURIComponent(j.id), '_blank'); dkBadgesRefresh();
+      } catch (err) { e.target.disabled = false; e.target.textContent = '📤 Předat do dárkovny + lístek s QR'; alert('Předávka se nepovedla: ' + err.message); }
+      return;
+    }
     if (e.target.id === 'ho-zapis') {
       const ks = prompt(`${nm}\nKolik kusů je vyrobeno? (odepíší se suroviny, dostaneš šarži a DMT)`, qty); if (!ks || !(+ks)) return;
       try { const r = await skPost('/api/sklad/vyroba', {kod: key, ks: +ks, ulozit: true}); box.remove();
