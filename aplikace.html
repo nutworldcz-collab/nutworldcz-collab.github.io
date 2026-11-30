@@ -343,7 +343,8 @@ function route() {
     markNav(file);
     return;
   }
-  if (window.APPKA && APPKA.routes[h]) { showView('appka'); markNav(''); $('#zpet').hidden = false; APPKA.routes[h](); return; }   // appka.js (Jan 2026-11-29)
+  const hb = h.split('/')[0];        // appka.js routes, optionally with a parameter (#/prevzit/P261129-01 = QR on the hand-over label)
+  if (window.APPKA && APPKA.routes[hb]) { showView('appka'); markNav(''); $('#zpet').hidden = false; APPKA.routes[hb](h.slice(hb.length + 1)); return; }
   const v = ['domu', 'skenovat', 'vice', 'instalace', 'ucet', 'upozorneni', 'pich', 'smeny', 'ukoly', 'pracovnik'].includes(h) ? h : 'domu';
   showView(v); markNav(v);
   ({domu: drawHome, skenovat: drawScan, vice: drawMore, instalace: drawInstall, ucet: drawAccount, upozorneni: drawPush, pich: drawPich, smeny: drawSmeny, ukoly: drawUkoly, pracovnik: drawPracovnik})[v]();
@@ -482,7 +483,7 @@ async function drawDay() {
   let h = `<h2 class="sek">Můj den</h2>`;
   // 🥜 dofas queue (skladník brings sacks; balírna sees what it sent) — Jan 2026-11-29
   if (dfq) { const F = (dfq.pozadavky || []).slice().reverse(), kg = p => Object.values(p.zbyva || {}).reduce((a, v) => a + v, 0);
-    h += `<div class="card click" data-u="sklad.html#dofas"><div class="h">🥜 Dofas k vydání ${F.length ? `<span class="tag t-z">${F.length}</span>` : ''}</div>
+    h += `<div class="card click" data-u="${can('dofasy.html') ? 'dofasy.html' : 'sklad.html#dofas'}"><div class="h">🥜 Dofas k vydání ${F.length ? `<span class="tag t-z">${F.length}</span>` : ''}</div>
       ${F.slice(0, 4).map(p => `<div class="s"><b>${esc(p.id)}</b> · ${esc(p.pracovnik ? p.pracovnik.jmeno + (p.pracovnik.cislo ? ' (č. ' + p.pracovnik.cislo + ')' : '') : p.zadal)} · ${kg(p).toLocaleString('cs-CZ', {maximumFractionDigits: 1})} kg</div>`).join('')
         || '<div class="s">Nic nečeká · ťukni pro nový dofas</div>'}${F.length > 4 ? `<div class="s">+ ${F.length - 4} dalších</div>` : ''}</div>`; }
   h += ud.map(u => `<div class="card click" data-u="kalendar.html#u=${esc(u.id)}"><span class="tag t-z">${u.od.slice(0, 10) === today ? 'Dnes' : 'Zítra'}${u.cely_den ? '' : ' · ' + esc(u.od.slice(11, 16))}</span>
@@ -572,8 +573,9 @@ function drawScan() {
   $('#titul').textContent = 'Skenovat';
   const ex = ['prijem-surovin.html', 'michani-foto.html', 'dmt.html'].filter(can).map(f => PAGE[f]).filter(Boolean);
   $('#skenovat').innerHTML = `
-    <div class="card"><div class="h">📷 QR kód na krabici</div>
-      <div class="s">Načteš QR ze štítku krabice a zakázka se sama odškrtne v plánu dne. <span class="tag t-z">připravuji</span></div></div>
+    ${window.APPKA && ME.role !== 'brigadnik' ? `<div class="card click" onclick="go('prevzit')"><div class="h">📥 Převzít bednu — QR na lístku</div>
+      <div class="s">Naskenuj předávací lístek, zkontroluj kusy a potvrď převzetí.</div></div>
+    <div class="card click" onclick="go('predat')"><div class="h">📤 Předat bednu</div><div class="s">Balírna → dárkovna → expediční sklad — vytiskne lístek s QR.</div></div>` : ''}
     ${ex.length ? `<h2 class="sek">Fotoaparát už teď</h2>${tiles(ex)}` : ''}`;
   bindTiles($('#skenovat'));
 }
