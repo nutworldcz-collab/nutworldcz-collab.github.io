@@ -102,7 +102,7 @@ details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); fon
   }
   function detail(x) {
     const rows = (x.sacky || []).map(s => `<div>🛍 sáček <b>${esc(s.nazev)}</b>: v dárkovně ${n0(s.v_darkovne)} / potřeba ${n0(s.potreba)}</div>`)
-      .concat((x.potreba || []).map(r => `<div>${r.druh === 'obal' ? '📦' : '🥜'} <b>${esc(r.nazev)}</b> ${kg(r.potreba, r.mj)} ${R[r.stav] || esc(r.stav)}${r.dofas ? ` <a href="/dofasy.html#${esc(r.dofas.id)}">${esc(r.dofas.id)}</a>` : ''}
+      .concat((x.potreba || []).map(r => `<div>${r.druh === 'obal' ? '📦' : r.druh === 'zbozi' ? '🛒' : '🥜'} <b>${esc(r.nazev)}</b> ${kg(r.potreba, r.mj)} ${R[r.stav] || esc(r.stav)}${r.dofas ? ` <a href="/dofasy.html#${esc(r.dofas.id)}">${esc(r.dofas.id)}</a>` : ''}
         <span class="muted">· na dílně ${kg(r.na_dilne, r.mj)} · ve skladu ${fmt(r.ve_skladu, r.mj === 'kg' ? 1 : 0)}</span></div>`));
     return rows.length ? `<details><summary>Podrobnosti</summary><div class="sub">${rows.join('')}</div></details>` : '';
   }
@@ -124,7 +124,7 @@ details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); fon
     LAST = o;
     const radky = o.radky.map(x => `<div class="it ${esc(x.stav)}">
       <div class="h"><b>${esc(x.nazev)}</b><span class="ks"><span class="${x.pripraveno >= x.ks ? 'ok' : ''}">${n0(x.pripraveno)}</span> / ${n0(x.ks)} ks</span></div>
-      <div class="r2">${chip(x.stav)}${x.mista && x.mista.length ? ` <span class="muted">📍 ${x.mista.map(m => esc(ZN[m] || m)).join(', ')}</span>` : ''}<span class="muted kod">${esc(x.kod)}</span></div>
+      <div class="r2">${chip(x.stav)}${x.mista && x.mista.length ? ` <span class="muted">📍 ${x.mista.map(m => esc(ZN[m] || m)).join(', ')}</span>` : ''}<span class="muted kod">${esc(x.kod)}</span></div>${x.odvozeno ? `<div class="muted" style="font-size:12px;margin-top:2px">ⓘ ${esc(x.odvozeno)}</div>` : ''}${(x.pozn || []).map(t => `<div class="muted" style="font-size:12px;margin-top:2px">ⓘ ${esc(t)}</div>`).join('')}
       ${kdo(x.kdo)}${proc(x)}${prace(o, x)}${detail(x)}${x.nezname && x.nezname.length ? `<div class="err">${x.nezname.map(esc).join('<br>')}</div>` : ''}</div>`).join('');
     $('out').innerHTML = `<div class="box head">
         <div class="hrow"><h2>${o.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${esc(o.cislo)}</h2>${chip(o.stav)}</div>
