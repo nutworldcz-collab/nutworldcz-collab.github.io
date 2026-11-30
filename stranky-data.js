@@ -358,6 +358,15 @@ window.NW_STRANKY = [
   "barva": "brown"
  },
  {
+  "soubor": "dofasy.html",
+  "skupina": "sklad",
+  "ikona": "🥜",
+  "nazev": "Dofasy — nástěnka skladníka",
+  "popis": "Všechny požadavky na dofas: Čeká / Chystá se / Vydáno dnes. Pytel se zaškrtne ťuknutím, pípnutím našeho štítku nebo fotkou etikety dodavatele",
+  "hlavni": 1,
+  "barva": "brown"
+ },
+ {
   "soubor": "archiv-prijmu.html",
   "skupina": "sklad",
   "ikona": "📂",
@@ -810,6 +819,14 @@ window.NW_STRANKY = [
   "nazev": "Claude chat",
   "popis": "Mobilní chat s Claudem nad firemními daty",
   "archiv": 1
+ },
+ {
+  "soubor": "predavka-tisk.html",
+  "skupina": "vyroba",
+  "ikona": "📤",
+  "nazev": "Předávací lístek (tisk)",
+  "popis": "Lístek s QR na bednu: kam jde, den, zakázka, kódy, gramáže, kusy, šarže — otevírá se z aplikace (Předat bednu)",
+  "skryto": 1
  },
  {
   "soubor": "b2b.html",
