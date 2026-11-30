@@ -244,16 +244,19 @@ input[type=number] { font-size: 18px; padding: 8px; width: 110px; border: 2px so
         <div style="position:absolute;inset:18%;border:3px solid #f7ab31;border-radius:14px"></div></div>
       <div id="qs" class="muted" style="margin-top:8px">Spouštím kameru…</div><button class="btn lite" id="qx">Hotovo</button></div>`;
     document.body.appendChild(s);
-    let stream = null, done = false, raf = 0, last = '', lastT = 0;
+    let stream = null, done = false, raf = 0, last = '', lastT = 0, n = 0;
     const stop = () => { done = true; cancelAnimationFrame(raf); stream && stream.getTracks().forEach(x => x.stop()); s.remove(); };
     s.querySelector('#qx').onclick = stop;
     const load = window.jsQR ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = '/vendor/jsQR-1.4.0.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
-    Promise.all([load, navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })]).then(([, st]) => {
+    Promise.all([load, navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })]).then(([, st]) => {
       stream = st; const v = s.querySelector('#qv'); v.srcObject = st; v.play(); s.querySelector('#qs').textContent = 'Hledám kód… (můžeš pípat víc pytlů za sebou)';
       const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
       const tick = () => { if (done) return;
-        if (v.readyState >= 2) { const w = 480, h = Math.round(w * v.videoHeight / v.videoWidth) || 480; cv.width = w; cv.height = h; cx.drawImage(v, 0, 0, w, h);
-          const r = jsQR(cx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
+        if (v.readyState >= 2 && v.videoWidth) {
+          // alternate centre crops in full resolution (small QR on 45×20 mm label) and whole frame
+          const W = v.videoWidth, H = v.videoHeight, mn = Math.min(W, H), k = [0.5, 0.75, 1][n++ % 3], cw = mn * k, sz = Math.round(Math.min(640, cw));
+          cv.width = cv.height = sz; cx.drawImage(v, (W - cw) / 2, (H - cw) / 2, cw, cw, 0, 0, sz, sz);
+          const r = jsQR(cx.getImageData(0, 0, sz, sz).data, sz, sz, { inversionAttempts: 'dontInvert' });
           const m = r && r.data && r.data.toUpperCase().match(/[BP]\d{6}/);
           if (m && (m[0] !== last || Date.now() - lastT > 3000)) { last = m[0]; lastT = Date.now(); s.querySelector('#qs').innerHTML = `✅ <b>${esc(m[0])}</b> — další…`; pipni(m[0]); } }
         raf = requestAnimationFrame(tick); };
