@@ -41,16 +41,59 @@
     const bmp = await createImageBitmap(file);
     if ('BarcodeDetector' in window) { try { const r = await new BarcodeDetector().detect(bmp); if (r.length) return r[0].rawValue; } catch (e) {} }
     if (!window.jsQR) await new Promise((ok, ko) => { const s = document.createElement('script'); s.src = '/vendor/jsQR-1.4.0.js'; s.onload = ok; s.onerror = ko; document.head.appendChild(s); });
-    const sc = Math.min(1, 1400 / Math.max(bmp.width, bmp.height)), cv = document.createElement('canvas');
-    cv.width = Math.round(bmp.width * sc); cv.height = Math.round(bmp.height * sc);
-    const cx = cv.getContext('2d', {willReadFrequently: true}); cx.drawImage(bmp, 0, 0, cv.width, cv.height);
-    const q = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height); return q ? q.data : '';
+    // iPhone has no BarcodeDetector and jsQR is picky about QR size in the frame:
+    // try several crops (whole, centre, left half, thirds) at several sizes
+    const W = bmp.width, H = bmp.height, cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently: true});
+    const crops = [[0, 0, 1, 1], [.2, .2, .6, .6], [.1, .1, .8, .8], [0, 0, .6, 1], [0, .15, .5, .7], [.3, .3, .4, .4]];
+    for (const [x, y, w, h] of crops) for (const size of [1000, 700, 1400, 500]) {
+      const sw = W * w, sh = H * h, sc = Math.min(1, size / Math.max(sw, sh));
+      cv.width = Math.round(sw * sc); cv.height = Math.round(sh * sc);
+      cx.drawImage(bmp, W * x, H * y, sw, sh, 0, 0, cv.width, cv.height);
+      const q = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, {inversionAttempts: 'dontInvert'});
+      if (q && q.data) return q.data;
+    }
+    return '';
+  }
+
+  // 📷 live camera QR (like the phone camera: many frames/s, centre crop in full resolution) -> onCode('P000123')
+  function camScan(onCode) {
+    const s = document.createElement('div');
+    s.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px';
+    s.innerHTML = `<div style="background:#fff;border-radius:16px;padding:14px;width:100%;max-width:420px;text-align:center;color:#3a2a1c">
+      <b>📷 Namiř na náš štítek</b>
+      <div style="position:relative;border-radius:12px;overflow:hidden;background:#222;aspect-ratio:1/1;margin-top:8px">
+        <video playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+        <div style="position:absolute;inset:22%;border:3px solid #f7ab31;border-radius:12px"></div></div>
+      <div class="s" data-st style="margin:8px 0">Spouštím kameru…</div>
+      <button class="big b-h" data-x style="width:100%">Zavřít</button></div>`;
+    document.body.appendChild(s);
+    let stream = null, done = false, raf = 0, n = 0;
+    const st = s.querySelector('[data-st]'), v = s.querySelector('video');
+    const stop = () => { done = true; cancelAnimationFrame(raf); stream && stream.getTracks().forEach(x => x.stop()); s.remove(); };
+    s.querySelector('[data-x]').onclick = stop;
+    const load = window.jsQR ? Promise.resolve() : new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = '/vendor/jsQR-1.4.0.js'; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
+    Promise.all([load, navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1920}, height: {ideal: 1080}}, audio: false})]).then(([, ms]) => {
+      stream = ms; v.srcObject = ms; v.play(); st.textContent = 'Hledám kód… přibliž štítek do rámečku';
+      const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently: true});
+      const tick = () => { if (done) return;
+        if (v.readyState >= 2 && v.videoWidth) {
+          const W = v.videoWidth, H = v.videoHeight, m = Math.min(W, H);
+          // alternate: centre crop (small QR) / bigger centre / whole frame
+          const k = [0.5, 0.75, 1][n++ % 3], cw = m * k, sx = (W - cw) / 2, sy = (H - cw) / 2, sz = Math.min(640, cw);
+          cv.width = cv.height = Math.round(sz); cx.drawImage(v, sx, sy, cw, cw, 0, 0, cv.width, cv.height);
+          const r = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, {inversionAttempts: 'dontInvert'});
+          const mm = r && r.data && r.data.toUpperCase().match(/[BP]\d{6}/);
+          if (mm) { if (navigator.vibrate) navigator.vibrate(60); stop(); onCode(mm[0]); return; }
+        }
+        raf = requestAnimationFrame(tick); };
+      tick();
+    }).catch(() => { st.innerHTML = '<span style="color:#b91c1c">Kamera nejde spustit — povol ji v nastavení, nebo napiš číslo ze štítku (P…).</span>'; });
   }
 
   // item picker: type code / name / P…, 📷 our label, 📸 supplier label -> onPick({sklad, kod, nazev, mj, sarze, dmt, jednotka, zdroj})
   function picker(id, onPick) {
     const html = `<div class="row2"><input type="text" id="${id}-q" placeholder="kód, název nebo P000123" autocomplete="off" enterkeyhint="search"><button class="big b-h" id="${id}-go" style="flex:0 0 64px;margin-top:4px">🔎</button></div>
-      <div class="row2"><label class="big b-z" style="cursor:pointer">📷 Náš štítek<input id="${id}-qr" type="file" accept="image/*" capture="environment" hidden></label>
+      <div class="row2"><button class="big b-z" id="${id}-cam" type="button">📷 Náš štítek</button><input id="${id}-qr" type="file" accept="image/*" capture="environment" hidden>
       <label class="big b-z" style="cursor:pointer">📸 Etiketa dodavatele<input id="${id}-et" type="file" accept="image/*" capture="environment" hidden></label></div>
       <div id="${id}-o"></div>`;
     const bind = () => {
@@ -70,6 +113,10 @@
       };
       $('#' + id + '-go').onclick = () => hledej($('#' + id + '-q').value.trim());
       $('#' + id + '-q').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); hledej(e.target.value.trim()); } };
+      $('#' + id + '-cam').onclick = () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return $('#' + id + '-qr').click();   // no live camera -> photo
+        camScan(code => { $('#' + id + '-q').value = code; hledej(code, 'qr'); });
+      };
       $('#' + id + '-qr').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
         o.innerHTML = '<div class="s">Čtu kód…</div>'; const t = await decode(f).catch(() => '');
         const m = String(t).toUpperCase().match(/[BP]\d{6}/); if (!m) return say(o, 'QR kód se nepodařilo přečíst — vyfoť ho zblízka, nebo napiš číslo.', true);
