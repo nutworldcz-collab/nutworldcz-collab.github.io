@@ -269,13 +269,21 @@ input[type=number] { font-size: 18px; padding: 8px; width: 110px; border: 2px so
     o.innerHTML = `<div class="cteni">Na etiketě: <b>${esc(c.nazev || '?')}</b>${c.dodavatel ? ' · ' + esc(c.dodavatel) : ''}<br>
         šarže <b>${esc(c.sarze || '— nepřečteno')}</b> · DMT <b>${fdate(c.dmt) || '—'}</b>${c.hmotnost_kg ? ' · ' + fmt(c.hmotnost_kg) + ' kg' : ''}${c.poznamka ? `<br><i>${esc(c.poznamka)}</i>` : ''}</div>` +
       (r.pytle.length ? '<b>Který pytel to je?</b>' + r.pytle.map(x => `<button class="btn ${x.shoda.startsWith('šarže sedí') && x.ve_dofasu ? 'ok' : 'lite'}" data-vyber="${esc(x.jednotka)}" style="text-align:left;font-size:16px">
-          ${esc(x.jednotka)} · 📍 ${esc(x.misto || '?')} · ${fmt(x.kg)} kg<br><span style="font-weight:600;font-size:14px">${esc(x.kod)} ${esc(x.nazev)} · šarže ${esc(x.sarze || '—')} · DMT ${fdate(x.dmt) || '—'} · ${esc(x.shoda)}${x.ve_dofasu ? '' : ' · ⚠️ tuhle surovinu dofas nechce'}</span></button>`).join('')
-        : `<div class="msg err">Pytel s touto šarží ve skladu není. Zkontroluj příjem (šarže na dokladu), nebo pytel ještě nebyl přijatý.</div>`);
+          ${esc(x.jednotka)} · 📍 ${esc(x.misto || '?')} · ${fmt(x.kg)} kg<br><span style="font-weight:600;font-size:14px">${esc(x.kod)} ${esc(x.nazev)} · šarže ${esc(x.sarze || '—')} · DMT ${fdate(x.dmt) || '—'} · ${esc(x.shoda)}${x.bez_sarze && c.sarze ? ' · 📝 šarži doplním' : ''}${x.ve_dofasu ? '' : ' · ⚠️ tuhle surovinu dofas nechce'}</span></button>`).join('')
+        : `<div class="msg err">${c.kod ? 'Tuhle surovinu ve skladu nevidím.' : 'Nepoznal jsem, která surovina z dofasu to je, a šarže ve skladu není.'} Ťukni pytel v seznamu ručně, nebo pípni náš štítek.</div>`);
     beep(!!r.pytle.length);
-    o.querySelectorAll('[data-vyber]').forEach(b => b.onclick = () => { s.remove(); const x = r.pytle.find(y => y.jednotka === b.dataset.vyber);
+    o.querySelectorAll('[data-vyber]').forEach(b => b.onclick = async () => { s.remove(); const x = r.pytle.find(y => y.jednotka === b.dataset.vyber);
       if (!x.ve_dofasu) return kresli(`<div class="msg err">${esc(x.kod)} ${esc(x.nazev)} tenhle dofas nechce.</div>`);
       if (!(DET.radky || []).some(rr => rr.pytle.some(y => y.jednotka === x.jednotka))) EXTRA[x.jednotka] = { ...x, navic: true };
-      TICK.add(x.jednotka); beep(true); uloz(); kresli(`<div class="msg ok">✅ ${esc(x.jednotka)} (${esc(x.nazev)}) zaškrtnutý podle etikety.</div>`); });
+      TICK.add(x.jednotka); beep(true); uloz();
+      let info = `<div class="msg ok">✅ ${esc(x.jednotka)} (${esc(x.nazev)}) zaškrtnutý podle etikety.</div>`;
+      const dopl = (x.bez_sarze && c.sarze) || (x.bez_dmt && c.dmt);       // sack recorded without lot / DMT -> keep them from now on
+      if (dopl && confirm(`Pytel ${x.jednotka} u nás nemá ${x.bez_sarze && c.sarze ? 'šarži' : ''}${x.bez_sarze && c.sarze && x.bez_dmt && c.dmt ? ' ani ' : ''}${x.bez_dmt && c.dmt ? 'DMT' : ''}.\nZapsat z etikety: šarže ${x.bez_sarze ? c.sarze || '—' : x.sarze}, DMT ${fdate(x.bez_dmt ? c.dmt : x.dmt) || '—'}?`)) {
+        try { const d = await post('pytel/sarze', { id: x.jednotka, sarze: x.bez_sarze ? c.sarze : '', dmt: x.bez_dmt ? c.dmt : '' });
+          info += `<div class="msg ok">📝 K pytli zapsáno: šarže <b>${esc(d.sarze || '—')}</b>, DMT <b>${fdate(d.dmt) || '—'}</b>.</div>`;
+          return otevri(DET.id, info); } catch (e) { info += `<div class="msg err">Šarži se nepodařilo zapsat: ${esc(e.message)}</div>`; }
+      }
+      kresli(info); });
   }
 
   async function vydat(hotovo) {
