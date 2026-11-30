@@ -320,12 +320,49 @@ details.gift-prehled[open] > summary::before { content: "▾ "; }
 .sklad-badge { display: inline-block; margin-left: 6px; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 1px 8px; text-decoration: none; white-space: nowrap; }
 .sklad-badge.ok { background: #edf7f0; color: #2d5a1b; } .sklad-badge.cast { background: #fff8e6; color: #b45309; } .sklad-badge.nic { background: #f1e6da; color: #83502e; }
 .velke-item-code { font-family: monospace; font-size: 10px; color: var(--fg3); }
+
+/* ── přehlednost (Jan 2026-11-30): postup, akce v menu, sbalené dárky, kód vedle názvu ── */
+.nh-prog { flex: 1 1 240px; min-width: 0; max-width: 460px; }
+.nh-prog-txt { font-size: 12px; opacity: .9; margin-bottom: 3px; }
+.nh-prog-txt b { font-family: 'Exo 2', sans-serif; font-size: 15px; }
+.nh-bar { height: 8px; background: rgba(255,255,255,.18); border-radius: 6px; overflow: hidden; }
+.nh-bar i { display: block; height: 100%; width: 0; background: #6fa044; border-radius: 6px; transition: width .3s; }
+.nh-trz { display: none !important; }
+body.nh-trzby .nh-trz { display: flex !important; }
+.view-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; align-items: center; }
+.view-bar::-webkit-scrollbar { display: none; }
+.view-btn { white-space: nowrap; flex-shrink: 0; }
+.nh-more { margin-left: auto; }
+.nh-more > summary { list-style: none; display: inline-block; }
+.nh-more > summary::-webkit-details-marker { display: none; }
+.nh-more-box { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); margin-top: 6px; z-index: 50; background: var(--bg3); border: 1.5px solid var(--border);
+  border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,.15); padding: 8px; display: flex; flex-direction: column; gap: 6px; min-width: 210px; }
+.nh-more-box .view-btn { text-align: left; border-radius: 8px; }
+.parent-header .nh-pp { font-size: 12px; font-weight: 700; color: var(--fg3); margin-left: auto; margin-right: 10px; white-space: nowrap; }
+.parent-header .nh-pp.ok { color: var(--leaf); }
+.nh-fold { margin: 10px max(16px, env(safe-area-inset-left, 0px)); border: 1.5px solid var(--border); border-radius: 10px; background: var(--bg3); }
+.nh-fold > summary { cursor: pointer; list-style: none; display: flex; gap: 10px; align-items: center; padding: 10px 14px;
+  font-family: 'Exo 2', sans-serif; font-weight: 700; font-size: 14px; color: var(--brown-dk); }
+.nh-fold > summary::-webkit-details-marker { display: none; }
+.nh-fold > summary::before { content: '▸'; color: var(--fg3); }
+.nh-fold[open] > summary::before { content: '▾'; }
+.nh-fold > summary b { margin-left: auto; font-size: 12px; color: var(--fg3); font-weight: 600; }
+.ing-name-wrap { display: block; }
+.ing-name-wrap .prod-code-inline { margin-left: 6px; }
+.ing-name-wrap .ing-src-list { margin-top: 4px; }
+.search-bar { flex-wrap: wrap; }
+.search-wrap { min-width: 0; flex: 1 1 200px; }
+.nh-cela { margin-left: auto; border: 1.5px solid var(--border); background: var(--bg3); color: var(--leaf); border-radius: 12px; padding: 1px 8px;
+  font: 700 11px 'Exo 2', sans-serif; cursor: pointer; white-space: nowrap; }
+.nh-cela:hover { border-color: var(--leaf); }
+.variant-header .variant-title { flex: 1; min-width: 0; }
 </style>
 </head>
 <body>
 
 <header class="site-header">
   <h1>🐿 Výrobní rozklad <span class="date-badge" id="header-date">— načítám…</span></h1>
+  <div class="nh-prog" id="nh-prog"><div class="nh-prog-txt" id="nh-prog-txt"></div><div class="nh-bar"><i id="nh-bar"></i></div></div>
   <div class="header-stats" id="header-stats"></div>
 </header>
 <div style="max-width:1200px;margin:0 auto;padding:0 16px"><div data-nw-asistent="Hledej výrobek, objednávku, sklad… nebo se zeptej"></div></div>
@@ -334,11 +371,13 @@ details.gift-prehled[open] > summary::before { content: "▾ "; }
   <button class="view-btn active" id="view-druh"   onclick="setView('druh',this)">🌰 Druh</button>
   <button class="view-btn"        id="view-vyroba" onclick="setView('vyroba',this)">🏭 Výroba</button>
   <button class="view-btn"        id="view-darkovna" onclick="setView('darkovna',this)" hidden title="Dárky ke kompletaci — co už balírna předala">🎁 Dárkovna</button>
+  <details class="nh-more"><summary class="view-btn">⋯ Další akce</summary><div class="nh-more-box">
   <button class="view-btn" id="btn-vyriz" onclick="vyrizToggle()" hidden title="Objednávky vyřízené v Shoptetu (Vyřízena / Vybavená) se z nadělávání schovají — klik = ukázat i je">✓ Vyřízené schované</button>
   <button class="view-btn" id="btn-dofas" onclick="dofasDen()" hidden title="Suroviny na balírnu pro celý den (nebo vybraný den) — které pytle vydat">🥜 Dofas na den</button>
   <button class="view-btn" id="btn-archiv-df" onclick="NWDofas.archiv()" hidden title="Všechny dofasy, vrácení, převody a opravy — kdo, kdy, co, šarže">📜 Archiv dofasů</button>
   <button class="view-btn" id="btn-dilna" onclick="NWDofas.dilna('BALIRNA')" hidden title="Co u nás na balírně / v dárkovně leží (zbylo po výrobě) — než pošleš dofas">📦 Sklad balírny</button>
   <a class="view-btn" id="btn-stavobj" href="/stav-objednavky.html" hidden title="Zadej číslo objednávky → na co čeká (hotové, balírna, dárkovna, dofas, surovina)" style="text-decoration:none">🔎 Stav objednávky</a>
+  </div></details>
 </div>
 
 <div class="tab-bar">
@@ -356,6 +395,7 @@ details.gift-prehled[open] > summary::before { content: "▾ "; }
   </div>
   <span class="search-count" id="search-count"></span>
   <button class="hide-done-btn" id="hide-done-btn" onclick="toggleHideDone(this)">Skrýt hotové</button>
+  <button class="hide-done-btn" id="jen-volne-btn" onclick="toggleJenVolne(this)" title="Jen to, co ještě nikdo nedělá — schová hotové i to, co si vzal někdo jiný">🙋 Jen volné</button>
 </div>
 
 <div class="date-bar" id="date-bar" hidden></div>
@@ -364,27 +404,27 @@ details.gift-prehled[open] > summary::before { content: "▾ "; }
 
 <div id="tab-cs" class="tab-content active">
   <div class="shop-summary" id="cs-summary"></div>
-  <div id="cs-velke-objednavky"></div>
-  <div id="cs-darky-kombinovane"></div>
   <div id="cs-sections"></div>
+  <details class="nh-fold"><summary><span>🎁 Kombinované dárky — složky k přípravě</span><b data-nh-cnt="cs-darky-kombinovane"></b></summary><div id="cs-darky-kombinovane"></div></details>
+  <details class="nh-fold"><summary><span>📦 Velké objednávky</span><b data-nh-cnt="cs-velke-objednavky"></b></summary><div id="cs-velke-objednavky"></div></details>
   <div class="totals-bar" id="cs-total"></div>
 </div>
 
 <div id="tab-cz" class="tab-content">
   <div class="shop-summary" id="cz-summary"></div>
   <div id="cz-badge" style="padding:6px max(20px,env(safe-area-inset-left,0px));background:var(--bg);border-bottom:1px solid var(--border);font-size:11px;color:var(--fg3);display:none;align-items:center;gap:6px"></div>
-  <div id="cz-velke-objednavky"></div>
-  <div id="cz-darky-kombinovane"></div>
   <div id="cz-sections"></div>
+  <details class="nh-fold"><summary><span>🎁 Kombinované dárky — složky k přípravě</span><b data-nh-cnt="cz-darky-kombinovane"></b></summary><div id="cz-darky-kombinovane"></div></details>
+  <details class="nh-fold"><summary><span>📦 Velké objednávky</span><b data-nh-cnt="cz-velke-objednavky"></b></summary><div id="cz-velke-objednavky"></div></details>
   <div class="totals-bar" id="cz-total"></div>
 </div>
 
 <div id="tab-sk" class="tab-content">
   <div class="shop-summary" id="sk-summary"></div>
   <div id="sk-badge" style="padding:6px max(20px,env(safe-area-inset-left,0px));background:var(--bg);border-bottom:1px solid var(--border);font-size:11px;color:var(--fg3);display:none;align-items:center;gap:6px"></div>
-  <div id="sk-velke-objednavky"></div>
-  <div id="sk-darky-kombinovane"></div>
   <div id="sk-sections"></div>
+  <details class="nh-fold"><summary><span>🎁 Kombinované dárky — složky k přípravě</span><b data-nh-cnt="sk-darky-kombinovane"></b></summary><div id="sk-darky-kombinovane"></div></details>
+  <details class="nh-fold"><summary><span>📦 Velké objednávky</span><b data-nh-cnt="sk-velke-objednavky"></b></summary><div id="sk-velke-objednavky"></div></details>
   <div class="totals-bar" id="sk-total"></div>
 </div>
 
@@ -393,6 +433,10 @@ details.gift-prehled[open] > summary::before { content: "▾ "; }
 
 <script>
 let REPORT = null;
+// revenue (header + „Tržby“) only for Jan and management (Jan 2026-11-30); everyone else sees pieces
+let CAN_TRZBY = (() => { try { return localStorage.getItem('nw_master') === '1'; } catch (e) { return false; } })();
+if (!/github\.io$/.test(location.hostname)) fetch('/api/asistent/stav', {credentials: 'same-origin'}).then(r => r.ok ? r.json() : null)
+  .then(j => { if (j && ['admin', 'vedeni'].includes(j.role)) { CAN_TRZBY = true; document.body.classList.add('nh-trzby'); } }).catch(() => {});
 let activeDate = 'all';
 let activeView = 'druh'; // 'druh' | 'vyroba'
 let SNAPSHOT_ACTIVE = false;
@@ -775,7 +819,7 @@ function renderCurrentView(shopKey) {
   if (shopKey === 'cs') { REPORT.cs = buildCS();
     const sum = (REPORT.cs.rozklad || []).reduce((a, p) => a + p.groups.reduce((b, g) => b + g.variants.reduce((c, v) => c + v.items.reduce((d, it) => d + getQty(it, activeDate), 0), 0), 0), 0);
     const el = document.getElementById('cs-summary');
-    if (el) el.innerHTML = `<div style="padding:8px 16px;font-size:13px;color:var(--fg2)">🇨🇿 + 🇸🇰 sečtené: <b>${sum.toLocaleString('cs-CZ')} ks</b> · stejné výrobky z obou e-shopů v jednom řádku (u řádku 🇸🇰 = kolik z toho je SK)</div>`; }
+    if (el) el.innerHTML = `<div style="padding:8px 16px;font-size:13px;color:var(--fg2)">🇨🇿 + 🇸🇰 sečtené: <b id="cs-sum-ks">${sum.toLocaleString('cs-CZ')} ks</b> · stejné výrobky z obou e-shopů v jednom řádku (u řádku 🇸🇰 = kolik z toho je SK)</div>`; }
   const dk = activeView === 'darkovna';           // 🎁 Dárkovna = its own view over CZ + SK (Jan 2026-11-29)
   document.getElementById('darkovna-view').hidden = !dk;
   document.querySelectorAll('.tab-bar, .tab-content, .search-bar').forEach(el => el.style.display = dk ? 'none' : '');
@@ -1106,7 +1150,7 @@ if (SKLAD_ON) document.addEventListener('DOMContentLoaded', () => { ['btn-dofas'
 const TODAY = new Date().toISOString().slice(0, 10);
 const LS_KEY = 'nw_done_' + TODAY;
 let doneSet = new Set();
-let hideDone = false;
+let hideDone = false, jenVolne = false;
 
 /* ── Velké objednávky ───────────────────────────────────── */
 function renderVelkeObjednavky(shopKey) {
@@ -1181,8 +1225,9 @@ async function syncDone() {
     ROZ_KDO = j.hotovo; doneSet = new Set(Object.keys(j.hotovo)); saveDone(); applyDoneState();
   } catch (e) {}
 }
-function toggleDone(code) {
+function toggleDone(code, row) {
   const on = !doneSet.has(code);
+  if (on && row && row.nodeType === 1) setTimeout(() => hotovoOkno(row), 0);   // 🏷 lot + which gift it belongs to (Jan 2026-11-30)
   if (on) doneSet.add(code); else doneSet.delete(code);
   saveDone();
   applyDoneState();
@@ -1204,8 +1249,9 @@ function applyDoneState() {
       if (!w) { w = document.createElement('span'); w.className = 'done-who'; row.appendChild(w); }
       w.textContent = `✓ ${String(who.kdo).split(' ')[0]}${who.cas ? ' ' + who.cas : ''}`;
     } else if (w) w.remove();
-    if (hideDone) row.hidden = done;
+    if (hideDone || jenVolne) row.hidden = done || (jenVolne && cizi(row));
   });
+  nhProgres();
   // Aktualizuj počítadla variant
   document.querySelectorAll('.variant-card').forEach(card => {
     const rows  = [...card.querySelectorAll('.product-row[data-code]')];
@@ -1227,6 +1273,103 @@ function toggleHideDone(btn) {
   // Obnovíme hidden na všech řádcích nejdřív
   document.querySelectorAll('.product-row[data-code]').forEach(r => r.hidden = false);
   applyDoneState();
+}
+function toggleJenVolne(btn) {
+  jenVolne = !jenVolne;
+  btn.classList.toggle('active', jenVolne);
+  document.querySelectorAll('.product-row[data-code]').forEach(r => r.hidden = false);
+  applyDoneState();
+}
+// someone else already works on the row (production tasks „🙋 Beru si“)
+function cizi(row) {
+  if (!window.NWUkoly || !NWUkoly.on()) return false;
+  const ref = vuRef(row.dataset.shop || 'cz', row.dataset.vref || row.dataset.code);
+  return NWUkoly.byRef(ref, TODAY).some(t => ['zadano', 'bezi', 'pauza', 'ke_kontrole'].includes(t.stav) && !t.moje);
+}
+// ✓ Celá — tick the whole card at once; when everything is ticked, the same button unticks it
+function celaKarta(btn) {
+  const rows = [...btn.closest('.variant-card').querySelectorAll('.product-row[data-code]')].filter(r => !r.hidden);
+  const key = r => r.dataset.vref || r.dataset.code;
+  const vse = rows.every(r => r.classList.contains('done'));
+  rows.forEach(r => { if (vse || !r.classList.contains('done')) toggleDone(key(r)); });
+}
+/* ── progress bar + per-section „hotovo X / Y ks“ (Jan 2026-11-30) ── */
+function nhProgres() {
+  const box = document.querySelector('.tab-content.active');
+  const txt = document.getElementById('nh-prog-txt'); if (!box || !txt) return;
+  let all = 0, done = 0;
+  box.querySelectorAll('.parent-section').forEach(sec => {
+    let a = 0, dn = 0;
+    sec.querySelectorAll('.product-row[data-code]').forEach(r => { const q = +r.dataset.qty || 0; a += q; if (r.classList.contains('done')) dn += q; });
+    // count in the section's own units (combined gifts: rows are components, the total counts gifts)
+    const T = parseInt((sec.querySelector('.parent-total') || {}).textContent) || a, D = a ? Math.round(dn / a * T) : 0;
+    all += T; done += D;
+    const h = sec.querySelector('.parent-header'); if (!h) return;
+    let el = h.querySelector('.nh-pp'); if (!el) { el = document.createElement('span'); el.className = 'nh-pp'; h.insertBefore(el, h.querySelector('.parent-total')); }
+    const ok = a > 0 && dn >= a; el.textContent = ok ? '✓ hotovo' : `hotovo ${D} / ${T} ks`; el.classList.toggle('ok', ok);
+  });
+  const pct = all ? Math.round(done / all * 100) : 0;
+  const lbl = activeDate === 'all' ? 'za všechny dny' : (activeDate === TODAY ? 'dnes' : fmtDate(activeDate));
+  txt.innerHTML = `Hotovo ${lbl}: <b>${done.toLocaleString('cs-CZ')} / ${all.toLocaleString('cs-CZ')} ks</b> · zbývá ${(all - done).toLocaleString('cs-CZ')} ks (${pct} %)`;
+  document.getElementById('nh-bar').style.width = pct + '%';
+  const sk = document.getElementById('cs-sum-ks'); if (sk && box.id === 'tab-cs') sk.textContent = all.toLocaleString('cs-CZ') + ' ks';   // same number as the bar
+  document.querySelectorAll('[data-nh-cnt]').forEach(b => {
+    const el = document.getElementById(b.dataset.nhCnt);
+    const n = el ? el.querySelectorAll('.product-row[data-code], .velke-row, .gift-combo-card').length : 0;
+    b.textContent = n ? n + ' položek' : ''; b.closest('details').hidden = !n;
+  });
+}
+/* ── ✅ Hotovo window (Jan 2026-11-30: „udělám 1/4 z krabičky 4×80 a vyjede kód šarže, jaké krabičky je to součást“):
+   lot + DMT of today's production (or write the production → new lot) and the gifts this bag belongs to („1/4 z kód …“). ── */
+async function hotovoOkno(row) {
+  if (!SKLAD_ON) return;
+  const code = row.dataset.code, key = row.dataset.vref || code, qty = +row.dataset.qty || 0;
+  const nm = ((row.querySelector('.prod-name') || row).firstChild || {}).textContent.trim();
+  const h = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const isBag = !!row.querySelector('.gift-badge');
+  const [p, D] = await Promise.all([
+    fetch('/api/sklad/posledni_vyroba?kod=' + encodeURIComponent(key), {credentials: 'same-origin'}).then(r => r.json()).catch(() => ({})),
+    isBag && key.includes('/') ? fetch('/api/sklad/darky_se_sackem?key=' + encodeURIComponent(key), {credentials: 'same-origin'}).then(r => r.json()).then(j => j.darky || []).catch(() => []) : [],
+  ]);
+  const dnes = p.nalezeno && String(p.cas || '').slice(0, 10) === TODAY;
+  const dmt = d => d ? d.split('-').reverse().map(x => +x).join('. ') : '—';
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;background:rgba(40,20,5,.5);z-index:9998;display:flex;align-items:center;justify-content:center;padding:12px';
+  const lot = p.nalezeno
+    ? `<div style="border:3px solid ${dnes ? '#2d5a1b' : '#b45309'};border-radius:12px;padding:10px 14px;background:${dnes ? '#f3faef' : '#fff8e6'};margin:8px 0">
+        <div style="font-size:12.5px;font-weight:700;color:#5c381f">${dnes ? 'Dnešní výroba' : 'Poslední výroba ' + h(String(p.cas || '').slice(0, 10).split('-').reverse().join('. ')) + ' — dnešní ještě není zapsaná'}</div>
+        <div style="font-family:'Exo 2',sans-serif;font-size:28px;font-weight:800;color:#2d5a1b">Šarže: ${h(p.sarze)}</div>
+        <div style="font-family:'Exo 2',sans-serif;font-size:19px;font-weight:800;color:#5c381f">Min. trvanlivost do: ${dmt(p.dmt)}</div></div>`
+    : `<div style="border:3px solid #b45309;border-radius:12px;padding:10px 14px;background:#fff8e6;margin:8px 0;font-weight:700;color:#b45309">Pro tenhle výrobek ještě není zapsaná výroba — šarži dostaneš zapsáním.</div>`;
+  const darky = isBag ? (D.length ? `<div style="font-size:13px;font-weight:700;color:#5c381f;margin-top:10px">🎁 Patří do dárku:</div>` + D.slice(0, 6).map(x => `
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #efe5da;padding:7px 0">
+        <div style="flex:1;min-width:180px"><span style="font-family:'Exo 2',sans-serif;font-size:20px;font-weight:800;color:#da1668">${x.rollup ? 'sáček' : h(x.pozice.join(', ')) + '/' + x.n}</span> z kód: <b style="font-size:16px">${h(x.kod)}</b><br>
+          <span style="font-size:12.5px;color:#83502e">${h(x.nazev)}${x.objednano ? ` · objednáno ${x.objednano} ks` : ''}</span></div>
+        <a target="_blank" href="/api/sklad/stitek_sacku?key=${encodeURIComponent(key)}&darek=${encodeURIComponent(x.kod)}" style="${LOT_BTN}background:#2d5a1b;color:#fff;padding:7px 11px">🏷 CZ</a>
+        <a target="_blank" href="/api/sklad/stitek_sacku?key=${encodeURIComponent(key)}&darek=${encodeURIComponent(x.kod)}&jazyk=sk" style="${LOT_BTN}background:#83502e;color:#fff;padding:7px 11px">🏷 SK</a></div>`).join('')
+      : `<div style="font-size:12.5px;color:#a07850;margin-top:8px">Dárek s tímhle sáčkem jsem nenašel.</div>`) : '';
+  box.innerHTML = `<div style="background:#fff;color:#2a1a0e;color-scheme:light;border-radius:14px;padding:16px 18px;max-width:520px;width:100%;max-height:88vh;overflow:auto;font-family:'Source Sans 3',Arial">
+    <div style="font-family:'Exo 2',sans-serif;font-size:18px;font-weight:800;color:#2d5a1b">✅ Hotovo · ${qty} ks</div>
+    <div style="font-size:14px;color:#5c381f">${h(nm)} <span style="font-family:monospace;color:#a07850">${h(key)}</span></div>
+    ${lot}
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${p.nalezeno ? `<a target="_blank" href="/api/sklad/stitek_vyrobku?doklad=${encodeURIComponent(p.doklad)}" style="${LOT_BTN}background:#2d5a1b;color:#fff">🏷 Štítky CZ</a>
+      <a target="_blank" href="/api/sklad/stitek_vyrobku?doklad=${encodeURIComponent(p.doklad)}&jazyk=sk" style="${LOT_BTN}background:#83502e;color:#fff">🏷 Štítky SK</a>` : ''}
+      ${dnes ? '' : `<button id="ho-zapis" style="${LOT_BTN}background:#f7ab31;color:#3e2c1c;border:0;cursor:pointer">✍️ Zapsat výrobu → nová šarže</button>`}</div>
+    ${darky}
+    <div style="display:flex;gap:8px;margin-top:12px"><button id="ho-zpet" style="${LOT_BTN}background:#fff;color:#b91c1c;border:1.5px solid #f3c4c4;cursor:pointer">↩ Není hotovo</button>
+      <button id="ho-x" style="${LOT_BTN}background:#f1e6da;color:#5c381f;border:0;margin-left:auto;cursor:pointer">Zavřít</button></div></div>`;
+  document.body.appendChild(box);
+  box.onclick = async e => {
+    if (e.target === box || e.target.id === 'ho-x') return box.remove();
+    if (e.target.id === 'ho-zpet') { box.remove(); if (doneSet.has(key)) toggleDone(key); return; }
+    if (e.target.id === 'ho-zapis') {
+      const ks = prompt(`${nm}\nKolik kusů je vyrobeno? (odepíší se suroviny, dostaneš šarži a DMT)`, qty); if (!ks || !(+ks)) return;
+      try { const r = await skPost('/api/sklad/vyroba', {kod: key, ks: +ks, ulozit: true}); box.remove();
+        lotOkno({doklad: r.doklad.cislo, sarze: r.sarze_vyrobku, dmt: r.dmt, upozorneni: [...(r.chybi || []), ...(r.upozorneni || [])]}, nm); SKLAD_HOT = null; skladBadges('cz'); }
+      catch (err) { alert(err.message); }
+    }
+  };
 }
 
 /* ── Helpers ─────────────────────────────────────────────── */
@@ -1279,7 +1422,7 @@ function makeProductRow(it, qty, color, giftSrc) {
   }
   const giftBadge = (it.is_gift ? ' <span class="gift-badge">🎁</span>' : '') + (VU_SHOP === 'cs' && it.cs_sk ? ` <span class="sklad-badge nic" title="Z toho SK e-shop">🇸🇰 ${it.cs_sk}</span>` : '');
   if (src) {
-    return `<div class="product-row ing-row" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" onclick="toggleDone('${vuKod(it)}')">
+    return `<div class="product-row ing-row" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" onclick="toggleDone('${vuKod(it)}', this)">
       <span class="done-check">✓</span>
       <span class="qty-badge" style="color:${color}">${qty}×</span>
       <div class="ing-name-wrap">
@@ -1290,7 +1433,7 @@ function makeProductRow(it, qty, color, giftSrc) {
       </div>
     </div>`;
   }
-  return `<div class="product-row" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" onclick="toggleDone('${vuKod(it)}')">
+  return `<div class="product-row" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" onclick="toggleDone('${vuKod(it)}', this)">
     <span class="done-check">✓</span>
     <span class="qty-badge" style="color:${color}">${qty}×</span>
     <span class="prod-name">${it.name}${giftBadge}${vuHtml(it, qty)}</span>
@@ -1332,7 +1475,7 @@ function renderSections(shopKey) {
       const variantCards = g.variants.map(v => {
         const vTotal = v.items.reduce((s, it) => s + getQty(it, activeDate), 0);
         if (vTotal === 0) return '';
-        const rows = v.items.filter(it => getQty(it, activeDate) > 0).map(it => {
+        const rows = v.items.filter(it => getQty(it, activeDate) > 0).sort((a, b) => getQty(b, activeDate) - getQty(a, activeDate)).map(it => {
           const qty = getQty(it, activeDate);
           return makeProductRow(it, qty, p.color, giftSrc);
         }).join('');
@@ -1340,6 +1483,7 @@ function renderSections(shopKey) {
           <div class="variant-card">
             <div class="variant-header" style="border-left:3px solid ${p.color}">
               <span class="variant-title" style="color:${p.color}">${v.variant}</span>
+              <button type="button" class="nh-cela" onclick="event.stopPropagation();celaKarta(this)" title="Odškrtnout celou kartu najednou (znovu = vrátit)">✓ Celá</button>
               <span class="variant-total" style="color:${p.color}" data-vtotal="${vTotal}">${vTotal}<small>ks</small></span>
             </div>
             <div class="variant-items">${rows}</div>
@@ -1382,6 +1526,8 @@ function buildDatePills() {
     `<button class="date-pill active" onclick="selectDate('all',this)">📅 Vše (${days.length} dny)</button>` +
     days.map(d => `<button class="date-pill" onclick="selectDate('${d}',this)">${fmtDate(d)}</button>`).join('') +
     (SKLAD_ON ? `<button class="date-pill" id="pill-starsi" onclick="starsiDen(this)" title="Libovolný starší den (historie od 10. 11. 2026)">🗓 Starší…</button>` : '');
+  // open on today (Jan 2026-11-30) — „Vše“ stays one tap away
+  if (days.includes(TODAY)) bar.querySelectorAll('.date-pill').forEach(p => { if (p.getAttribute('onclick') === `selectDate('${TODAY}',this)`) { p.textContent = '📅 Dnes ' + fmtDate(TODAY); setTimeout(() => p.click(), 0); } });
 }
 /* ── 🗓 older days (server history, Jan 2026-11-29): the report holds 7 days, the server keeps every day ── */
 let REPORT_LIVE = null;
@@ -1440,7 +1586,7 @@ function renderSummary(shopKey) {
 
   document.getElementById(`${shopKey}-summary`).innerHTML = `
     <div class="stat-pill"><span class="sp-val">${s.count}</span><span class="sp-lbl">Objednávky</span></div>
-    <div class="stat-pill"><span class="sp-val">${total}</span><span class="sp-lbl">Tržby</span></div>
+    <div class="stat-pill nh-trz"><span class="sp-val">${total}</span><span class="sp-lbl">Tržby</span></div>
     <div class="stat-pill"><span class="sp-val">${conf}</span><span class="sp-lbl">Potvrzeno</span></div>
     <div class="stat-pill"><span class="sp-val">${s.paid}</span><span class="sp-lbl">Zaplaceno</span></div>
     <div class="stat-pill"><span class="sp-val">${s.dobir}</span><span class="sp-lbl">Dobírky</span></div>
@@ -1474,10 +1620,11 @@ function buildHeader() {
     : days.length === 1 ? days[0] : (REPORT.generated || '').slice(0, 10);
 
   document.getElementById('header-date').textContent = dateLbl;
+  document.body.classList.toggle('nh-trzby', CAN_TRZBY);
   document.getElementById('header-stats').innerHTML = `
-    <div class="header-stat"><span class="val">${Math.round(czS.total).toLocaleString('cs-CZ')} Kč</span><span class="lbl">CZ tržby</span></div>
-    <div class="header-stat"><span class="val">${skS.total.toFixed(0)} €</span><span class="lbl">SK tržby</span></div>
-    <div class="header-stat"><span class="val">${czKs + skKs} ks</span><span class="lbl">Celkem výroba</span></div>
+    <div class="header-stat nh-trz"><span class="val">${Math.round(czS.total).toLocaleString('cs-CZ')} Kč</span><span class="lbl">CZ tržby</span></div>
+    <div class="header-stat nh-trz"><span class="val">${skS.total.toFixed(0)} €</span><span class="lbl">SK tržby</span></div>
+    <div class="header-stat nh-trz"><span class="val">${czKs + skKs} ks</span><span class="lbl">Celkem výroba (7 dní)</span></div>
   `;
   document.getElementById('btn-cz').textContent =
     `🇨🇿 CZ — ${czS.count} objednávek`;
