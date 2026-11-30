@@ -175,7 +175,9 @@ select.find{appearance:auto}
 .rule summary{cursor:pointer;color:var(--hn);font-size:14px;margin-top:4px}
 .chips{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0;font-size:14px}
 </style>
-<style>.nwa-fab{bottom:calc(84px + env(safe-area-inset-bottom))!important}</style>
+<style>/* the floating "Zeptej se" button covered taps (Jan 2026-11-30) -> in the app it lives in the top bar (🐿️) */
+.nwa-fab{display:none!important}
+@media (max-width:420px){#bar #ven{display:none!important}#bar{gap:6px}}</style>
 </head>
 <body>
 <div id="load"><div style="text-align:center"><img src="/pwa/ikona-192.png" alt=""><div>Nutworld</div></div></div>
@@ -187,6 +189,7 @@ select.find{appearance:auto}
   <button class="ib" id="ven" hidden aria-label="Otevřít zvlášť" title="Otevřít v novém okně">↗</button>
   <button class="ib" id="pichb" hidden aria-label="Píchačka" title="Píchačka — příchod / odchod" style="position:relative">⏱<i id="pichdot" style="display:none;position:absolute;right:4px;top:4px;width:9px;height:9px;border-radius:50%;background:#7fd35a;border:1.5px solid #5c381f"></i></button>
   <button class="ib" id="ukolb" hidden aria-label="Moje úkoly" title="Moje úkoly ve výrobě">📋</button>
+  <button class="ib" id="askb" hidden aria-label="Zeptej se asistenta" title="Hledat / zeptat se (Ctrl+K)">🐿️</button>
   <button class="ib" id="kalb" hidden aria-label="Firemní kalendář" title="Firemní kalendář">📅</button>
   <button class="av" id="av" aria-label="Můj účet">·</button>
 </div>
@@ -1392,6 +1395,7 @@ $('#ven').onclick = () => window.open('/' + CUR.slice(2), '_blank');
 $('#av').onclick = () => go('ucet');
 $('#kalb').onclick = () => openPage('kalendar.html');
 $('#pichb').onclick = () => go('pich');
+$('#askb').onclick = () => window.NWAsistent && window.NWAsistent.open();
 $('#ukolb').onclick = () => go('ukoly');
 // quick access in the top bar (Jan 2026-11-30): green dot = I am clocked in right now
 function pichDot(j) { const d = j && j.dny && j.dny[j.dnes] || {}; $('#pichdot').style.display = d.from && !d.to ? 'block' : 'none'; }
@@ -1429,6 +1433,7 @@ function pichDot(j) { const d = j && j.dny && j.dny[j.dnes] || {}; $('#pichdot')
   $('#kalb').hidden = !(ON_SERVER && can('kalendar.html'));
   // brigádníci already have both in the bottom menu
   $('#pichb').hidden = !ON_SERVER || ME.role === 'brigadnik';
+  $('#askb').hidden = !ON_SERVER || ME.role === 'brigadnik';
   $('#ukolb').hidden = !UK_OK || ME.role === 'brigadnik';
   if (ON_SERVER && !NAHLED_ROLE && ME.role !== 'brigadnik') pApi().then(pichDot).catch(() => {});
   drawNav(); tymBadge(); setInterval(() => { if (!document.hidden && TYM_OK) tymPoll(); }, 15000);
