@@ -445,11 +445,16 @@
   // ── entry points for aplikace.html ──
   const routes = {problem: drawProblem, problemy: drawProblemy, foto: drawFoto, volno: drawVolno, zadosti: drawZadosti, vykaz: () => drawVykaz(), sarze: () => drawSarze(), ukol: drawUkol,
     predat: () => drawPredat(), prevzit: id => drawPrevzit(id), predavky: () => drawPredavky()};
+  // extensions (appka-plus.js, sklad-appka.js): APPKA.add({routes, more(it, st), home(b, st)}) — their tiles join Více / Domů
+  const EXT = [];
+  const extMore = (it, st) => EXT.map(e => { try { return e.more ? e.more(it, st) || '' : ''; } catch (x) { return ''; } }).join('');
+  const extHome = (b, st) => EXT.map(e => { try { return e.home ? e.home(b, st) || '' : ''; } catch (x) { return ''; } }).join('');
+  function add(e) { Object.assign(routes, e.routes || {}); EXT.push(e); }
   function more() {
     if (!ON) return '';
     const it = (r, i, n, p) => `<div class="it" onclick="go('${r}')"><span class="i">${i}</span><div><div class="n">${n}</div><div class="p">${p}</div></div></div>`;
-    if (brig()) return it('vykaz', '🧾', 'Můj výkaz', 'hodiny za měsíc, potvrzení');
-    return it('predat', '📤', 'Předat bednu', 'balírna → dárkovna → expediční sklad — lístek s QR')
+    if (brig()) return it('vykaz', '🧾', 'Můj výkaz', 'hodiny za měsíc, potvrzení') + extMore(it, ST || {});
+    return extMore(it, ST || {}) + it('predat', '📤', 'Předat bednu', 'balírna → dárkovna → expediční sklad — lístek s QR')
       + it('prevzit', '📥', 'Převzít bednu', 'naskenuj lístek, potvrď kusy')
       + it('predavky', '📋', 'Předávky', 'co čeká na převzetí, co je převzaté')
       + it('problem', '⚠️', 'Nahlásit problém', 'chybí surovina, obal, štítek… + fotka')
@@ -463,11 +468,12 @@
     const el = document.getElementById('appka-home'); if (!el || !ON) return;
     if (brig()) { el.innerHTML = ''; return; }
     const st = await stav(true);
+    await Promise.all(EXT.map(e => e.prep ? e.prep().catch(() => {}) : 0));
     const b = (r, t, n) => `<button class="big ${n ? 'b-h' : 'b-l'}" style="flex:1;min-width:46%;margin:0" onclick="go('${r}')">${t}${n ? ' (' + n + ')' : ''}</button>`;
     el.innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${b('predat', '📤 Předat bednu')}${b(st.predavky ? 'predavky' : 'prevzit', '📥 Převzít', st.predavky)}
       ${b('problem', '⚠️ Nahlásit problém')}${b('foto', '📸 Foto zakázky')}
       ${st.vedouci ? b('problemy', '📋 Hlášení', st.problemy) : ''}${st.schvaluje ? b('zadosti', '🌴 Žádosti', st.zadosti) : b('volno', '🌴 Volno')}
-      ${role() === 'admin' ? b('ukol', '🎤 Úkol pro mě') : ''}</div>`;
+      ${role() === 'admin' ? b('ukol', '🎤 Úkol pro mě') : ''}${extHome(b, st)}</div>`;
   }
-  window.APPKA = {routes, more, home, stav};
+  window.APPKA = {routes, more, home, stav, add, api, esc, css, chips, photoPicker, orderPicker, shrink, title, box, say, fmtD, role};
 })();

@@ -821,6 +821,30 @@ window.NW_STRANKY = [
   "archiv": 1
  },
  {
+  "soubor": "dilna-tv.html",
+  "skupina": "vyroba",
+  "ikona": "📺",
+  "nazev": "Obrazovka dílny",
+  "popis": "Televize / tablet v dílně: termíny zakázek, bedny k převzetí, problémy, kontroly — obnovuje se samo",
+  "skryto": 1
+ },
+ {
+  "soubor": "kontroly-tisk.html",
+  "skupina": "vyroba",
+  "ikona": "📒",
+  "nazev": "Deník kontrol (HACCP) — tisk",
+  "popis": "Měsíční záznamy kontrol z aplikace (teplota, úklid, CCP 1/2, sanitace) pro kvalitu a SZPI",
+  "skryto": 1
+ },
+ {
+  "soubor": "navod-qr.html",
+  "skupina": "vyroba",
+  "ikona": "🎥",
+  "nazev": "QR návodu (tisk)",
+  "popis": "Arch A5 s QR na pracovní stůl — naskenuj a v aplikaci se otevře návod s fotkami",
+  "skryto": 1
+ },
+ {
   "soubor": "predavka-tisk.html",
   "skupina": "vyroba",
   "ikona": "📤",
