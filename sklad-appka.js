@@ -263,6 +263,7 @@
       <button class="big b-h" id="od-ok">💔 Odepsat</button><div id="od-m"></div></div>
       <div class="card"><div class="h">Odpisy</div><div id="od-l"><div class="s">Načítám…</div></div></div>`;
     pk.bind();
+    if (PRE) { $('#od-q').value = PRE; PRE = ''; $('#od-go').click(); }   // came from 🏷 pytel screen
     $('#od-d').querySelectorAll('[data-d]').forEach(c => c.onclick = () => { DUV = c.dataset.d; $('#od-d').querySelectorAll('.ch').forEach(x => x.classList.toggle('on', x === c)); });
     $('#od-f').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; FOTO = await shrink(f);
       $('#od-th').innerHTML = `<img src="${FOTO}" style="width:96px;height:96px;object-fit:cover;border-radius:10px;margin-top:8px">`; };
@@ -290,6 +291,26 @@
       try { await api('odpis/potvrdit', {id, zamitnout: no}); drawOdpis(); } catch (e) { alert(e.message); } });
   }
 
-  const reg = () => { if (!window.APPKA) return false; Object.assign(window.APPKA.routes, {inventura: drawInventura, dochazi: drawDochazi, odpis: drawOdpis}); return true; };
+  // ───────────── 🏷 PYTEL / BEDNA — target of the QR on our labels (phone camera -> nastroje…/P/P000123 -> #/pytel/P000123)
+  let PRE = '';
+  async function drawPytel(id) {
+    id = String(id || '').toUpperCase();
+    title('🏷 ' + (id || 'Štítek'));
+    if (skryto()) return pripravuje('🏷 ' + id);
+    box().innerHTML = css + '<div class="card"><div class="s">Načítám…</div></div>';
+    let r; try { r = await api('appka/najdi?q=' + encodeURIComponent(id)); }
+    catch (e) { box().innerHTML = css + `<div class="card"><div class="h">${esc(id)}</div><div class="s">${esc(e.message)}</div></div>`; return; }
+    if (!r.jednotka || !r.polozky.length) { box().innerHTML = css + `<div class="card"><div class="h">${esc(id)}</div><div class="s">Tenhle štítek ve skladu nenacházím — je pytel/bedna prázdná nebo už vydaná?</div></div>`; return; }
+    const cz = id.startsWith('B') ? 'Bedna' : 'Pytel';
+    box().innerHTML = css + `<div class="card"><div class="h">${cz} ${esc(r.jednotka)}</div>
+      <div class="s">📍 ${esc(r.misto || '—')}</div>
+      ${r.polozky.map(p => `<div class="it" style="cursor:default"><b>${esc(p.nazev)}</b> <span class="s">${esc(p.kod)} · ${esc(SKL[p.sklad] || p.sklad)}</span>
+        <div class="s">${p.sarze ? 'šarže ' + esc(p.sarze) : 'bez šarže'}${p.dmt ? ' · DMT ' + fd(p.dmt) : ''}</div></div>`).join('')}
+      <div class="row2" style="margin-top:8px"><button class="big b-l" id="py-od">💔 Odepsat</button><button class="big b-z" id="py-sk">🧺 Dofasy</button></div></div>`;
+    $('#py-od').onclick = () => { PRE = r.jednotka; location.hash = '#/odpis'; };
+    $('#py-sk').onclick = () => { location.href = '/dofasy.html'; };
+  }
+
+  const reg = () => { if (!window.APPKA) return false; Object.assign(window.APPKA.routes, {inventura: drawInventura, dochazi: drawDochazi, odpis: drawOdpis, pytel: drawPytel}); return true; };
   if (!reg()) document.addEventListener('DOMContentLoaded', reg);
 })();
