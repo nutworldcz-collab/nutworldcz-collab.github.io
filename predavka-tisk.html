@@ -85,7 +85,7 @@ fmtSel.value = fmt;
 let D = null;
 
 function label(d, n) {
-  const pol = d.polozky.map(i => `<tr><td class="kod">${esc(i.kod || '—')}</td><td>${esc(i.nazev)}${i.sarze || i.dmt ? `<div class="lot">${i.sarze ? 'LOT ' + esc(i.sarze) : ''}${i.sarze && i.dmt ? ' · ' : ''}${i.dmt ? 'DMT ' + dd(i.dmt) : ''}</div>` : ''}</td>
+  const pol = d.polozky.map(i => `<tr><td class="kod">${esc(i.kod || '—')}</td><td>${esc(i.nazev)}${i.darek ? `<div class="lot">🎁 do dárku: ${i.pozice ? esc(i.pozice) + ' z ' : ''}kód <b>${esc(i.darek)}</b>${i.darek_nazev ? ' — ' + esc(i.darek_nazev) : ''}</div>` : ''}${i.sarze || i.dmt ? `<div class="lot">${i.sarze ? 'LOT ' + esc(i.sarze) : ''}${i.sarze && i.dmt ? ' · ' : ''}${i.dmt ? 'DMT ' + dd(i.dmt) : ''}</div>` : ''}</td>
     <td style="white-space:nowrap">${i.gram ? esc(i.gram) + ' g' : ''}</td><td class="n">${i.ks}</td></tr>`).join('');
   return `<div class="lab">
     <div class="dest"><span class="arrow">➜</span><span class="to">${esc(d.kam_nazev.replace(/^\S+\s/, ''))}</span>
