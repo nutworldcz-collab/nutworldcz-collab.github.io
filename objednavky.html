@@ -365,6 +365,10 @@ body.nh-trzby .nh-trz { display: flex !important; }
 
 .nh-kp { display: inline-block; margin-left: 6px; background: #f7ab31; color: #3e2c1c; font-size: 11px; font-weight: 800; border-radius: 10px; padding: 1px 8px; white-space: nowrap; text-decoration: none; animation: nhkp 1.6s ease-in-out 3; }
 @keyframes nhkp { 50% { box-shadow: 0 0 0 4px rgba(247,171,49,.35); } }
+
+.nh-old { display: inline-block; margin-left: 6px; background: #b91c1c; color: #fff; font-size: 11px; font-weight: 800; border-radius: 10px; padding: 1px 8px; white-space: nowrap; }
+.nh-starsi { margin: 10px max(16px, env(safe-area-inset-left, 0px)); background: #fff5f5; border: 2px solid #b91c1c; color: #7f1d1d; border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+.nh-starsi button { margin-left: 8px; border: 0; background: #b91c1c; color: #fff; border-radius: 8px; padding: 4px 10px; font: 700 13px 'Exo 2', sans-serif; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -414,6 +418,7 @@ body.nh-trzby .nh-trz { display: flex !important; }
 
 <div id="tab-cs" class="tab-content active">
   <div class="shop-summary" id="cs-summary"></div>
+  <div class="nh-starsi" id="cs-starsi" hidden></div>
   <div id="cs-sections"></div>
   <details class="nh-fold"><summary><span>🎁 Kombinované dárky — složky k přípravě</span><b data-nh-cnt="cs-darky-kombinovane"></b></summary><div id="cs-darky-kombinovane"></div></details>
   <details class="nh-fold"><summary><span>📦 Velké objednávky</span><b data-nh-cnt="cs-velke-objednavky"></b></summary><div id="cs-velke-objednavky"></div></details>
@@ -423,6 +428,7 @@ body.nh-trzby .nh-trz { display: flex !important; }
 <div id="tab-cz" class="tab-content">
   <div class="shop-summary" id="cz-summary"></div>
   <div id="cz-badge" style="padding:6px max(20px,env(safe-area-inset-left,0px));background:var(--bg);border-bottom:1px solid var(--border);font-size:11px;color:var(--fg3);display:none;align-items:center;gap:6px"></div>
+  <div class="nh-starsi" id="cz-starsi" hidden></div>
   <div id="cz-sections"></div>
   <details class="nh-fold"><summary><span>🎁 Kombinované dárky — složky k přípravě</span><b data-nh-cnt="cz-darky-kombinovane"></b></summary><div id="cz-darky-kombinovane"></div></details>
   <details class="nh-fold"><summary><span>📦 Velké objednávky</span><b data-nh-cnt="cz-velke-objednavky"></b></summary><div id="cz-velke-objednavky"></div></details>
@@ -433,6 +439,7 @@ body.nh-trzby .nh-trz { display: flex !important; }
   <div class="nh-sk-banner">🇸🇰 SLOVENSKÝ E-SHOP — štítky SK, ceny v €</div>
   <div class="shop-summary" id="sk-summary"></div>
   <div id="sk-badge" style="padding:6px max(20px,env(safe-area-inset-left,0px));background:var(--bg);border-bottom:1px solid var(--border);font-size:11px;color:var(--fg3);display:none;align-items:center;gap:6px"></div>
+  <div class="nh-starsi" id="sk-starsi" hidden></div>
   <div id="sk-sections"></div>
   <details class="nh-fold"><summary><span>🎁 Kombinované dárky — složky k přípravě</span><b data-nh-cnt="sk-darky-kombinovane"></b></summary><div id="sk-darky-kombinovane"></div></details>
   <details class="nh-fold"><summary><span>📦 Velké objednávky</span><b data-nh-cnt="sk-velke-objednavky"></b></summary><div id="sk-velke-objednavky"></div></details>
@@ -842,6 +849,7 @@ function renderCurrentView(shopKey) {
   else renderProcessView(shopKey);
   skladBadges(shopKey);
   kompletBadges();
+  starsiBanner(shopKey);
   if (shopKey === 'sk') renderCurrentView('cs');
 }
 
@@ -1511,6 +1519,20 @@ function giftSrcHtml(sources, color) {
   ).join('')}</div>`;
 }
 
+/* ⏰ oldest orders first (Jan 2026-11-30): days since the oldest order day that still holds this item (orders finished
+   in Shoptet are already subtracted) */
+function nejstarsi(it) { return Object.keys(it.by_date || {}).filter(d => it.by_date[d] > 0).sort()[0] || ''; }
+function stariDny(it) { const d = nejstarsi(it); return d ? Math.max(0, Math.round((new Date(TODAY) - new Date(d)) / 864e5)) : 0; }
+function starsiBanner(shopKey) {
+  const el = document.getElementById(`${shopKey}-starsi`); if (!el) return;
+  if (activeDate !== TODAY || REPORT_LIVE) { el.hidden = true; return; }
+  let ks = 0, od = '';
+  ((REPORT[shopKey] || {}).rozklad || []).forEach(p => p.groups.forEach(g => g.variants.forEach(v => v.items.forEach(it => {
+    for (const [d, q] of Object.entries(it.by_date || {})) if (d < TODAY && q > 0) { ks += q; if (!od || d < od) od = d; } }))));
+  el.hidden = !ks;
+  if (ks) el.innerHTML = `⚠️ Z předchozích dnů (od ${fmtDate(od)}) čeká ještě <b>${ks.toLocaleString('cs-CZ')} ks</b> — objednávky zatím nevyřízené v Shoptetu.
+    <button type="button" onclick="document.querySelector('.date-pill').click()">📅 Zobrazit vše</button>`;
+}
 function makeProductRow(it, qty, color, giftSrc) {
   // Lookup jen pro expandované složky kombinovaných dárků (base kód bez lomítka)
   // Jednodruhové dárky (kód s lomítkem jako "101/50") sources nepotřebují
@@ -1523,9 +1545,11 @@ function makeProductRow(it, qty, color, giftSrc) {
   // 🇸🇰 how many of the pieces go to the SK e-shop (SK label!) — for the chosen day, not the whole week (Jan 2026-11-30)
   const skq = VU_SHOP === 'sk' ? qty : VU_SHOP === 'cs' ? Math.min(qty, activeDate === 'all' ? (it.cs_sk || 0) : ((it.sk_bd || {})[activeDate] || 0)) : 0;
   const skCls = VU_SHOP === 'cs' && skq > 0 && skq >= qty ? ' nh-sk-only' : '';
+  const st = activeDate === 'all' ? stariDny(it) : 0;
+  const stari = st >= 2 ? ` <span class="nh-old" title="Nejstarší objednávka s touto položkou je z ${fmtDate(nejstarsi(it))}">⏰ čeká ${st} ${st < 5 ? 'dny' : 'dní'}</span>` : '';
   const giftBadge = (it.is_gift ? ' <span class="gift-badge">🎁</span>' : '') + (VU_SHOP === 'cs' && skq > 0
     ? (skq >= qty ? ` <span class="nh-sk" title="Celé na slovenský e-shop — SK štítek">🇸🇰 jen SK</span>`
-                  : ` <span class="nh-sk" title="Štítky: ${qty - skq}× CZ, ${skq}× SK">${qty - skq} 🇨🇿 + ${skq} 🇸🇰</span>`) : '');
+                  : ` <span class="nh-sk" title="Štítky: ${qty - skq}× CZ, ${skq}× SK">${qty - skq} 🇨🇿 + ${skq} 🇸🇰</span>`) : '') + stari;
   if (src) {
     return `<div class="product-row ing-row${skCls}" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" data-sk="${skq}" onclick="toggleDone('${vuKod(it)}', this)">
       <span class="done-check">✓</span>
@@ -1580,7 +1604,8 @@ function renderSections(shopKey) {
       const variantCards = g.variants.map(v => {
         const vTotal = v.items.reduce((s, it) => s + getQty(it, activeDate), 0);
         if (vTotal === 0) return '';
-        const rows = v.items.filter(it => getQty(it, activeDate) > 0).sort((a, b) => getQty(b, activeDate) - getQty(a, activeDate)).map(it => {
+        const rows = v.items.filter(it => getQty(it, activeDate) > 0)
+          .sort((a, b) => (activeDate === 'all' ? stariDny(b) - stariDny(a) : 0) || getQty(b, activeDate) - getQty(a, activeDate)).map(it => {
           const qty = getQty(it, activeDate);
           return makeProductRow(it, qty, p.color, giftSrc);
         }).join('');
