@@ -1658,6 +1658,10 @@ async function loadData() {
 
 loadData();
 </script>
+<script>
+// ?q=… (from 🔎 Stav objednávky: „🏭 Ve výrobě →“) = pre-filled search, applied when the report is drawn
+(function () { const q = new URLSearchParams(location.search).get('q'); if (q) { const i = document.getElementById('search-input'); if (i) i.value = q; } })();
+</script>
 <script src="vukoly.js"></script>
 <script>
 // production tasks: redraw when someone takes / finishes an item (30 s refresh in vukoly.js)
