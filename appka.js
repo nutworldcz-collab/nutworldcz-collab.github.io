@@ -344,14 +344,17 @@
       const b = $('#pd-go'); b.disabled = true; b.textContent = 'Ukládám…';
       try {
         const r = await api('predavka', {odkud: document.querySelector('input[name=pd-od]:checked').value, kam: document.querySelector('input[name=pd-kam]:checked').value,
-          karta: $('#pd-k').value, den: $('#pd-den').value, bedny: $('#pd-b').value, pozn: $('#pd-x').value, polozky: rows});
+          karta: $('#pd-k').value, den: $('#pd-den').value, bedny: $('#pd-b').value, pozn: $('#pd-x').value, polozky: rows,
+          // from balírna the 45×20 slip goes straight to its Zebra (Jan 2026-11-30); A4 slip stays one tap away
+          tisk: document.querySelector('input[name=pd-od]:checked').value === 'BALIRNA' ? 'BALIRNA' : ''});
         box().innerHTML = css + `<div class="card" style="border-left:4px solid #6fa044"><div class="h">✅ Předáno · ${esc(r.id)}</div>
             <div class="s">${esc(r.odkud_nazev)} → <b>${esc(r.kam_nazev)}</b> · ${r.bedny} ${r.bedny === 1 ? 'bedna' : r.bedny < 5 ? 'bedny' : 'beden'}${r.karta_nazev ? ' · ' + esc(r.karta_nazev) : ''}</div>
             <div class="s">Přebírající dostal upozornění. Lístek nalep na bednu — naskenováním se bedna převezme.</div></div>
           <button class="big b-h" id="pd-t">🖨 Vytisknout lístek${r.bedny > 1 ? 'y (' + r.bedny + ')' : ''}</button>
           <button class="big b-l" onclick="APPKA.routes.predat()">📤 Předat další</button><button class="big b-l" onclick="go('domu')">← Domů</button>`;
         $('#pd-t').onclick = () => tisk(r.id);
-        tisk(r.id);
+        if (r.tisk) $('#pd-t').insertAdjacentHTML('beforebegin', '<div class="card" style="border-left:4px solid #2d5a1b"><div class="s">🖨 Štítek 45×20 s QR se tiskne na Zebře v balírně. Velký lístek A4 jen když ho potřebuješ.</div></div>');
+        else tisk(r.id);
       } catch (e) { b.disabled = false; b.textContent = '📤 Předat a vytisknout lístek'; say($('#pd-m'), e.message, true); }
     };
   }
@@ -375,9 +378,11 @@
           <textarea id="pv-x" rows="1" placeholder="Poznámka (nepovinné)"></textarea>
           <button class="big b-z" id="pv-go">✅ Převzato</button><div id="pv-m"></div></div>` : ''}
       <button class="big b-l" id="pv-t">🖨 Lístek znovu</button>
+      <button class="big b-l" id="pv-z2">🏷 Štítek znovu na Zebru (balírna)</button>
       ${open && (r.kdo === ME.jmeno || st.vedouci) ? '<button class="big b-l" id="pv-z">↩ Zrušit předávku</button>' : ''}
       <button class="big b-l" onclick="go('prevzit')">📷 Další lístek</button>`;
     $('#pv-t').onclick = () => tisk(r.id);
+    $('#pv-z2').onclick = async e => { try { await api('predavka/' + r.id + '/tisk', {tiskarna: 'BALIRNA'}); e.target.textContent = '✅ Posláno do tiskárny'; } catch (err) { alert(err.message); } };
     const z = $('#pv-z'); if (z) z.onclick = async () => { if (!confirm('Opravdu zrušit předávku ' + r.id + '? (např. špatně zadaná)')) return; try { await api('predavka/' + r.id + '/zrusit', {}); drawPrevzit(r.id); } catch (e) { alert(e.message); } };
     const g = $('#pv-go');
     if (g) {
