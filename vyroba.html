@@ -2012,6 +2012,16 @@ async function syncAndRenderVzorky(){
   }
 }
 
+// 👤 Zadat úkol / 🙋 Beru si on every sample item (Jan 2026-11-30: „na vzorky ve výrobě zadat práci → do aplikace“) —
+// same production tasks as the orders (vukoly.js), ref vzorek:<id>_<item>; hidden until the tasks are launched
+function vzUkol(vz, it, idx){
+  if(!window.NWUkoly||!NWUkoly.on()) return '';
+  const ref=`vzorek:${vz.id}_${idx}`;
+  NWUkoly.meta[ref]={zdroj:'vyroba',ref,karta:'',firma:`Vzorek ${vz.id} · ${vz.klient||''}`.trim(),produkt:it.produkt||'vzorek',
+    kod:((it.slozeni||[])[0]||{}).kod||'',obal:it.obal||'',gram:it.gramaz||'',ks:+it.pocet||1,dilna:'balirna',
+    text:`Vzorek ${vz.id}: ${it.pocet||1} ks ${it.produkt||''}${it.gramaz?' '+it.gramaz:''}${it.obal?' · '+it.obal:''}${vz.deadline?' · do '+vzFmtD(vz.deadline):''}`};
+  return `<div style="margin-top:4px">${NWUkoly.html(ref,NWUkoly.meta[ref])}</div>`;
+}
 function renderVzorky(){
   const mc=document.getElementById('main-content');
   document.getElementById('summary').style.display='none';
@@ -2070,6 +2080,7 @@ function renderVzorky(){
         ${itTags ? `<div class="vz-tags" style="margin-top:2px">${itTags}</div>` : ''}
         ${it.popis ? `<div style="font-size:12px;color:#888;font-style:italic;margin-top:2px">${vzEsc(it.popis)}</div>` : ''}
         ${slHtml}
+        ${vzUkol(vz, it, idx)}
       </div>`;
     }).join('');
 
@@ -2154,7 +2165,7 @@ loadFirmaStatus();
 loadData();
 </script>
 <script src="vukoly.js"></script>
-<script>NWUkoly.load('vyroba',()=>render()).then(d=>{if(d&&d.smi)render();});</script>
+<script>NWUkoly.load('vyroba',()=>activeView==='vzorky'?renderVzorky():render()).then(d=>{if(d&&d.smi)(activeView==='vzorky'?renderVzorky():render());});</script>
 <script src="nw-data.js"></script>
 <script src="vyroba-sync.js"></script>
 <script src="vyroba-nahled.js"></script>

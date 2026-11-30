@@ -58,6 +58,9 @@ a { color: var(--brown); font-weight: 700; }
 .it .r2 .kod { margin-left: auto; font-size: 12px; }
 .it .ks .ok { color: var(--ok); }
 .kdo { font-size: 15px; margin-top: 5px; color: #3a2a1c; }
+.pr { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+.pr .vu-chips { margin-top: 0; }
+.vyr { font-size: 14px; text-decoration: none; background: var(--brown-soft); border-radius: 8px; padding: 4px 9px; }
 .proc { font-size: 14px; margin-top: 5px; color: #7a2a10; font-weight: 600; }
 details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); font-weight: 700; font-size: 14px; }
 .st { font-size: 16px !important; }
@@ -103,12 +106,26 @@ details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); fon
         <span class="muted">· na dílně ${kg(r.na_dilne, r.mj)} · ve skladu ${fmt(r.ve_skladu, r.mj === 'kg' ? 1 : 0)}</span></div>`));
     return rows.length ? `<details><summary>Podrobnosti</summary><div class="sub">${rows.join('')}</div></details>` : '';
   }
+  // 👤 Zadat úkol / 🙋 Beru si (same production tasks as Objednávky, vukoly.js) + jump to the product in Výrobní rozklad
+  const TODAY = new Date().toISOString().slice(0, 10);
+  const kk = k => String(k || '').toUpperCase().replace('SKX', '').replace(/(\d)G$/, '$1');
+  function prace(o, x) {
+    if (['hotovo', 'vychystano', 'zabaleno', 'uzavreno'].includes(x.stav)) return '';
+    const odkaz = `<a class="vyr" href="/objednavky.html?q=${encodeURIComponent(x.nazev.replace(/\s+\S*\?:.*$/, '').slice(0, 40))}">🏭 Ve výrobě →</a>`;
+    if (!window.NWUkoly || !NWUkoly.on()) return `<div class="pr">${odkaz}</div>`;
+    const dk = x.typ === 'darek', ref = dk ? 'eshop:dk:' + x.kod : 'eshop:cs:' + kk(x.kod), gm = x.nazev.match(/(\d+(?:[.,]\d+)?)\s?(g|kg)\b/i);
+    NWUkoly.meta[ref] = {zdroj: 'eshop', ref, firma: dk ? 'E-shop dárky' : 'E-shop', produkt: x.nazev, kod: x.kod,
+      gram: gm ? gm[1] + gm[2].toLowerCase() : '', ks: x.chybi, dilna: dk ? 'darkovna' : 'balirna', sam: true};
+    return `<div class="pr">${NWUkoly.html(ref, NWUkoly.meta[ref], TODAY)}${odkaz}</div>`;
+  }
   function bar(h, c) { const p = c ? Math.min(100, Math.round(h / c * 100)) : 0; return `<div class="prog"><i style="width:${p}%"></i></div>`; }
+  let LAST = null;
   function drawObj(o) {
+    LAST = o;
     const radky = o.radky.map(x => `<div class="it ${esc(x.stav)}">
       <div class="h"><b>${esc(x.nazev)}</b><span class="ks"><span class="${x.pripraveno >= x.ks ? 'ok' : ''}">${n0(x.pripraveno)}</span> / ${n0(x.ks)} ks</span></div>
       <div class="r2">${chip(x.stav)}${x.mista && x.mista.length ? ` <span class="muted">📍 ${x.mista.map(m => esc(ZN[m] || m)).join(', ')}</span>` : ''}<span class="muted kod">${esc(x.kod)}</span></div>
-      ${kdo(x.kdo)}${proc(x)}${detail(x)}${x.nezname && x.nezname.length ? `<div class="err">${x.nezname.map(esc).join('<br>')}</div>` : ''}</div>`).join('');
+      ${kdo(x.kdo)}${proc(x)}${prace(o, x)}${detail(x)}${x.nezname && x.nezname.length ? `<div class="err">${x.nezname.map(esc).join('<br>')}</div>` : ''}</div>`).join('');
     $('out').innerHTML = `<div class="box head">
         <div class="hrow"><h2>${o.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${esc(o.cislo)}</h2>${chip(o.stav)}</div>
         <div class="muted">${ft(o.vytvoreno)} · ${esc(o.stav_shoptet)} · ${o.zaplaceno ? 'zaplaceno' : o.dobirka ? 'dobírka' : 'nezaplaceno'} · ${esc(o.doprava)}</div>
@@ -149,11 +166,14 @@ details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); fon
       if (q) history.replaceState(null, '', '?q=' + encodeURIComponent(q));
     } catch (e) { $('out').innerHTML = `<div class="box err">${esc(e.message)}</div>`; }
   }
+  window.NWStav = {last: () => LAST, redraw: () => LAST && drawObj(LAST)};
   $('f').onsubmit = e => { e.preventDefault(); $('q').blur(); hledej($('q').value.trim()); };
   const q0 = new URLSearchParams(location.search).get('q');
   if (q0) { $('q').value = q0; hledej(q0); } else $('q').focus();
 })();
 </script>
+<script src="vukoly.js"></script>
+<script>if (window.NWUkoly) NWUkoly.load('eshop', () => window.NWStav && NWStav.redraw()).then(d => { if (d && d.smi && window.NWStav) NWStav.redraw(); });</script>
 <script src="pin-guard.js"></script>
 </body>
 </html>
