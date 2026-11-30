@@ -311,6 +311,30 @@
     $('#py-sk').onclick = () => { location.href = '/dofasy.html'; };
   }
 
-  const reg = () => { if (!window.APPKA) return false; Object.assign(window.APPKA.routes, {inventura: drawInventura, dochazi: drawDochazi, odpis: drawOdpis, pytel: drawPytel}); return true; };
+  // ───────────── 🔎 STAV OBJEDNÁVKY — quick field in the app, the page itself is stav-objednavky.html (opens inside the app)
+  const smiStav = () => role() === 'admin' || (typeof can === 'function' && can('stav-objednavky.html'));
+  const openStav = q => { const u = 'stav-objednavky.html' + (q ? '?q=' + encodeURIComponent(q) : '');
+    if (typeof openPage === 'function') openPage(u); else location.href = '/' + u; };
+  function drawStav() {
+    title('🔎 Stav objednávky');
+    box().innerHTML = css + `<div class="card"><div class="h">Na co čeká objednávka?</div>
+      <div class="row2"><input type="text" id="so-q" placeholder="číslo objednávky nebo firma" inputmode="search" enterkeyhint="search" autocomplete="off">
+      <button class="big b-h" id="so-go" style="flex:0 0 64px;margin-top:4px">🔎</button></div>
+      <div class="s" style="margin-top:6px">Stačí konec čísla (např. 4982). Ukáže každou položku: hotové / balírna / dárkovna / dofas / chybí surovina + co dál.</div></div>`;
+    const go_ = () => { const v = $('#so-q').value.trim(); if (v) openStav(v); };
+    $('#so-go').onclick = go_;
+    $('#so-q').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go_(); } };
+    $('#so-q').focus();
+  }
+
+  const reg = () => {
+    if (!window.APPKA) return false;
+    const routes = {inventura: drawInventura, dochazi: drawDochazi, odpis: drawOdpis, pytel: drawPytel, stavobj: drawStav};
+    if (window.APPKA.add) window.APPKA.add({routes,
+      more: it => smiStav() ? it('stavobj', '🔎', 'Stav objednávky', 'číslo objednávky → na co čeká, co dál') : '',
+      home: b => smiStav() ? b('stavobj', '🔎 Stav objednávky') : ''});
+    else Object.assign(window.APPKA.routes, routes);
+    return true;
+  };
   if (!reg()) document.addEventListener('DOMContentLoaded', reg);
 })();

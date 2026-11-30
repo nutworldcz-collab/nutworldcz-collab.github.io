@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<script>
+  // server only — the GitHub copy forwards to the tools server 1:1
+  if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stav objednávky</title>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { color-scheme: light; --brown: #83502e; --brown-dark: #5c381f; --brown-soft: #f1e6da; --amber: #f7ab31; --accent: #da1668; --leaf: #6fa044;
+  --border: #d9c9b8; --bg: #e8ddd4; --ok: #2d5a1b; --nok: #b91c1c; }
+body { font-family: 'Source Sans 3', Arial, sans-serif; background: var(--bg); color: #1a0f06; min-height: 100vh; padding: 12px 10px 80px; }
+.page { max-width: 900px; margin: 0 auto; }
+.hdr { background: linear-gradient(135deg, var(--brown-dark) 0%, var(--brown) 55%, #a0622a 100%); border-radius: 12px; padding: 14px 18px; position: relative; overflow: hidden; margin-bottom: 12px; }
+.hdr::after { content: ''; position: absolute; top: -20px; right: -20px; width: 140px; height: 140px; border-radius: 50%; background: rgba(247,171,49,.15); pointer-events: none; }
+.hdr .label { color: var(--amber); font-size: 11px; letter-spacing: 3px; text-transform: uppercase; }
+.hdr h1 { font-family: 'Exo 2', sans-serif; font-size: 24px; font-weight: 800; color: #fff; }
+.q { display: flex; gap: 8px; margin-top: 10px; position: relative; z-index: 1; }
+.q input { flex: 1; min-width: 0; font-size: 19px; font-weight: 700; padding: 12px; border: 0; border-radius: 10px; background: #fff; color: #1a0f06; }
+.q button { border: 0; border-radius: 10px; padding: 0 18px; font-size: 19px; font-weight: 800; background: var(--amber); color: #3a2400; cursor: pointer; }
+.box { background: #fff; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+.head h2 { font-family: 'Exo 2', sans-serif; font-size: 21px; color: var(--brown-dark); }
+.muted { color: #8a6a50; font-size: 14px; }
+.st { font-family: 'Exo 2', sans-serif; font-size: 20px; font-weight: 800; border-radius: 10px; padding: 10px 14px; margin-top: 10px; }
+.st.surovina_chybi { background: #fde8e8; color: var(--nok); }
+.st.poslat_dofas, .st.dofas { background: #fff3d6; color: #7a4f00; }
+.st.balirna, .st.darkovna { background: #f1e6da; color: var(--brown-dark); }
+.st.hotovo, .st.vychystano, .st.zabaleno, .st.uzavreno { background: #e4f3e7; color: var(--ok); }
+.prog { height: 8px; background: #eee3d7; border-radius: 99px; margin-top: 8px; overflow: hidden; }
+.prog i { display: block; height: 100%; background: var(--leaf); }
+.it { border-left: 6px solid #c8976a; background: #fdfaf7; border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
+.it.hotovo, .it.vychystano, .it.zabaleno, .it.uzavreno { border-left-color: var(--leaf); }
+.it.surovina_chybi { border-left-color: var(--nok); }
+.it.poslat_dofas, .it.dofas { border-left-color: var(--amber); }
+.it .h { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.it .h b { font-size: 17px; }
+.it .h .ks { margin-left: auto; font-weight: 800; font-family: 'Exo 2', sans-serif; font-size: 17px; white-space: nowrap; }
+.it .w { font-size: 15px; font-weight: 700; margin-top: 3px; }
+.sub { font-size: 14px; color: #5a4030; margin-top: 4px; padding-left: 4px; }
+.sub div { margin-top: 2px; }
+.kroky li { margin: 6px 0 0 22px; font-size: 16px; }
+.hit { display: block; width: 100%; text-align: left; background: #fdfaf7; border: 2px solid #e2cfb9; border-radius: 10px; padding: 10px 12px; margin-top: 8px; cursor: pointer; font: inherit; color: inherit; }
+a { color: var(--brown); font-weight: 700; }
+.err { color: var(--nok); font-weight: 700; }
+.nahled { background: #fff3d6; color: #7a4f00; border-radius: 10px; padding: 8px 12px; font-size: 14px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="hdr"><div class="label">Nutworld · sklad</div><h1>🔎 Stav objednávky</h1>
+    <form class="q" id="f"><input id="q" placeholder="číslo objednávky nebo firma" autocomplete="off" inputmode="search" enterkeyhint="search"><button>🔎</button></form></div>
+  <div class="nahled">Náhled skladu — stav počítá ze zkušebních dat skladu (ostře od 2. 1. 2027), takže „chybí surovina“ může být jen chybějící zásoba v náhledu.</div>
+  <div id="out"><div class="box muted">Zadej číslo objednávky (stačí konec, např. 4982) nebo název firmy u zakázky.</div></div>
+</div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const fmt = (n, d = 2) => Number(n || 0).toLocaleString('cs-CZ', {maximumFractionDigits: d});
+  const ft = t => t ? new Date(t).toLocaleString('cs-CZ', {day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit'}) : '';
+  const API = location.origin + '/api/sklad/';
+  async function get(p) { const r = await fetch(API + p, {credentials: 'same-origin', cache: 'no-store'}); let j = {}; try { j = await r.json(); } catch (e) {} if (!r.ok || j.chyba) throw new Error(j.chyba || ('chyba ' + r.status)); return j; }
+  const W = {  // what one item waits for
+    surovina_chybi: '🛒 chybí surovina / obal — nakoupit', poslat_dofas: '🥜 balírna musí poslat dofas', dofas: '🥜 čeká na skladníka (dofas)',
+    balirna: '🏭 čeká na balírnu', darkovna: '🎁 čeká na dárkovnu', hotovo: '✅ hotové na skladě',
+    vychystano: '📮 vychystáno', zabaleno: '📦 zabaleno', uzavreno: '✔ vyřízeno'};
+  const R = {ok: '✅ na dílně je', poslat_dofas: '🥜 je ve skladu → poslat dofas', dofas: '🥜 dofas', nakoupit: '🛒 není → nakoupit', dochazi: '📦 na dílně dochází → doplnit'};
+
+  function potreba(rows) {
+    return rows.filter(r => r.stav !== 'ok' || r.druh === 'surovina').map(r => `<div>${r.druh === 'obal' ? '📦' : '🥜'} <b>${esc(r.nazev)}</b> ${fmt(r.potreba, r.mj === 'kg' ? 2 : 0)} ${esc(r.mj)}
+      — ${R[r.stav] || esc(r.stav)}${r.dofas ? ` <a href="/dofasy.html#${esc(r.dofas.id)}">${esc(r.dofas.id)}</a>${r.dofas.kdo ? ' (chystá ' + esc(r.dofas.kdo) + ')' : ''}` : ''}
+      <span class="muted">· na dílně ${fmt(r.na_dilne, r.mj === 'kg' ? 2 : 0)} · ve skladu ${fmt(r.ve_skladu, r.mj === 'kg' ? 1 : 0)}</span></div>`).join('');
+  }
+  function drawObj(o) {
+    const pct = o.celkem ? Math.round(o.hotovo / o.celkem * 100) : 0;
+    const radky = o.radky.map(x => `<div class="it ${esc(x.stav)}"><div class="h"><b>${esc(x.nazev)}</b> <span class="muted">${esc(x.kod)}</span><span class="ks">× ${fmt(x.ks, 0)}</span></div>
+      <div class="w">${W[x.stav] || esc(x.stav)}${x.chybi > 0 && x.pripraveno > 0 ? ` <span class="muted">(${fmt(x.pripraveno, 0)} hotové, ${fmt(x.chybi, 0)} chybí)</span>` : ''}${x.mista && x.mista.length ? ` <span class="muted">· 📍 ${x.mista.map(esc).join(', ')}</span>` : ''}</div>
+      <div class="sub">${x.sacky ? x.sacky.map(s => `<div>🛍 sáček <b>${esc(s.nazev)}</b> — v dárkovně ${fmt(s.v_darkovne, 0)} / potřeba ${fmt(s.potreba, 0)}${s.v_darkovne >= s.potreba ? ' ✅' : ' → balírna'}</div>`).join('') : ''}
+        ${x.potreba ? potreba(x.potreba) : ''}${x.nezname && x.nezname.length ? `<div class="err">${x.nezname.map(esc).join('<br>')}</div>` : ''}</div></div>`).join('');
+    $('out').innerHTML = `<div class="box head"><h2>${o.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${esc(o.cislo)}</h2>
+        <div class="muted">vytvořena ${ft(o.vytvoreno)} · ${esc(o.stav_shoptet)} · ${o.zaplaceno ? 'zaplaceno' : o.dobirka ? 'dobírka' : 'nezaplaceno'} · ${esc(o.doprava)}</div>
+        <div class="st ${esc(o.stav)}">${esc(o.stav_text)}</div>
+        <div class="muted" style="margin-top:6px">hotovo ${o.hotovo} z ${o.celkem} položek</div><div class="prog"><i style="width:${pct}%"></i></div>
+        ${o.vychystano ? `<div class="muted" style="margin-top:6px">📮 vychystal ${esc(o.vychystano.kdo)} ${ft(o.vychystano.cas)}${o.vychystano.zabaleno ? ` · 📦 zabalil ${esc(o.vychystano.zabaleno.kdo)} ${ft(o.vychystano.zabaleno.cas)}` : ''}</div>` : ''}</div>
+      <div class="box"><b>Položky</b>${radky}</div>
+      ${o.kroky.length ? `<div class="box"><b>Co dál</b><ol class="kroky">${o.kroky.map(k => `<li>${esc(k)}</li>`).join('')}</ol></div>` : ''}
+      <div class="muted" style="text-align:center">objednávky z e-shopu načteny ${ft(o.data_cas)} · hotové kusy berou nejdřív starší objednávky</div>`;
+  }
+  function drawB2B(z) {
+    $('out').innerHTML = `<div class="box head"><h2>🏢 ${esc(z.nazev)}</h2><div class="muted">${esc(z.sloupec)}${z.url ? ` · <a href="${esc(z.url)}" target="_blank">karta zakázky</a>` : ''}</div>
+        <div class="st ${esc(z.stav)}">${esc(z.stav_text)}</div></div>
+      <div class="box"><b>Suroviny</b><div class="sub">${potreba(z.radky) || '<div class="muted">Bez surovin v rozpisu.</div>'}</div></div>
+      ${Object.keys(z.obaly).length ? `<div class="box"><b>Obaly</b><div class="sub">${Object.entries(z.obaly).map(([k, n]) => `<div>📦 ${esc(k)} × ${fmt(n, 0)}</div>`).join('')}</div></div>` : ''}`;
+  }
+  async function hledej(q, extra = '') {
+    if (!q && !extra) return;
+    $('out').innerHTML = '<div class="box muted">Hledám…</div>';
+    try {
+      const r = await get('stav_objednavky?' + (extra || 'q=' + encodeURIComponent(q)));
+      if (r.objednavka) drawObj(r.objednavka);
+      else if (r.zakazka) drawB2B(r.zakazka);
+      else if (!r.nalezeno.length) $('out').innerHTML = '<div class="box">Nic nenalezeno. Objednávky jsou z posledních týdnů; zakázky podle názvu firmy.</div>';
+      else {
+        $('out').innerHTML = `<div class="box"><b>Našel jsem víc — vyber:</b>${r.nalezeno.map((x, i) => `<button class="hit" data-i="${i}">${x.typ === 'b2b'
+          ? `🏢 <b>${esc(x.nazev)}</b> <span class="muted">${esc(x.sloupec)}</span>` : `${x.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} <b>${esc(x.cislo)}</b> <span class="muted">${ft(x.vytvoreno)} · ${esc(x.stav)}</span>`}</button>`).join('')}</div>`;
+        $('out').querySelectorAll('.hit').forEach(b => b.onclick = () => { const x = r.nalezeno[+b.dataset.i];
+          hledej('', 'klic=' + encodeURIComponent(x.klic) + (x.typ === 'b2b' ? '&typ=b2b' : '')); });
+      }
+      if (q) history.replaceState(null, '', '?q=' + encodeURIComponent(q));
+    } catch (e) { $('out').innerHTML = `<div class="box err">${esc(e.message)}</div>`; }
+  }
+  $('f').onsubmit = e => { e.preventDefault(); $('q').blur(); hledej($('q').value.trim()); };
+  const q0 = new URLSearchParams(location.search).get('q');
+  if (q0) { $('q').value = q0; hledej(q0); } else $('q').focus();
+})();
+</script>
+<script src="pin-guard.js"></script>
+</body>
+</html>

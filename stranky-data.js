@@ -367,6 +367,15 @@ window.NW_STRANKY = [
   "barva": "brown"
  },
  {
+  "soubor": "stav-objednavky.html",
+  "skupina": "sklad",
+  "ikona": "🔎",
+  "nazev": "Stav objednávky",
+  "popis": "Zadej číslo objednávky nebo firmu → na co čeká: hotové, balírna, dárkovna, dofas, chybí surovina; co dál",
+  "hlavni": 1,
+  "barva": "brown"
+ },
+ {
   "soubor": "archiv-prijmu.html",
   "skupina": "sklad",
   "ikona": "📂",
