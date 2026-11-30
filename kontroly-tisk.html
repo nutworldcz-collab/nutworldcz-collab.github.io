@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<script>
+  if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Deník kontrol (HACCP) — Nutworld</title>
+<style>
+  /* Monthly HACCP records for print / inspection (Jan 2026-11-30, bod 4). Archive min. 5 years — data stay on the server. */
+  @page{size:A4 landscape;margin:10mm}
+  *{box-sizing:border-box}
+  body{margin:0;font:12px Arial,Helvetica,sans-serif;color:#000;background:#f1e6da}
+  .bar{position:sticky;top:0;background:#5c381f;color:#fff;padding:10px 12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .bar b{margin-right:auto;font-size:15px}
+  .bar input,.bar select,.bar button{font:600 14px Arial;padding:7px 10px;border-radius:8px;border:0}
+  .bar button{background:#f7ab31;color:#2a1a0e;cursor:pointer}
+  .page{background:#fff;margin:12px auto;padding:10mm;max-width:277mm}
+  h1{font-size:18px;margin:0 0 2px}h2{font-size:14px;margin:14px 0 4px;border-bottom:1.5px solid #000;padding-bottom:2px}
+  .sub{color:#333;margin-bottom:8px}
+  table{width:100%;border-collapse:collapse;margin-bottom:6px;page-break-inside:auto}
+  th,td{border:.5px solid #777;padding:3px 4px;text-align:left;vertical-align:top}
+  th{background:#eee;font-size:11px}
+  tr.bad td{background:#ffe9f0}
+  .sign{display:flex;gap:40mm;margin-top:14mm}.sign div{border-top:1px solid #000;padding-top:2px;width:60mm}
+  @media print{.bar{display:none}body{background:#fff}.page{margin:0;padding:0;max-width:none}}
+</style>
+</head>
+<body>
+<div class="bar"><b>📒 Deník kontrol (HACCP)</b><input type="month" id="m"><select id="k"><option value="">všechny kontroly</option></select><button onclick="print()">🖨 Tisk</button></div>
+<div class="page" id="out">Načítám…</div>
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const q = new URLSearchParams(location.search), M = document.getElementById('m'), K = document.getElementById('k');
+  M.value = q.get('mesic') || new Date().toISOString().slice(0, 7);
+  let filled = false;
+  async function load() {
+    const out = document.getElementById('out');
+    try {
+      const r = await fetch('/api/appka/kontroly-denik?' + new URLSearchParams({mesic: M.value, kontrola: K.value}), {credentials: 'same-origin', cache: 'no-store'});
+      const j = await r.json(); if (!r.ok) throw new Error(j.chyba || r.status);
+      if (!filled) { K.innerHTML += j.kontroly.map(k => `<option value="${esc(k.id)}">${esc(k.nazev)}</option>`).join(''); K.value = q.get('kontrola') || ''; filled = true; }
+      const [y, mo] = j.mesic.split('-');
+      const v = (p, x) => x === true ? 'ANO' : x === false ? 'NE' : esc(x);
+      out.innerHTML = `<h1>Deník kontrol — ${+mo}/${y}</h1><div class="sub">Nutworld s.r.o. · provoz přebalování · podle HACCP plánu a SAN-01 · záznamy z aplikace (jméno a čas zapisujícího)</div>`
+        + j.kontroly.filter(k => !K.value || k.id === K.value).map(k => {
+          const z = j.zaznamy.filter(x => x.kontrola === k.id);
+          return `<h2>${esc(k.nazev)} <span style="font-weight:400;font-size:11px">· ${esc(k.zdroj)}</span></h2>`
+            + (z.length ? `<table><tr><th>Datum</th><th>Čas</th>${k.pole.map(p => `<th>${esc(p.n)}</th>`).join('')}<th>V normě</th><th>Náprava / poznámka</th><th>Zapsal(a)</th></tr>`
+              + z.map(x => `<tr class="${x.v_norme ? '' : 'bad'}"><td>${+x.den.slice(8)}. ${+x.den.slice(5, 7)}.</td><td>${esc(x.cas)}</td>${k.pole.map(p => `<td>${v(p, x.hodnoty[p.k])}</td>`).join('')}
+                <td>${x.v_norme ? 'ANO' : '<b>NE</b>'}</td><td>${esc([x.napraveno, x.pozn].filter(Boolean).join(' · '))}</td><td>${esc(x.kdo)}</td></tr>`).join('') + '</table>'
+              : '<div class="sub">Žádné záznamy.</div>');
+        }).join('') + '<div class="sign"><div>Zkontroloval (kvalitář), datum</div><div>Schválil (jednatel)</div></div>';
+    } catch (e) { out.textContent = '⚠️ ' + e.message; }
+  }
+  M.onchange = load; K.onchange = load; load();
+</script>
+</body>
+</html>

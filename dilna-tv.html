@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<script>
+  // server only (data behind login in nw_appka) — the GitHub copy forwards to the tools server (1:1)
+  if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Obrazovka dílny — Nutworld</title>
+<style>
+  /* Workshop screen (Jan 2026-11-30, bod 7): TV / tablet in the workshop, refresh every 60 s. Big, readable from 3 m. */
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#2a1a0e;color:#f1e6da;font-family:'Source Sans 3',Arial,sans-serif}
+  header{display:flex;align-items:center;gap:2vw;padding:1.4vh 2vw;background:linear-gradient(135deg,#5c381f 0%,#83502e 55%,#a0622a 100%)}
+  header h1{margin:0;font:800 4.2vh 'Exo 2',Arial,sans-serif;color:#fff}
+  header .clock{margin-left:auto;font:800 5vh Arial;color:#f7ab31}
+  header .date{font-size:2.4vh;color:#f1e6da;text-align:right}
+  header select{font:2vh Arial;border-radius:8px;padding:4px 8px;border:0}
+  main{display:grid;grid-template-columns:1.25fr 1fr;grid-template-rows:1fr 1fr;gap:1.6vh;padding:1.6vh;height:calc(100% - 9.5vh)}
+  section{background:#3a2616;border-radius:16px;padding:1.6vh 1.4vw;overflow:hidden;border:2px solid #5c381f}
+  section h2{margin:0 0 1vh;font:700 3vh 'Exo 2',Arial;color:#f7ab31;display:flex;gap:1vw;align-items:center}
+  section h2 .n{margin-left:auto;background:#f7ab31;color:#2a1a0e;border-radius:99px;padding:0 1.2vw;font-size:2.6vh}
+  .row{display:flex;gap:1vw;align-items:baseline;padding:.9vh 0;border-bottom:1px solid #5c381f;font-size:2.6vh}
+  .row b{font-weight:700;color:#fff}
+  .row .t{margin-left:auto;white-space:nowrap;font-weight:800}
+  .late{color:#ff6fa5}.today{color:#f7ab31}.ok{color:#9bd36a}
+  .tall{grid-row:1 / span 2}
+  .empty{font-size:2.6vh;color:#c8976a;padding:1vh 0}
+  .kt{display:flex;gap:1vw;font-size:2.8vh;padding:.8vh 0}
+  #err{position:fixed;bottom:1vh;right:1vw;background:#da1668;color:#fff;padding:6px 12px;border-radius:8px;font:2vh Arial;display:none}
+</style>
+</head>
+<body>
+<header><h1 id="t">📺 Dílna</h1><select id="m" aria-label="Pracoviště"><option value="BALIRNA">🥜 Balírna</option><option value="DARKOVNA">🎁 Dárkovna</option><option value="EXPEDICNI">🗄 Expediční sklad</option><option value="EXPEDICE">🚚 Expedice</option></select>
+  <div><div class="clock" id="c"></div><div class="date" id="d"></div></div></header>
+<main>
+  <section class="tall"><h2>📦 Zakázky — termíny do 3 dnů <span class="n" id="zn">0</span></h2><div id="z"></div></section>
+  <section><h2>📥 Bedny k převzetí <span class="n" id="pn">0</span></h2><div id="p"></div></section>
+  <section><h2>⚠️ Problémy · ✅ Kontroly</h2><div id="x"></div></section>
+</main>
+<div id="err"></div>
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const fd = s => s ? +s.slice(8, 10) + '. ' + +s.slice(5, 7) + '.' : '';
+  const q = new URLSearchParams(location.search);
+  const sel = document.getElementById('m');
+  sel.value = q.get('misto') || localStorage.getItem('nw_tv_misto') || 'BALIRNA';
+  sel.onchange = () => { localStorage.setItem('nw_tv_misto', sel.value); history.replaceState(null, '', '?misto=' + sel.value); load(); };
+  const tick = () => { const n = new Date(); document.getElementById('c').textContent = n.toLocaleTimeString('cs-CZ', {hour: '2-digit', minute: '2-digit'});
+    document.getElementById('d').textContent = n.toLocaleDateString('cs-CZ', {weekday: 'long', day: 'numeric', month: 'long'}); };
+  async function load() {
+    try {
+      const r = await fetch('/api/appka/tv?misto=' + encodeURIComponent(sel.value), {credentials: 'same-origin', cache: 'no-store'});
+      const j = await r.json(); if (!r.ok) throw new Error(j.chyba || r.status);
+      document.getElementById('t').textContent = '📺 ' + j.nazev;
+      document.getElementById('zn').textContent = j.zakazky.length;
+      document.getElementById('z').innerHTML = j.zakazky.map(z => `<div class="row"><b>${esc(z.nazev)}</b><span class="t ${z.po_terminu ? 'late' : z.dnes ? 'today' : ''}">${z.po_terminu ? '⚠️ ' : z.dnes ? '🔥 dnes ' : ''}${fd(z.termin)}</span></div>`).join('')
+        || '<div class="empty">Žádný termín v nejbližších 3 dnech 👍</div>';
+      document.getElementById('pn').textContent = j.predavky_ceka.length;
+      document.getElementById('p').innerHTML = j.predavky_ceka.map(p => `<div class="row"><b>${esc(p.karta)}</b> ${esc(p.text).slice(0, 60)}<span class="t">${esc(p.odkud)} · ${esc(p.cas)}</span></div>`).join('')
+        + `<div class="empty">Dnes odsud předáno: ${j.predano_dnes.beden} beden (${j.predano_dnes.predavek}×)</div>`;
+      document.getElementById('x').innerHTML = (j.problemy.map(p => `<div class="row"><b>${esc(p.typ)}</b> ${esc(p.text)}<span class="t late">${esc(p.cas)}</span></div>`).join('') || '<div class="empty">Žádné otevřené problémy 👍</div>')
+        + (j.kontroly || []).map(k => `<div class="kt"><span class="${k.hotovo ? 'ok' : 'late'}">${k.hotovo ? '✅' : '⏳'}</span>${esc(k.nazev)}</div>`).join('');
+      document.getElementById('err').style.display = 'none';
+    } catch (e) { const el = document.getElementById('err'); el.textContent = '⚠️ ' + e.message + ' — zkouším znovu'; el.style.display = 'block'; }
+  }
+  tick(); setInterval(tick, 10000); load(); setInterval(load, 60000);
+  try { navigator.wakeLock && navigator.wakeLock.request('screen'); } catch (e) {}
+</script>
+</body>
+</html>
