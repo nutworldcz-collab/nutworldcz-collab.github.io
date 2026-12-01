@@ -814,6 +814,14 @@ window.NW_STRANKY = [
   "hlavni": 1
  },
  {
+  "soubor": "chybi.html",
+  "skupina": "jan",
+  "ikona": "❗",
+  "nazev": "Chybí do objednávek",
+  "popis": "Co nestačí na otevřené objednávky e-shopu a zakázky firem — číslo objednávky, kontakt, co chybí; e-mail zákazníkovi nebo počkat na nákup, doobjednat (hlídá se 24/7)",
+  "hlavni": 1
+ },
+ {
   "soubor": "ukoly.html",
   "skupina": "jan",
   "ikona": "✅",
