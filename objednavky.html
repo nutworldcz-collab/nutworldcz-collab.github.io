@@ -1125,6 +1125,7 @@ async function renderDarkovna() {
       <input id="dk-q" placeholder="🔍 hledat dárek" style="padding:8px 10px;border:1.5px solid #d9c9b8;border-radius:8px;font-size:15px;color:var(--fg);background:var(--bg3)">
       <button class="view-btn${DK_HOTOVE ? ' active' : ''}" id="dk-hot" title="Hotové dárky jsou schované">${DK_HOTOVE ? '🙈 Schovat hotové' : `👁 Hotové (${nHot})`}</button>
       <button class="view-btn" id="dk-dofas" title="Zásoba dárkových obalů na dárkovně (krabičky, mašle, etikety…) a hromadné doplnění z hlavního skladu">📦 Obaly dárkovny</button>
+      <button class="view-btn" id="dk-bedna" style="background:#2d5a1b;border-color:#2d5a1b;color:#fff" title="Hotové dárky jdou samy do bedny; odtud je předáš na expediční sklad a vytiskne se štítek">🧺 Na expediční sklad (${bednaLoad('DARKOVNA').reduce((a, x) => a + +x.ks, 0)} ks)</button>
       <span style="font-size:12px;color:#a07850">Balírna u sáčků dá „📤 do dárkovny“, tady je vidět, na které dárky už komponenty jsou. ✅ Hotovo odepíše celý dárek.</span></div>
     ${D.map((x, i) => {
       const ok = x.lze >= x.zbyva && x.zbyva > 0, cast = x.lze > 0 && !ok, hot = !x.zbyva;
@@ -1163,6 +1164,11 @@ async function renderDarkovna() {
   box.querySelectorAll('[data-sac]').forEach(a => a.onclick = e => { e.preventDefault(); sacekOkno(a.dataset.sac, a.dataset.dar); });
   box.querySelector('#dk-dofas').onclick = () => NWDofas.dilna('DARKOVNA');
   box.querySelector('#dk-hot').onclick = () => { DK_HOTOVE = !DK_HOTOVE; renderDarkovna(); };
+  box.querySelector('#dk-bedna').onclick = () => {
+    const bar = document.getElementById('nh-bedna');
+    if (bar) { const d = bar.querySelector('details'); if (d) d.open = true; bar.scrollIntoView({block: 'end'}); bar.style.outline = '4px solid #f7ab31'; setTimeout(() => bar.style.outline = '', 1500); }
+    else alert('Bedna je prázdná. Hotový dárek (✅ Hotovo) se do bedny přidá sám — pak tu bude tlačítko „📤 Předat + štítek“ (vpravo dole).');
+  };
   bednaBar();
 }
 function dkKdoDela(c, x) {   // who works on this bag right now (production tasks „🙋 Beru si“ on the balírna rows, vukoly.js)
@@ -1353,7 +1359,7 @@ async function tickPortions(P) {
     const t = TICKS[tk(p.den, p.key)];
     if (t && (t.ks || 0) >= p.ks) continue;
     const j = await rozPost({den: p.den, kod: p.key, hotovo: true, ks: p.ks});
-    if (j.uz) jine = j.uz; else nove.push({...p, ks: p.ks - (t ? (t.ks || 0) : 0)});
+    if (j.uz) jine = j.uz; else nove.push({...p, ks: p.ks - (t ? (t.ks || 0) : 0), pred: t ? (t.ks || 0) : 0});
   }
   return {nove, jine};
 }
@@ -1511,7 +1517,8 @@ setInterval(() => { if (!document.hidden) kompletNacti(); }, 60000);
    on this device until sent), then ONE hand-over + label. Balírna prints on its Zebra; places without a printer get A4. */
 const BEDNA_MISTO = {BALIRNA: '🥜 Balírna', DARKOVNA: '🎁 Dárkovna'};
 function bednaLoad(m) { try { return JSON.parse(localStorage.getItem('nw_bedna_' + m) || '[]'); } catch (e) { return []; } }
-function bednaSave(m, L) { try { localStorage.setItem('nw_bedna_' + m, JSON.stringify(L)); } catch (e) {} bednaBar(); }
+function bednaSave(m, L) { try { localStorage.setItem('nw_bedna_' + m, JSON.stringify(L)); } catch (e) {} bednaBar();
+  const b = document.getElementById('dk-bedna'); if (b && m === 'DARKOVNA') b.textContent = `🧺 Na expediční sklad (${L.reduce((a, x) => a + +x.ks, 0)} ks)`; }
 function bednaPridat(m, it) {
   if (!SKLAD_ON || !(+it.ks > 0)) return;
   const L = bednaLoad(m), k = x => [x.kod, x.gram, x.sarze].join('|');
@@ -1566,7 +1573,7 @@ async function hotovoOkno(row, NOVE, jiz = 0) {
     fetch('/api/sklad/posledni_vyroba?kod=' + encodeURIComponent(key), {credentials: 'same-origin'}).then(r => r.json()).catch(() => ({})),
     isBag && key.includes('/') ? fetch('/api/sklad/darky_se_sackem?key=' + encodeURIComponent(key), {credentials: 'same-origin'}).then(r => r.json()).then(j => j.darky || []).catch(() => []) : [],
   ]);
-  let dnes = false;
+  let dnes = false, hotovo = qty;
   const PRIPR = [];
   // 1) every tick = production of exactly the newly ticked pieces (audit 2026-12-01: no reuse of „today's production“ —
   //    it mixed CZ/SK, bag/retail and partial re-ticks). Gift bag: lot only, raw materials are written off by the dárkovna.
@@ -1580,12 +1587,13 @@ async function hotovoOkno(row, NOVE, jiz = 0) {
   const dmt = d => d ? d.split('-').reverse().map(x => +x).join('. ') : '<span style="color:#b91c1c;font-size:15px">neznámé — u surovin ve skladu chybí DMT</span>';
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;inset:0;background:rgba(40,20,5,.5);z-index:9998;display:flex;align-items:center;justify-content:center;padding:12px';
-  const lot = p.nalezeno
+  const lotHtml = () => p.nalezeno
     ? `<div style="border:3px solid ${dnes ? '#2d5a1b' : '#b45309'};border-radius:12px;padding:10px 14px;background:${dnes ? '#f3faef' : '#fff8e6'};margin:8px 0">
-        <div style="font-size:12.5px;font-weight:700;color:#5c381f">${autoDoklad ? `Výroba zapsána automaticky (${h(qty)} ks, doklad ${h(autoDoklad)})` : dnes ? 'Dnešní výroba' : 'Poslední výroba ' + h(String(p.cas || '').slice(0, 10).split('-').reverse().join('. ')) + ' — dnešní ještě není zapsaná'}</div>
+        <div style="font-size:12.5px;font-weight:700;color:#5c381f">${autoDoklad ? `Výroba zapsána automaticky (${h(hotovo)} ks, doklad ${h(autoDoklad)})` : dnes ? 'Dnešní výroba' : 'Poslední výroba ' + h(String(p.cas || '').slice(0, 10).split('-').reverse().join('. ')) + ' — dnešní ještě není zapsaná'}</div>
         <div style="font-family:'Exo 2',sans-serif;font-size:28px;font-weight:800;color:#2d5a1b">Šarže: ${h(p.sarze)}</div>
         <div style="font-family:'Exo 2',sans-serif;font-size:19px;font-weight:800;color:#5c381f">Min. trvanlivost do: ${dmt(p.dmt)}</div></div>`
     : `<div style="border:3px solid #b45309;border-radius:12px;padding:10px 14px;background:#fff8e6;margin:8px 0;font-weight:700;color:#b45309">Šarži se nepodařilo přidělit${autoChyba ? ': ' + h(autoChyba) : ''} — zkus ✍️ Zapsat výrobu.</div>`;
+  const lot = `<div id="ho-lot">${lotHtml()}</div>`;
   // the gifts of THIS row (today's orders: „13× 99853, 1× 3535“) + bag position from the gift recipe („1/2 z kód 99853“)
   const src = [...row.querySelectorAll('.ing-src-row')].map(r => ({ks: parseInt((r.querySelector('.ing-src-qty') || {}).textContent) || 0,
     nazev: ((r.querySelector('.ing-src-name') || {}).textContent || '').trim(), kod: ((r.querySelector('.ing-src-code') || {}).textContent || '').trim()})).filter(x => x.kod && x.ks);
@@ -1607,7 +1615,9 @@ async function hotovoOkno(row, NOVE, jiz = 0) {
          <div style="font-size:12px;color:#a07850;margin-top:4px">${src.some(x => x.kombi) ? 'Krabička z více druhů: sáčky se zapíšou jako připravené (zůstávají u vás) a <b>jeden štítek KOMPLET</b> vyjede, až budou všechny druhy. ' : ''}${src.some(x => !x.kombi) ? 'Dárek z jednoho druhu: štítek vyjede hned. ' : ''}Tiskne Zebra v balírně (45×20).</div>`
       : `<div style="font-size:12.5px;color:#a07850;margin-top:8px">U řádku nejsou dnešní dárky — sáček předáš tlačítkem 📤 do dárkovny.</div>`) : '';
   box.innerHTML = `<div style="background:#fff;color:#2a1a0e;color-scheme:light;border-radius:14px;padding:16px 18px;max-width:520px;width:100%;max-height:88vh;overflow:auto;font-family:'Source Sans 3',Arial">
-    <div style="font-family:'Exo 2',sans-serif;font-size:18px;font-weight:800;color:#2d5a1b">✅ Hotovo · ${qty} ks</div>
+    <div style="font-family:'Exo 2',sans-serif;font-size:18px;font-weight:800;color:#2d5a1b">✅ Hotovo · <span id="ho-n">${qty}</span> ks</div>
+    ${qty > 1 ? `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0;font-size:14px">Udělal(a) jsi méně? <input id="ho-real" type="number" min="0" max="${qty}" inputmode="numeric" placeholder="${qty}" style="width:70px;font:700 16px Arial;padding:4px 6px;border:1.5px solid #c8976a;border-radius:8px">
+      <button id="ho-real-ok" style="${LOT_BTN}background:#f1e6da;color:#5c381f;border:0;cursor:pointer;padding:6px 10px;font-size:13px">✔ Opravit počet</button><span style="font-size:12px;color:#8a6a4a">zbytek zůstane k dodělání (◐)</span></div>` : ''}
     <div style="font-size:14px;color:#5c381f">${h(nm)} <span style="font-family:monospace;color:#a07850">${h(key)}</span></div>
     ${jiz ? `<div style="background:#fff3d6;border:2px solid #b45309;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:700;color:#7a3d00">⚠️ ${jiz} z ${qtyRow} ks už bylo odškrtnuté dřív — teď se počítá jen ${qty} ks. U dárků vyplň, kolik sáčků teď předáváš.</div>` : ''}
     ${skq ? `<div style="background:#0b4ea2;color:#fff;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:700">🇸🇰 Pozor: ${skq >= qty ? 'celé' : skq + ' z ' + qty + ' ks'} na slovenský e-shop → SK štítek${skq < qty ? ` (${czq} ks CZ)` : ''}</div>` : ''}
@@ -1660,10 +1670,33 @@ async function hotovoOkno(row, NOVE, jiz = 0) {
       box.querySelector('#ho-vysledek').innerHTML = `<div style="border:2px solid #2d5a1b;border-radius:10px;padding:8px 12px;margin-top:10px;background:#f3faef;font-size:14px;line-height:1.7">${out.join('<br>')}</div>`;
       return;
     }
+    if (e.target.id === 'ho-real-ok') {        // only part was made: lower the ticks (oldest days first), production = the real count
+      const n = Math.max(0, Math.min(hotovo, parseInt(box.querySelector('#ho-real').value)));
+      if (isNaN(n) || n >= hotovo) return;
+      e.target.disabled = true;
+      try {
+        let left = n;
+        for (const q of [...NOVE].sort((a, b) => a.den.localeCompare(b.den))) {
+          const take = Math.min(q.ks, left); left -= take;
+          await rozPost({den: q.den, kod: q.key, hotovo: true, nastav: true, ks: (q.pred || 0) + take});
+          q.ks = take;
+        }
+        if (autoDoklad) { await skPost('/api/sklad/vyroba/storno', {doklad: autoDoklad}); autoDoklad = ''; }
+        if (n > 0) {
+          const r = await skPost('/api/sklad/vyroba', isBag ? {kod: key, ks: n, jen_sarze: true} : {kod: key, ks: n, ulozit: true});
+          autoDoklad = r.doklad.cislo; await saveAkce(NOVE, {doklady: [autoDoklad]});
+          p = {nalezeno: true, doklad: r.doklad.cislo, sarze: r.sarze_vyrobku, dmt: r.dmt, cas: new Date().toISOString()};
+        } else p = {};
+        hotovo = n; box.querySelector('#ho-n').textContent = n; box.querySelector('#ho-lot').innerHTML = lotHtml();
+        const b = box.querySelector('#ho-bedna'); if (b) b.textContent = `🧺 Do bedny na expediční sklad (${n} ks)`;
+        e.target.textContent = '✅ Opraveno'; SKLAD_HOT = null; syncDone();
+      } catch (err) { e.target.disabled = false; alert(err.message); }
+      return;
+    }
     if (e.target.id === 'ho-bedna') {
       const gm = nm.match(/(\d+)\s*g\b/i), kg = nm.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
       bednaPridat('BALIRNA', {kod: key.split('/')[0], nazev: nm.replace(/\s*\d+(?:[.,]\d+)?\s*(g|kg)\b.*$/i, ''), gram: kg ? Math.round(parseFloat(kg[1].replace(',', '.')) * 1000) : gm ? +gm[1] : '',
-        ks: qty, sarze: dnes ? p.sarze : '', dmt: dnes ? p.dmt : ''});
+        ks: hotovo, sarze: dnes ? p.sarze : '', dmt: dnes ? p.dmt : ''});
       e.target.outerHTML = `<div style="margin-top:10px;font-weight:700;color:#2d5a1b">🧺 Přidáno do bedny na sklad — odešleš lištou dole.</div>`;
       return;
     }
