@@ -815,7 +815,11 @@ window.NW_STRANKY = [
  },
  {
   "soubor": "chybi.html",
-  "skupina": "jan",
+  "skupina": "sklad",
+  "jen": [
+   "Jan Vlček",
+   "Jana Nývltová"
+  ],
   "ikona": "❗",
   "nazev": "Chybí do objednávek",
   "popis": "Co nestačí na otevřené objednávky e-shopu a zakázky firem — číslo objednávky, kontakt, co chybí; e-mail zákazníkovi nebo počkat na nákup, doobjednat (hlídá se 24/7)",
@@ -823,7 +827,11 @@ window.NW_STRANKY = [
  },
  {
   "soubor": "nakup.html",
-  "skupina": "jan",
+  "skupina": "sklad",
+  "jen": [
+   "Jan Vlček",
+   "Jana Nývltová"
+  ],
   "ikona": "📋",
   "nazev": "Objednávky u dodavatelů",
   "popis": "Co je reálně objednané u dodavatelů, kdy to dorazí a za kolik; plánované z Chybí do objednávek, ruční i vložené z e-mailu; páruje se s příjmem zboží, hlídá termíny a ceny",
