@@ -822,6 +822,14 @@ window.NW_STRANKY = [
   "hlavni": 1
  },
  {
+  "soubor": "nakup.html",
+  "skupina": "jan",
+  "ikona": "📋",
+  "nazev": "Objednávky u dodavatelů",
+  "popis": "Co je reálně objednané u dodavatelů, kdy to dorazí a za kolik; plánované z Chybí do objednávek, ruční i vložené z e-mailu; páruje se s příjmem zboží, hlídá termíny a ceny",
+  "hlavni": 1
+ },
+ {
   "soubor": "ukoly.html",
   "skupina": "jan",
   "ikona": "✅",

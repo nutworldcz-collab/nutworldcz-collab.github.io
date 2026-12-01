@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<script>
+  // server only (purchase prices behind login in nw_appka/nakup.py) — the GitHub copy forwards to the tools server (1:1)
+  if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Objednávky u dodavatelů — Nutworld</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Orders placed with suppliers (Jan 2026-12-01): what is really ordered, when it arrives, prices; linked with
+     Chybí do objednávek (chybi.html) and goods-in (pairing by code + supplier). Nothing is sent from here. */
+  :root{--hn:#83502e;--tm:#5c381f;--kr:#f1e6da;--ru:#da1668;--zl:#f7ab31;--ze:#6fa044}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--kr);color:#2a1a0e;font:15px/1.45 'Source Sans 3',Arial,sans-serif}
+  header{background:linear-gradient(135deg,#5c381f 0%,#83502e 55%,#a0622a 100%);color:#fff;padding:16px 18px 14px}
+  header h1{margin:0;font:800 22px 'Exo 2',Arial,sans-serif}
+  header .sub{font-size:13px;opacity:.9;margin-top:3px}header a{color:#ffe2a8}
+  .wrap{max-width:1100px;margin:0 auto;padding:12px}
+  .tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 10px}
+  .chip{border:1.5px solid #c8976a;background:#fff;border-radius:99px;padding:5px 11px;font:600 13px 'Source Sans 3',Arial;cursor:pointer;color:#5c381f}
+  .chip.on{background:var(--tm);border-color:var(--tm);color:#fff}
+  .find{flex:1;min-width:180px;border:1.5px solid #c8976a;border-radius:10px;padding:7px 10px;font:inherit;background:#fff;color:#2a1a0e}
+  button{font:600 13px 'Source Sans 3',Arial;border-radius:9px;border:0;padding:7px 11px;cursor:pointer}
+  .b1{background:var(--zl);color:#2a1a0e}.b2{background:#eadccd;color:#5c381f}.b3{background:var(--ze);color:#fff}.b4{background:#fde7ee;color:#a10e4c}
+  .dod{background:#fbf5ee;border:1.5px solid #d9bfa3;border-radius:14px;padding:10px;margin-bottom:12px}
+  .dh{font:700 17px 'Exo 2',Arial;color:#5c381f;margin:0 2px 8px}
+  .po{background:#fff;border-radius:12px;border:1.5px solid #e2cdb7;padding:11px 13px;margin-bottom:9px}
+  .po.hl{outline:3px solid var(--zl)}
+  .po .top{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .po .id{font-weight:700;font-size:16px}
+  .s{font-size:13px;color:#6b4a2e}
+  .badge{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:700}
+  .st-planovana{background:#fde7ee;color:#a10e4c}.st-objednana,.st-potvrzena{background:#fff1d6;color:#8a5a00}
+  .st-castecne{background:#e8f0fb;color:#1f5a8a}.st-dorucena{background:#e5f2da;color:#36621a}.st-zrusena{background:#eee;color:#666}
+  table{width:100%;border-collapse:collapse;margin:8px 0;font-size:14px}
+  th,td{text-align:left;padding:5px 6px;border-top:1px solid #efe2d4;vertical-align:top}th{font-size:12px;color:#8a6a4a;border:0}
+  td.n{text-align:right;white-space:nowrap}
+  .warn{color:var(--ru);font-weight:700}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .empty{background:#fff;border-radius:12px;padding:16px;text-align:center;color:#6b4a2e}
+  dialog{border:0;border-radius:14px;padding:0;max-width:860px;width:96vw;color-scheme:light;color:#2a1a0e}
+  dialog .in{padding:16px}dialog h3{margin:0 0 8px;font:700 18px 'Exo 2',Arial}
+  dialog input,dialog textarea,dialog select{width:100%;border:1.5px solid #c8976a;border-radius:9px;padding:7px;font:inherit;color:#2a1a0e;background:#fff}
+  dialog label{display:block;font-size:13px;color:#6b4a2e;margin-bottom:6px}
+  .g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g4{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:8px}
+  .row{display:grid;grid-template-columns:2.6fr .9fr .6fr .9fr auto;gap:6px;align-items:center;margin-bottom:6px}
+  .row .x{background:#fde7ee;color:#a10e4c;padding:7px 10px}
+  .row .unk{font-size:11px;color:var(--ru)}
+  @media (max-width:700px){.g2,.g4{grid-template-columns:1fr}.row{grid-template-columns:1fr 1fr 1fr;}.row input:first-child{grid-column:1 / -1}}
+</style>
+</head>
+<body>
+<header><h1>📋 Objednávky u dodavatelů</h1><div class="sub">Co je reálně objednané, kdy to dorazí a za kolik · propojeno s <a href="chybi.html">❗ Chybí do objednávek</a> a s příjmem zboží</div></header>
+<div class="wrap">
+  <div class="tools"><button class="b1" id="nova">+ Nová objednávka</button><button class="b1" id="zmail">📧 Vložit objednávku z e-mailu</button></div>
+  <div class="tools" id="filtry"></div>
+  <div class="tools"><input class="find" id="q" type="search" placeholder="Hledat dodavatele, zboží, číslo…"></div>
+  <div id="list">Načítám…</div>
+</div>
+<datalist id="dl-dod"></datalist><datalist id="dl-kat"></datalist>
+<dialog id="dlg"><div class="in">
+  <h3 id="f-t">Objednávka</h3>
+  <div class="g2"><label>Dodavatel<input id="f-dod" list="dl-dod" autocomplete="off"></label><label>Číslo objednávky / potvrzení (nepovinné)<input id="f-cis"></label></div>
+  <div class="g2"><label>Objednáno dne<input id="f-do" type="date"></label><label>Očekávané dodání<input id="f-oc" type="date"></label></div>
+  <label>Stav<select id="f-st"></select></label>
+  <div class="s" style="margin:6px 0 4px">Položky — začni psát název nebo kód (napovídá z kmenových dat), množství, jednotka, cena Kč bez DPH za jednotku:</div>
+  <div id="f-rows"></div><button class="b2" id="f-add">+ Přidat položku</button>
+  <label style="margin-top:8px">Poznámka<textarea id="f-pz" rows="2"></textarea></label>
+  <details id="f-mail" hidden><summary class="s">Původní e-mail</summary><pre id="f-mailt" style="white-space:pre-wrap;font-size:12px"></pre></details>
+  <div class="s" id="f-sum" style="margin-top:6px"></div>
+  <div class="acts"><button class="b1" id="f-ok">Uložit</button><button class="b2" id="f-x">Zrušit</button></div>
+</div></dialog>
+<dialog id="dlm"><div class="in">
+  <h3>📧 Vložit objednávku z e-mailu</h3>
+  <div class="s">Vlož text e-mailu (objednávka, kterou jsi poslal, nebo potvrzení od dodavatele) a/nebo přidej fotku / PDF. Přečtu dodavatele, položky, množství, ceny a termín — ty to pak zkontroluješ a uložíš.</div>
+  <label style="margin-top:8px">Text e-mailu<textarea id="m-tx" rows="10"></textarea></label>
+  <label>Fotka nebo PDF (nepovinné)<input id="m-f" type="file" accept="image/*,application/pdf" multiple></label>
+  <div class="acts"><button class="b1" id="m-ok">Přečíst</button><button class="b2" id="m-x">Zrušit</button></div><div class="s" id="m-st"></div>
+</div></dialog>
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const $ = s => document.querySelector(s);
+  const fd = s => s && s.length >= 10 ? +s.slice(8, 10) + '. ' + +s.slice(5, 7) + '.' : '';
+  const num = x => (Math.round((+x || 0) * 100) / 100).toLocaleString('cs-CZ');
+  const kc = x => Math.round(+x || 0).toLocaleString('cs-CZ') + ' Kč';
+  const api = async (p, body) => {
+    const r = await fetch('/api/appka/nakup' + p, body ? {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}
+      : {credentials: 'same-origin', cache: 'no-store'});
+    const j = await r.json().catch(() => ({chyba: 'Server neodpověděl.'}));
+    if (!r.ok || j.chyba) throw new Error(j.chyba || 'chyba ' + r.status);
+    return j;
+  };
+  const FILTRY = [['aktivni', 'Plánované + na cestě'], ['planovana', '📝 Plánované'], ['cesta', '📤 Na cestě'], ['po', '⏰ Po termínu'], ['dorucena', '📦 Doručené'], ['zrusena', 'Zrušené'], ['vse', 'Vše']];
+  let D = null, KAT = [], KM = {}, F = 'aktivni', HL = decodeURIComponent(location.hash.slice(1));
+
+  async function load() {
+    try { D = await api(''); } catch (e) { $('#list').textContent = '⚠️ ' + e.message; return; }
+    draw();
+  }
+  async function loadKat() {
+    try { KAT = await api('/katalog'); } catch (e) { KAT = []; }
+    KM = Object.fromEntries(KAT.map(x => [x.klic, x]));
+    $('#dl-kat').innerHTML = KAT.map(x => `<option value="${esc(x.nazev)} · ${esc(x.kod)}">${x.mj}${x.dodavatel ? ' · ' + esc(x.dodavatel) : ''}</option>`).join('');
+    $('#dl-dod').innerHTML = [...new Set(KAT.map(x => x.dodavatel).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'cs')).map(d => `<option value="${esc(d)}">`).join('');
+  }
+  const match = (p, f) => f === 'vse' || (f === 'aktivni' && ['planovana', 'objednana', 'potvrzena', 'castecne'].includes(p.stav))
+    || (f === 'cesta' && ['objednana', 'potvrzena', 'castecne'].includes(p.stav)) || (f === 'po' && p.po_terminu) || p.stav === f;
+
+  function draw() {
+    const P = D.objednavky || [];
+    $('#filtry').innerHTML = FILTRY.map(([k, n]) => `<button class="chip${F === k ? ' on' : ''}" data-f="${k}">${n} (${P.filter(p => match(p, k)).length})</button>`).join('');
+    document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { F = b.dataset.f; draw(); });
+    const q = $('#q').value.trim().toLowerCase();
+    const list = P.filter(p => (HL && p.id === HL) || (match(p, F) && (!q || JSON.stringify([p.id, p.dodavatel, p.cislo, p.polozky.map(x => [x.nazev, x.kod])]).toLowerCase().includes(q))));
+    const by = {};
+    list.forEach(p => (by[p.dodavatel] = by[p.dodavatel] || []).push(p));
+    $('#list').innerHTML = Object.keys(by).sort((a, b) => a.localeCompare(b, 'cs')).map(d => `<div class="dod"><div class="dh">🚚 ${esc(d)}</div>${by[d].map(card).join('')}</div>`).join('')
+      || '<div class="empty">Tady nic není. Objednávky vznikají tlačítkem „📦 Doobjednat“ v Chybí do objednávek, ručně, nebo vložením z e-mailu.</div>';
+    document.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => form(P.find(p => p.id === b.dataset.ed)));
+    document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => stav(b.dataset.id, b.dataset.st));
+    if (HL) { const el = document.getElementById('po-' + HL); if (el) el.scrollIntoView({block: 'center'}); HL = ''; }
+  }
+  function card(p) {
+    const rows = p.polozky.map(x => {
+      const pr = x.prijato ? `${num(x.prijato)} ${esc(x.mj)}${x.prijato_cena ? ` · ${num(x.prijato_cena)} Kč` : ''}${x.cena_nesedi ? ' <span class="warn">⚠️ cena nesedí</span>' : ''}` : (x.rucne_dorucene ? 'ručně' : '—');
+      return `<tr><td>${esc(x.nazev)} <span class="s">${esc(x.kod || '')}${x.klic ? '' : ' · ❔ bez našeho kódu (nepropojí se)'}</span></td><td class="n">${num(x.mn)} ${esc(x.mj)}</td>
+        <td class="n">${x.cena ? num(x.cena) + ' Kč' : '—'}</td><td class="n">${x.cena ? kc(x.mn * x.cena) : ''}</td><td class="n">${pr}</td></tr>`;
+    }).join('');
+    const k = p.kryje || {};
+    const a = [];
+    a.push(`<button class="b2" data-ed="${p.id}">✏️ Upravit</button>`);
+    if (p.stav === 'planovana') a.push(`<button class="b1" data-st="objednana" data-id="${p.id}">📤 Objednáno</button>`);
+    if (p.stav === 'objednana') a.push(`<button class="b2" data-st="potvrzena" data-id="${p.id}">✅ Dodavatel potvrdil</button>`);
+    if (['objednana', 'potvrzena', 'castecne'].includes(p.stav)) a.push(`<button class="b3" data-st="dorucena" data-id="${p.id}">📦 Doručeno (ručně)</button>`);
+    if (!['dorucena', 'zrusena'].includes(p.stav)) a.push(`<button class="b4" data-st="zrusena" data-id="${p.id}">✕ Zrušit</button>`);
+    if (p.stav === 'zrusena') a.push(`<button class="b2" data-st="planovana" data-id="${p.id}">↩ Obnovit</button>`);
+    return `<div class="po${p.id === HL ? ' hl' : ''}" id="po-${p.id}"><div class="top"><span class="id">${esc(p.id)}</span><span class="badge st-${p.stav}">${esc(D.stavy[p.stav] || p.stav)}</span>
+        ${p.po_terminu ? `<span class="badge st-planovana">⏰ po termínu</span>` : ''}${p.zdroj === 'email' ? '<span class="badge st-castecne">📧 z e-mailu</span>' : p.zdroj === 'chybi' ? '<span class="badge st-castecne">❗ z Chybí</span>' : ''}
+        <span class="s" style="margin-left:auto">${p.datum_objednani ? 'objednáno ' + fd(p.datum_objednani) : 'zatím neobjednáno'}${p.ocekavano ? ' · dodání <b>' + fd(p.ocekavano) + '</b>' : ''}${p.cislo ? ' · č. ' + esc(p.cislo) : ''}</span></div>
+      <table><tr><th>Zboží</th><th class="n">Množství</th><th class="n">Cena / j.</th><th class="n">Celkem</th><th class="n">Přijato</th></tr>${rows}</table>
+      <div class="s">Celkem <b>${kc(p.celkem)}</b> bez DPH${k.objednavek || k.zakazek ? ` · pokryje ${k.objednavek ? '🛒 ' + k.objednavek + ' objednávek' : ''}${k.objednavek && k.zakazek ? ' a ' : ''}${k.zakazek ? '🏢 ' + k.zakazek + ' zakázek' : ''}, které teď čekají` : ''}
+        ${p.pozn ? '<br>📝 ' + esc(p.pozn) : ''}<br>${esc((p.historie || []).slice(-2).map(h => `${h.kdo} ${fd(h.cas)} ${String(h.cas || '').slice(11, 16)}: ${h.co}`).join(' · '))}</div>
+      <div class="acts">${a.join('')}</div></div>`;
+  }
+  async function stav(id, st) {
+    let oc = '';
+    if (st === 'objednana') { oc = prompt('Kdy má zboží dorazit? (např. 5. 12.) — můžeš nechat prázdné', '') ?? null; if (oc === null) return; oc = parseD(oc); }
+    if (st === 'zrusena' && !confirm('Opravdu zrušit tuhle objednávku?')) return;
+    if (st === 'dorucena' && !confirm('Označit jako doručené ručně? (Normálně se to propíše samo z příjmu zboží.)')) return;
+    try { await api('/stav', {id, stav: st, ocekavano: oc}); await load(); } catch (e) { alert(e.message); }
+  }
+  function parseD(s) {
+    s = String(s || '').trim(); if (!s) return '';
+    if (/^\d{4}-\d\d-\d\d$/.test(s)) return s;
+    const m = s.match(/(\d{1,2})\.\s*(\d{1,2})\.?\s*(\d{4})?/); if (!m) return '';
+    const y = m[3] || (new Date().getFullYear() + (+m[2] < new Date().getMonth() + 1 ? 1 : 0));
+    return `${y}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
+  }
+
+  // ── form (new / edit / prefilled from an e-mail)
+  let ROWS = [], CUR = null;
+  const katFromInput = v => { const m = String(v).match(/·\s*([\w./-]+)\s*$/); return m ? KAT.find(x => x.kod === m[1]) : null; };
+  function drawRows() {
+    $('#f-rows').innerHTML = ROWS.map((r, i) => `<div class="row"><input data-i="${i}" data-k="nazev" list="dl-kat" value="${esc(r.klic && KM[r.klic] ? KM[r.klic].nazev + ' · ' + KM[r.klic].kod : r.nazev)}" placeholder="název nebo kód">
+      <input data-i="${i}" data-k="mn" inputmode="decimal" value="${esc(r.mn || '')}" placeholder="množství"><input data-i="${i}" data-k="mj" value="${esc(r.mj || 'kg')}">
+      <input data-i="${i}" data-k="cena" inputmode="decimal" value="${esc(r.cena || '')}" placeholder="Kč/j."><button class="x" data-x="${i}">×</button>
+      ${r.klic ? '' : `<div class="unk" style="grid-column:1/-1">❔ ${esc(r.nazev || '')} — vyber z nápovědy, ať se to propojí s Chybí a s příjmem</div>`}</div>`).join('');
+    $('#f-rows').querySelectorAll('input').forEach(el => el.onchange = () => {
+      const r = ROWS[el.dataset.i];
+      if (el.dataset.k === 'nazev') {
+        const k = katFromInput(el.value);
+        if (k) { r.klic = k.klic; r.nazev = k.nazev; r.mj = k.mj; if (!r.cena) r.cena = k.cena; if (!$('#f-dod').value && k.dodavatel) $('#f-dod').value = k.dodavatel; }
+        else { r.klic = ''; r.nazev = el.value; }
+        drawRows();
+      } else r[el.dataset.k] = el.value.replace(',', '.');
+      sum();
+    });
+    $('#f-rows').querySelectorAll('[data-x]').forEach(b => b.onclick = () => { ROWS.splice(+b.dataset.x, 1); drawRows(); sum(); });
+    sum();
+  }
+  const sum = () => { $('#f-sum').textContent = 'Celkem ' + kc(ROWS.reduce((a, r) => a + (+r.mn || 0) * (+r.cena || 0), 0)) + ' bez DPH'; };
+  function form(p) {
+    CUR = p || {};
+    $('#f-t').textContent = CUR.id ? `✏️ ${CUR.id}` : CUR.zdroj === 'email' ? '📧 Objednávka z e-mailu — zkontroluj a ulož' : '+ Nová objednávka';
+    $('#f-dod').value = CUR.dodavatel || ''; $('#f-cis').value = CUR.cislo || '';
+    $('#f-do').value = CUR.datum_objednani || ''; $('#f-oc').value = CUR.ocekavano || ''; $('#f-pz').value = CUR.pozn || '';
+    $('#f-st').innerHTML = Object.entries(D.stavy).map(([k, n]) => `<option value="${k}"${(CUR.stav || 'planovana') === k ? ' selected' : ''}>${n}</option>`).join('');
+    $('#f-mail').hidden = !CUR.email_text; $('#f-mailt').textContent = CUR.email_text || '';
+    ROWS = JSON.parse(JSON.stringify(CUR.polozky || [{mj: 'kg'}]));
+    drawRows(); $('#dlg').showModal();
+  }
+  $('#f-add').onclick = () => { ROWS.push({mj: 'kg'}); drawRows(); };
+  $('#f-x').onclick = () => $('#dlg').close();
+  $('#f-ok').onclick = async () => {
+    const body = {...CUR, dodavatel: $('#f-dod').value.trim(), cislo: $('#f-cis').value.trim(), datum_objednani: $('#f-do').value, ocekavano: $('#f-oc').value,
+      stav: $('#f-st').value, pozn: $('#f-pz').value, polozky: ROWS.filter(r => r.klic || r.nazev)};
+    delete body.kryje; delete body.celkem; delete body.po_terminu;
+    if (body.polozky.some(r => !r.klic) && !confirm('Některé položky nemají náš kód — nepropojí se s Chybí ani s příjmem. Uložit i tak?')) return;
+    $('#f-ok').disabled = true;
+    try { const r = await api('/ulozit', body); HL = r.id; $('#dlg').close(); await load(); } catch (e) { alert(e.message); } finally { $('#f-ok').disabled = false; }
+  };
+  $('#nova').onclick = () => form({stav: 'objednana', datum_objednani: new Date().toISOString().slice(0, 10), zdroj: 'rucne'});
+
+  // ── paste from an e-mail
+  const fileData = f => new Promise((ok, ko) => {
+    if (f.type === 'application/pdf') { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = ko; r.readAsDataURL(f); return; }
+    const img = new Image(); img.onload = () => { const s = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = img.width * s; c.height = img.height * s; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); ok(c.toDataURL('image/jpeg', .85)); };
+    img.onerror = ko; img.src = URL.createObjectURL(f);
+  });
+  $('#zmail').onclick = () => { $('#m-tx').value = ''; $('#m-f').value = ''; $('#m-st').textContent = ''; $('#dlm').showModal(); };
+  $('#m-x').onclick = () => $('#dlm').close();
+  $('#m-ok').onclick = async () => {
+    $('#m-ok').disabled = true; $('#m-st').textContent = 'Čtu… (pár vteřin)';
+    try {
+      const soubory = await Promise.all([...$('#m-f').files].slice(0, 5).map(fileData));
+      const d = await api('/z-emailu', {text: $('#m-tx').value, soubory});
+      $('#dlm').close(); form(d);
+    } catch (e) { $('#m-st').textContent = '⚠️ ' + e.message; } finally { $('#m-ok').disabled = false; }
+  };
+  $('#q').oninput = draw;
+  addEventListener('hashchange', () => { HL = decodeURIComponent(location.hash.slice(1)); draw(); });
+  Promise.all([load(), loadKat()]);
+  setInterval(() => { if (!document.hidden && !$('#dlg').open && !$('#dlm').open) load(); }, 120000);
+</script>
+<script src="nw-asistent.js" defer></script>
+</body>
+</html>

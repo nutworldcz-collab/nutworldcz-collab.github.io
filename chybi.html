@@ -55,7 +55,7 @@
 </style>
 </head>
 <body>
-<header><h1>❗ Chybí do objednávek</h1><div class="sub" id="sub">Načítám…</div></header>
+<header><h1>❗ Chybí do objednávek</h1><div class="sub"><a href="nakup.html" style="color:#ffe2a8;font-weight:700">📋 Objednávky u dodavatelů →</a></div><div class="sub" id="sub">Načítám…</div></header>
 <div class="wrap">
   <div id="warn"></div>
   <h2>Co nestačí — podle dodavatelů</h2>
@@ -84,6 +84,13 @@
     if (!r.ok || j.chyba) throw new Error(j.chyba || 'chyba ' + r.status);
     return j;
   };
+  // „📦 Doobjednat“ = planned order in Objednávky u dodavatelů (nakup.html), prefilled with what is missing
+  const napi = async body => {
+    const r = await fetch('/api/appka/nakup/z-chybi', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const j = await r.json().catch(() => ({chyba: 'Server neodpověděl.'}));
+    if (!r.ok || j.chyba) throw new Error(j.chyba || 'chyba ' + r.status);
+    return j;
+  };
   const STAVY = {'': ['🕐 Čeká na rozhodnutí', 'bk'], cekat: ['⏳ Čeká na nákup', 'bc'], email: ['✉️ Zákazník informován', 'bd'],
     doplneno: ['📦 Doplněno — můžeš odeslat', 'bm'], vyreseno: ['✓ Vyřešeno', 'bm']};
   const FILTRY = [['otevrene', 'Čeká na rozhodnutí'], ['cekat', 'Čeká na nákup'], ['email', 'Informováni'], ['hotove', 'Vyřešené / doplněné'], ['vse', 'Vše']];
@@ -107,29 +114,32 @@
     ch.forEach(x => (byD[dodOf(x)] = byD[dodOf(x)] || []).push(x));
     const dods = Object.keys(byD).sort((a, b) => (a === BEZ) - (b === BEZ) || a.localeCompare(b, 'cs'));
     const card = x => {
-      const pct = x.potreba ? Math.min(100, x.skladem / x.potreba * 100) : 0, n = D.nakup && D.nakup[x.kod];
+      const pct = x.potreba ? Math.min(100, x.skladem / x.potreba * 100) : 0;
+      const obj = x.objednano ? `<div class="m" style="color:#36621a">🚚 objednáno ${kg(x.objednano, x.mj)}${x.dorazi ? ', dorazí <b>' + fd(x.dorazi) + '</b>' : ''}${x.kryto_objednavkou ? ' ✓ pokryje' : ' — <b style="color:#da1668">ještě nestačí</b>'}</div>` : '';
+      const pl = x.planovano ? `<div class="m" style="color:#a10e4c">📝 naplánováno ${kg(x.planovano, x.mj)} — ještě neobjednáno</div>` : '';
+      const po = (x.po || [])[0];
       return `<div class="sc${SUR === x.kod ? ' on' : ''}" data-k="${esc(x.kod)}"><div class="n">${x.uroven === 'nula' ? '🔴' : '🟠'} ${x.druh === 'O' ? '📦 ' : ''}${esc(x.nazev)}</div>
         <div class="bar"><i style="width:${pct}%"></i></div>
         <div class="m">skladem <b>${kg(x.skladem, x.mj)}</b> · potřeba ${kg(x.potreba, x.mj)} · chybí <b style="color:#da1668">${kg(x.chybi, x.mj)}</b></div>
         <div class="m">${x.objednavek ? `🛒 ${x.objednavek} objednávek` : ''}${x.objednavek && x.zakazek ? ' · ' : ''}${x.zakazek ? `🏢 ${x.zakazek} zakázek` : ''}</div>
-        ${n ? `<div class="m">📦 úkol doobjednat zapsán ${fd(n.cas)} ${esc((n.cas || '').slice(11, 16))}</div>` : `<button class="b2" data-nakup="${esc(x.kod)}">📦 Doobjednat jen tohle</button>`}</div>`;
+        ${obj}${pl}${po ? `<a class="m" href="nakup.html#${esc(po)}" style="color:#83502e;font-weight:700">📋 ${esc(po)} →</a> ` : ''}
+        ${x.kryto_objednavkou ? '' : `<button class="b2" data-nakup="${esc(x.kod)}">📦 Doobjednat jen tohle</button>`}</div>`;
     };
     $('#sur').innerHTML = dods.filter(d => !DOD || d === DOD).map(d => {
-      const xs = byD[d], vse = xs.every(x => D.nakup && D.nakup[x.kod]);
+      const xs = byD[d], vse = xs.every(x => (x.objednano || 0) + (x.planovano || 0) >= x.chybi - 1e-6);
       const obj = new Set(), zak = new Set();
       (D.pripady || []).forEach(p => { if (p.chybi.some(c => xs.some(x => x.kod === c.kod))) (p.typ === 'eshop' ? obj : zak).add(p.klic); });
       return `<div class="dod"><div class="dh"><b>🚚 ${esc(d)}</b><span class="s">${xs.length} ${xs.length === 1 ? 'položka' : xs.length < 5 ? 'položky' : 'položek'}${obj.size ? ` · 🛒 ${obj.size} objednávek` : ''}${zak.size ? ` · 🏢 ${zak.size} zakázek` : ''}</span>
           <span style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap"><button class="b2" data-dodf="${esc(d)}">${DOD === d ? '✕ Zrušit filtr' : '🔎 Jen jeho objednávky'}</button>
-          ${vse ? '<span class="s">📦 úkol zapsán</span>' : `<button class="b1" data-nakupd="${esc(d)}">📦 Doobjednat vše od ${esc(d)}</button>`}</span></div>
+          ${vse ? '<a class="s" href="nakup.html" style="color:#36621a;font-weight:700">✓ objednáno / naplánováno →</a>' : `<button class="b1" data-nakupd="${esc(d)}">📦 Doobjednat vše od ${esc(d)}</button>`}</span></div>
         <div class="sur">${xs.map(card).join('')}</div></div>`;
     }).join('') || '<div class="empty">Nic nechybí 👍 Všechno, co je objednané, pokryje sklad.</div>';
     document.querySelectorAll('[data-dodf]').forEach(b => b.onclick = () => { DOD = DOD === b.dataset.dodf ? '' : b.dataset.dodf; SUR = ''; draw(); });
     document.querySelectorAll('[data-nakupd]').forEach(b => b.onclick = async () => {
-      if (!confirm(`Zapsat úkol: doobjednat vše, co chybí od ${b.dataset.nakupd}?`)) return;
-      b.disabled = true; try { await api('/nakup', {dodavatel: b.dataset.nakupd}); await load(); } catch (e) { alert(e.message); b.disabled = false; } });
+      b.disabled = true; try { const po = await napi({dodavatel: b.dataset.nakupd}); location.href = 'nakup.html#' + po.id; } catch (e) { alert(e.message); b.disabled = false; } });
     document.querySelectorAll('.sc').forEach(el => el.onclick = e => { if (e.target.dataset.nakup) return; SUR = SUR === el.dataset.k ? '' : el.dataset.k; draw(); });
     document.querySelectorAll('[data-nakup]').forEach(b => b.onclick = async () => {
-      b.disabled = true; try { await api('/nakup', {kod: b.dataset.nakup}); await load(); } catch (e) { alert(e.message); b.disabled = false; } });
+      b.disabled = true; try { const po = await napi({kod: b.dataset.nakup}); location.href = 'nakup.html#' + po.id; } catch (e) { alert(e.message); b.disabled = false; } });
 
     const P = D.pripady || [];
     const st = p => (p.rozhodnuti || {}).akce || '';
@@ -171,7 +181,7 @@
         + (r.akce !== 'cekat' ? `<button class="b2" data-a="cekat" data-k="${esc(p.klic)}">⏳ Počkat na nákup</button>` : '')
         + (r.akce !== 'vyreseno' ? `<button class="b2" data-a="vyreseno" data-k="${esc(p.klic)}">✓ Vyřešeno jinak</button>` : '')
         + (r.akce ? `<button class="b2" data-a="znovu" data-k="${esc(p.klic)}">↩ Vrátit</button>` : '');
-      return `<div class="case${['vyreseno'].includes(r.akce) ? ' done' : ''}"><div>${head}<div style="margin-top:6px"><span class="badge ${sc}">${sn}</span></div>
+      return `<div class="case${['vyreseno'].includes(r.akce) ? ' done' : ''}"><div>${head}<div style="margin-top:6px"><span class="badge ${sc}">${sn}</span>${p.na_ceste ? ` <span class="badge bm">🚚 objednáno${p.dorazi ? ', dorazí ' + fd(p.dorazi) : ''}</span>` : ''}</div>
           ${r.cas && r.akce ? `<div class="s">${esc(r.kdo || '')} ${fd(r.cas)} ${esc((r.cas || '').slice(11, 16))}${r.text ? ' — ' + esc(r.text) : ''}</div>` : ''}</div>
         <div>${kont}</div><div>${co}<div class="acts">${acts}</div></div></div>`;
     }).join('') || '<div class="empty">Tady nic není 👍</div>';
