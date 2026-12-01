@@ -991,8 +991,8 @@ function sacekBadge(row, code) {
   (row.querySelector('.prod-name') || row).appendChild(a);
 }
 async function sacekOkno(key, darek) {
-  let D = [];
-  try { D = (await (await fetch('/api/sklad/darky_se_sackem?key=' + encodeURIComponent(key), {credentials: 'same-origin'})).json()).darky || []; } catch (e) {}
+  let D = [], LOT = {};
+  try { LOT = await (await fetch('/api/sklad/darky_se_sackem?key=' + encodeURIComponent(key), {credentials: 'same-origin'})).json(); D = LOT.darky || []; } catch (e) {}
   if (darek) D = D.filter(x => x.kod === darek);
   const url = (dk, l) => `/api/sklad/stitek_sacku?key=${encodeURIComponent(key)}${dk ? '&darek=' + encodeURIComponent(dk) : ''}${l === 'sk' ? '&jazyk=sk' : ''}`;
   const box = document.createElement('div');
@@ -1001,6 +1001,8 @@ async function sacekOkno(key, darek) {
   box.innerHTML = `<div style="background:#fff;color:#2a1a0e;color-scheme:light;border-radius:14px;padding:16px 18px;max-width:520px;width:94%;max-height:85vh;overflow:auto;font-family:'Source Sans 3',Arial">
     <b style="font-family:'Exo 2';font-size:18px;color:#5c381f">🏷 Štítek na sáček ${h(key)}</b>
     <div style="font-size:13px;color:#a07850;margin:4px 0 10px">Vyber dárek — na štítku bude složení a „pořadí / počet sáčků z kód: dárku“.</div>
+    ${LOT.sarze ? `<div style="border:2px solid #2d5a1b;background:#f3faef;border-radius:10px;padding:6px 10px;margin-bottom:8px;font-weight:700;color:#2d5a1b">Šarže ${h(LOT.sarze)}${LOT.dmt ? ' · min. trvanlivost do ' + LOT.dmt.split('-').reverse().map(x => +x).join('. ') : ' · ⚠️ DMT neznámé (u surovin chybí)'} — vytiskne se na štítek</div>`
+      : `<div style="border:2px solid #b91c1c;background:#fff5f5;border-radius:10px;padding:6px 10px;margin-bottom:8px;font-weight:700;color:#7f1d1d">⚠️ Šarže chybí — balírna u tohoto sáčku nezapsala výrobu (v Rozkladu ✍️ Zapsat výrobu). Štítek bez šarže nepoužívej na prodej.</div>`}
     ${D.map(x => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #efe5da;padding:7px 0">
       <div style="flex:1;min-width:200px"><b>${x.rollup ? 'sáček' : x.pozice[0] + '/' + x.n}</b> z kód: <b>${h(x.kod)}</b><br><span style="font-size:12.5px;color:#83502e">${h(x.nazev)}${x.objednano ? ` · objednáno ${x.objednano} ks` : ''}</span></div>
       <a target="_blank" href="${url(x.kod, 'cz')}" style="${LOT_BTN}background:#2d5a1b;color:#fff;padding:8px 12px">CZ</a>
