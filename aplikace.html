@@ -338,7 +338,7 @@ function route() {
       f = document.createElement('section'); f.className = 'view frame';
       f.innerHTML = `<iframe title="${esc(file)}" src="/${esc(url)}" allow="camera; microphone; clipboard-write; geolocation"></iframe>`;
       f._loads = 0;   // clicks inside the page add history -> the ← steps back there first
-      f.querySelector('iframe').addEventListener('load', () => { f._loads++; if (f.classList.contains('on')) $('#zpet').hidden = false; });
+      f.querySelector('iframe').addEventListener('load', e => { scanHook(e.target); f._loads++; if (f.classList.contains('on')) $('#zpet').hidden = false; });
       $('#views').appendChild(f); FRAMES[url] = f; f._t = Date.now();
       const keys = Object.keys(FRAMES);
       if (keys.length > 4) { const old = keys.sort((a, b) => FRAMES[a]._t - FRAMES[b]._t)[0]; FRAMES[old].remove(); delete FRAMES[old]; }
@@ -509,6 +509,64 @@ function openInApp(u) {
   if (x.origin !== location.origin) { location.href = x.href; return; }
   if (x.pathname === '/aplikace.html') location.hash = x.hash || '#/domu';
   else openPage(x.pathname.slice(1) + x.search + x.hash);
+}
+
+// ── 📟 „pípni kdekoli“ (Jan 2026-12-01): Zebra / USB / Bluetooth scanner = a keyboard typing very fast + Enter.
+// When no field has the focus, the app catches the burst and opens the right screen. A focused field keeps working as before.
+const SCAN = {key: '', code: '', t: 0, n: 0, timer: null};
+const US = {Minus: '-_', Equal: '=+', Slash: '/?', Period: '.>', Comma: ',<', Semicolon: ';:', Quote: "'\"", BracketLeft: '[{', BracketRight: ']}',
+  Backslash: '\\|', Backquote: '`~', Space: '  '};
+const US_SHIFT_DIGIT = ')!@#$%^&*(';
+// a scanner set to US layout on a computer with Czech layout types „ěščř…“ instead of digits -> rebuild the text from the physical keys
+function usChar(e) {
+  const c = e.code || '';
+  let m = c.match(/^Key([A-Z])$/); if (m) return e.shiftKey ? m[1] : m[1].toLowerCase();
+  if ((m = c.match(/^Digit(\d)$/))) return e.shiftKey ? US_SHIFT_DIGIT[+m[1]] : m[1];
+  if ((m = c.match(/^Numpad(\d)$/))) return m[1];
+  return US[c] ? US[c][e.shiftKey ? 1 : 0] : '';
+}
+const scanFocus = d => { const a = d && d.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };
+function scanKey(e, doc) {
+  if (e.ctrlKey || e.metaKey || e.altKey || scanFocus(doc) || scanFocus(document)) { SCAN.key = SCAN.code = ''; SCAN.n = 0; return; }
+  if (e.key === 'Enter' || e.key === 'Tab') {
+    if (SCAN.key.length >= 4 && SCAN.n >= 3 && performance.now() - SCAN.t < 200) { e.preventDefault(); e.stopImmediatePropagation(); scanDone(); }
+    SCAN.key = SCAN.code = ''; SCAN.n = 0; return;
+  }
+  if (!e.key || e.key.length !== 1) return;          // Shift, arrows…
+  const now = performance.now();
+  if (now - SCAN.t > 60) { SCAN.key = SCAN.code = ''; SCAN.n = 0; } else SCAN.n++;
+  SCAN.t = now; SCAN.key += e.key; SCAN.code += usChar(e) || e.key;
+  if (SCAN.n >= 2) { e.preventDefault(); e.stopImmediatePropagation(); }   // a burst: '/' must not open the assistant etc.
+  clearTimeout(SCAN.timer);   // scanners without the Enter suffix
+  SCAN.timer = setTimeout(() => { if (SCAN.key.length >= 6 && SCAN.n >= 5) scanDone(); SCAN.key = SCAN.code = ''; SCAN.n = 0; }, 300);
+}
+const SCAN_KNOWN = /^(https?:\/\/|P\d{6}-\d{2,3}$|[PB]\d{6}$|\d{8,14}$)/i;
+function scanDone() {
+  clearTimeout(SCAN.timer);
+  const k = SCAN.key.trim(), c = SCAN.code.trim(), ascii = s => /^[\x20-\x7e]+$/.test(s);
+  const code = SCAN_KNOWN.test(k) ? k : SCAN_KNOWN.test(c) ? c : ascii(k) ? k : c;
+  SCAN.key = SCAN.code = ''; SCAN.n = 0;
+  if (code) scanned(code);
+}
+function scanHook(ifr) { try { const w = ifr.contentWindow; if (w && !w._nwScan) { w._nwScan = 1; w.addEventListener('keydown', e => scanKey(e, ifr.contentDocument), true); } } catch (e) {} }
+addEventListener('keydown', e => scanKey(e, document), true);
+
+function scanned(raw) {
+  const c = raw.trim(), C = c.toUpperCase(), say = t => toast({title: '📟 ' + t, body: c.length > 60 ? c.slice(0, 60) + '…' : c});
+  let m;
+  if (/^https?:\/\//i.test(c)) {
+    let u = null; try { u = new URL(c); } catch (e) {}
+    if (!u || !(u.origin === location.origin || /(^|\.)nutworld\.cz$|sslip\.io$|nutworldcz-collab\.github\.io$/.test(u.hostname))) return say('Tenhle odkaz není náš');
+    if ((m = u.hash.match(/^#\/pich\?(?:.*&)?qr=([\w-]+)/))) { PICH_QR = m[1]; say('Píchačka'); return CUR === 'pich' ? drawPich() : go('pich'); }
+    if ((m = u.pathname.match(/^\/P\/([PB]\d{6})$/i))) return go('pytel/' + m[1].toUpperCase());
+    if (u.pathname === '/aplikace.html') { location.hash = u.hash || '#/domu'; return; }
+    return openInApp(u.pathname + u.search + u.hash);
+  }
+  if ((m = C.match(/^P\d{6}-\d{2,3}$/))) return window.APPKA ? go('prevzit/' + m[0]) : say('Převzetí beden tu není');
+  if (/^[PB]\d{6}$/.test(C)) return go('pytel/' + C);
+  if (ME.role === 'brigadnik') return say('Kód načten — tady ho nepoužiju');
+  if (/^\d{8,14}$/.test(c)) { say('Hledám čárový kód'); return window.NWAsistent ? window.NWAsistent.open(c) : null; }   // EAN on a product
+  return window.APPKA ? go('sarze/' + encodeURIComponent(c)) : say('Kód načten');       // anything else = a LOT from a supplier label
 }
 
 // Jan's home: what needs him + numbers of the day (same data as the morning report)
