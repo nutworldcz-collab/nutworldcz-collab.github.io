@@ -469,7 +469,7 @@
   }
 
   // ── entry points for aplikace.html ──
-  const routes = {komplet: darek => drawKomplet(darek), problem: drawProblem, problemy: drawProblemy, foto: drawFoto, volno: drawVolno, zadosti: drawZadosti, vykaz: () => drawVykaz(), sarze: () => drawSarze(), ukol: drawUkol,
+  const routes = {komplet: darek => drawKomplet(darek), problem: drawProblem, problemy: drawProblemy, foto: drawFoto, volno: drawVolno, zadosti: drawZadosti, vykaz: () => drawVykaz(), sarze: pre => drawSarze(pre ? decodeURIComponent(pre) : ''), ukol: drawUkol,
     predat: () => drawPredat(), prevzit: id => drawPrevzit(id), predavky: () => drawPredavky()};
   // extensions (appka-plus.js, sklad-appka.js): APPKA.add({routes, more(it, st), home(b, st)}) — their tiles join Více / Domů
   const EXT = [];
