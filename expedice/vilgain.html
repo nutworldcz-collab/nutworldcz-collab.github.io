@@ -554,7 +554,8 @@ const MIX_GROUPS = [
     {ing:'Mandle natural JUMBO', kg:4.00},
     {ing:'Kešu natural',         kg:4.00},
   ]},
-  {label:'Směs semínek do salátu', match: n => n.startsWith('PV47449'),
+  // Same product under its PO line number too ("#004 — Vilgain Seed Topper Mix 500g Natural"); not the Nut & Seed PV47387
+  {label:'Směs semínek do salátu', match: n => n.startsWith('PV47449') || (/seed\s+topper\s+mix/i.test(n) && !/nut\s*&\s*seed/i.test(n) && !n.startsWith('PV47387')),
    recipe:[
     {ing:'Slunečnicová jádra',     kg:4.00},
     {ing:'Sezam loupaný',          kg:4.00},
