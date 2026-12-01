@@ -153,6 +153,9 @@ details.fold>summary::-webkit-details-marker{display:none}details.fold>summary:b
     </div>
   </div>
 
+  <div class="card" style="margin-top:16px" id="microsoft"><h2>🟦 Microsoft — e-maily z Outlooku <span class="n" id="ms-n"></span></h2>
+    <div class="pills" id="ms-pills"></div><div id="ms" class="muted">Načítám…</div></div>
+
   <div class="card" style="margin-top:16px"><h2>🤝 Obchodníci — obraty a firmy <span class="n" id="ob-p"></span></h2>
     <div class="pills" id="ob-pills"></div><div class="scroll" id="obch" class="muted">Načítám…</div></div>
 
@@ -228,7 +231,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;
 const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const dm = s => s ? `${+s.slice(8,10)}. ${+s.slice(5,7)}.` : '';
 const kc = v => (Math.round(v||0)).toLocaleString('cs-CZ') + ' Kč';
-let FIRMA_KAL = [], W = {}, TASKS = [], OB = null, OS = null, PIPE = [], BANKA = {}, calRef = new Date(), OB_SEL = null;
+let MS = {}, MS_F = 'otevrene', FIRMA_KAL = [], W = {}, TASKS = [], OB = null, OS = null, PIPE = [], BANKA = {}, calRef = new Date(), OB_SEL = null;
 const TODAY = () => iso(new Date());
 
 // same rule as ukoly_morning.py occurs_on()
@@ -262,7 +265,7 @@ async function loadAll() {
   OB = (items.find(i => i.id === 'obchodnici') || {}).data || null;
   const part = id => (items.find(i => i.id === id) || {}).data || {};
   if (OB) { OB.firmy = OB.firmy || part('obchodnici_firmy').firmy || []; OB.portfolio = OB.portfolio || part('obchodnici_portfolio').portfolio || {}; }
-  PIPE = part('pipeline').nabidky || []; BANKA = part('banka');
+  PIPE = part('pipeline').nabidky || []; BANKA = part('banka'); MS = part('microsoft');
   TASKS = uk.status === 'fulfilled' ? uk.value.map(i => ({...i.data, id: i.id})) : [];
   $('gen').textContent = W.vygenerovano ? `Data serveru: ${W.vygenerovano.replace('T',' ')} · obnovuje se každých 15 min` : 'Server zatím data nepřipravil.';
   OS = Object.assign({poznamky: '', emaily: {}, rozvrh: {}}, (items.find(i => i.id === 'jan_osobni') || {}).data || {});
@@ -270,7 +273,7 @@ async function loadAll() {
   try { const a = new Date(), b = new Date(); a.setDate(a.getDate() - 60); b.setDate(b.getDate() + 180);
     const r = await fetch(`/api/nastenky/kalendar?od=${iso(a)}&do=${iso(b)}`, {credentials: 'same-origin'});
     if (r.ok) FIRMA_KAL = (await r.json()).udalosti || []; } catch (e) {}
-  renderAlerts(); renderTasks(); renderCal(); renderAgenda(); renderObch(); renderPipe(); loadPublic(); renderPlatby(); renderNotes(); renderRozvrh();
+  renderAlerts(); renderTasks(); renderCal(); renderAgenda(); renderObch(); renderPipe(); loadPublic(); renderPlatby(); renderNotes(); renderRozvrh(); renderMS();
 }
 
 function renderAlerts() {
@@ -540,6 +543,36 @@ function renderEmails(e) {
   window.__EM = e;
   window.emDone = i => { const k = key(list[i]); if (OS.emaily[k]) delete OS.emaily[k]; else OS.emaily[k] = TODAY(); renderEmails(e); saveOS(); };
 }
+// ── 🟦 Microsoft: one row = one Outlook e-mail (info@, jan.vlcek@…), loaded by microsoft_emaily.py; done → OS.ms (2026-12-01) ──
+const MS_TEMA = {objednavka:'📦 Objednávka', reklamace:'📸 Reklamace', storno:'↩️ Storno', platba:'💳 Platba', faktura:'🧾 Faktura', b2b:'💼 Firmy', dotaz:'❓ Dotaz', provoz:'⚙️ Provoz'};
+const MS_ZN = {bez_odpovedi_48h:'⏰ >48 h bez odpovědi', opakovane:'🔁 urguje', foto:'📸 fotky', hrozba:'⚠️ hrozí stornem', b2b:'💼 B2B'};
+function renderMS() {
+  const all = (MS.emaily || []).slice(), ms = OS.ms || (OS.ms = {});
+  const open = all.filter(m => !ms[m.id]);
+  $('ms-n').textContent = open.length ? `${open.length} k vyřízení` : '';
+  const schr = [...new Set(all.map(m => m.schranka))].sort();
+  const F = [['otevrene', `K vyřízení (${open.length})`], ['urgent', `Urgentní (${open.filter(m => m.priorita === 'urgent').length})`],
+             ...schr.map(s => [s, `${s.split('@')[0]}@ (${open.filter(m => m.schranka === s).length})`]), ['hotove', `Hotové (${all.length - open.length})`]];
+  $('ms-pills').innerHTML = F.map(([k, l]) => `<button class="pill ${k === MS_F ? 'on' : ''}" onclick="MS_F='${esc(k)}';renderMS()">${esc(l)}</button>`).join('');
+  if (!all.length) { $('ms').innerHTML = '<span class="muted">Zatím nic — e-maily sem nahrává Claude („zkontroluj Outlook“).</span>'; return; }
+  let L = MS_F === 'hotove' ? all.filter(m => ms[m.id]) : MS_F === 'urgent' ? open.filter(m => m.priorita === 'urgent')
+        : MS_F === 'otevrene' ? open : open.filter(m => m.schranka === MS_F);
+  L.sort((a, b) => (a.priorita === 'urgent' ? 0 : 1) - (b.priorita === 'urgent' ? 0 : 1) || String(a.prijato).localeCompare(String(b.prijato)));
+  const when = s => s ? `${dm(s.slice(0, 10))} ${s.slice(11, 16)}` : '';
+  const row = m => `<div class="li ${ms[m.id] ? 'done' : ''}" style="align-items:flex-start"><span style="flex:1">
+      ${m.priorita === 'urgent' ? '<span class="urg">URGENT · </span>' : ''}<b>${esc(m.od || m.email)}</b>${m.cislo ? ` · <b>${esc(m.cislo)}</b>` : ''}
+      <span class="muted"> · ${esc(MS_TEMA[m.tema] || m.tema || '')}</span>
+      <div>${esc(m.co || m.predmet)}</div>
+      ${m.krok ? `<div style="color:#83502e">➜ ${esc(m.krok)}</div>` : ''}
+      <div class="muted">${esc(m.schranka)} · ${esc(when(m.prijato))}${m.odpovezeno ? ' · odpovězeno' : ' · bez odpovědi'}${(m.znacky || []).map(z => ' · ' + esc(MS_ZN[z] || z)).join('')}${m.email && m.od ? ' · ' + esc(m.email) : ''}</div></span>
+    <span style="display:flex;flex-direction:column;gap:4px;margin-left:8px">
+      ${m.odkaz ? `<a class="pill" href="${esc(m.odkaz)}" target="_blank" rel="noopener" style="text-decoration:none">✉️ Outlook</a>` : ''}
+      <button class="pill" onclick="msDone('${esc(m.id)}')">${ms[m.id] ? '↩ Vrátit' : '✓ Hotovo'}</button></span></div>`;
+  $('ms').innerHTML = (L.length ? L.map(row).join('') : '<span class="ok">✓ Tady nic nečeká.</span>')
+    + `<p class="muted" style="margin:6px 0 0">Nahráno: ${esc((MS.vygenerovano || '').replace('T', ' ').slice(0, 16))} · Hotovo se ukládá pro telefon i počítač.</p>`;
+}
+window.msDone = id => { const ms = OS.ms || (OS.ms = {}); if (ms[id]) delete ms[id]; else ms[id] = TODAY(); renderMS(); saveOS(); };
+
 function renderTrello(t) {
   const n = (t && t.notifications) || [];
   $('trello').innerHTML = n.length ? `<div class="grp" style="color:#83502e">🔔 Zmínky v Trellu (${n.length})</div>` + n.slice(0, 5).map(x =>
