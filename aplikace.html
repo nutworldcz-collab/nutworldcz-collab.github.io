@@ -405,6 +405,7 @@ function drawHome() {
     <div id="pushhint"></div>
     <div class="hello"><img src="/pwa/ikona-192.png" alt=""><div><div class="g">${esc(greeting())}</div><div class="d">${today()}${ME.role === 'admin' ? ' · <span class="tag t-z">Jednatel</span>' : ''}</div></div></div>
     ${ON_SERVER ? '<div id="appka-home"></div>' : ''}
+    ${ON_SERVER && ME.role !== 'brigadnik' ? '<div id="chybi"></div>' : ''}
     ${ME.role === 'admin' ? '<div id="jan"></div>' : ''}
     ${ON_SERVER ? '<div id="den"></div><div id="dnes-prace"></div><div id="moje-pohl"></div><div id="kal"></div>' : ''}
     ${ON_SERVER && ME.role !== 'brigadnik' ? `<h2 class="sek">Zeptej se / zadej úkol</h2>
@@ -419,6 +420,7 @@ function drawHome() {
     $('#q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ask(); } });
   }
   if (ME.role === 'admin') drawJan();
+  if (ON_SERVER && ME.role !== 'brigadnik') drawChybi();
   if (ON_SERVER) { drawDay(); drawKal(); drawDnesPrace(); drawMojePohl(); if (window.APPKA) APPKA.home(); }
   pushHint();
 }
@@ -536,6 +538,21 @@ function scanned(raw) {
 }
 
 // Jan's home: what needs him + numbers of the day (same data as the morning report)
+// ❗ Chybí do objednávek (chybi.py, Jan 2026-12-01) — shown to whoever the server lets in (Jan now, nákup later)
+async function drawChybi() {
+  const box = $('#chybi'); if (!box) return;
+  const r = await fetch('/api/appka/chybi/souhrn', {credentials: 'same-origin', cache: 'no-store'}).catch(() => null);
+  if (!r || !r.ok) return;
+  const s = await r.json();
+  if (!s.polozek && !s.doplneno) { box.innerHTML = ''; return; }
+  const pl = (n, a, b, c) => n === 1 ? a : n < 5 ? b : c;
+  box.innerHTML = `<div class="card click" data-u="chybi.html">${s.ceka ? `<span class="tag t-r">${s.ceka} čeká na rozhodnutí</span>` : ''}${s.doplneno ? ` <span class="tag t-z">📦 ${s.doplneno} doplněno — odeslat</span>` : ''}
+    <div class="h" style="margin-top:4px">❗ Chybí do objednávek: ${s.polozek} ${pl(s.polozek, 'položka', 'položky', 'položek')}${s.nula ? ` (${s.nula} na nule)` : ''}</div>
+    <div class="s">${(s.dodavatele || []).map(([d, n]) => `🚚 ${esc(d)} ${n}`).join(' · ')}${s.cekat_nakup ? ` · ⏳ ${s.cekat_nakup} čeká na nákup` : ''}</div>
+    ${s.zdroj === 'k2' ? '<div class="s">zkušebně — stav z exportu K2</div>' : ''}</div>`;
+  box.querySelectorAll('[data-u]').forEach(c => c.onclick = () => openPage(c.dataset.u));
+}
+
 async function drawJan() {
   const box = $('#jan'); if (!box) return;
   const get = u => fetch(u, {credentials: 'same-origin', cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
