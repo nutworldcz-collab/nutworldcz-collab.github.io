@@ -1095,6 +1095,11 @@ async function renderDarkovna() {
     (R.rozklad || []).forEach(p => p.groups.forEach(g => g.variants.forEach(v => v.items.forEach(it => { if (it.is_gift) { add(it.code, it.by_date); add(String(it.code).split('/')[0], it.by_date); } }))));
   }
   DK.darky.forEach(x => { const d = OD[String(x.kod).replace(/^SKX/i, '')]; x.od = d || ''; x.dni = d ? Math.max(0, Math.round((new Date(TODAY) - new Date(d)) / 864e5)) : 0; });
+  // „více druhů“ split into one card per chosen kind (Jan 2026-12-01: „ať se nemusí čekat na všechny produkty“)
+  DK.darky = DK.darky.flatMap(x => x.rollup && x.slozky.some(c => c.objednano != null)
+    ? x.slozky.filter(c => c.objednano > 0 || c.hotovo > 0).map(c => ({...x, nazev: `${x.nazev} — ${c.nazev} ${c.g} g`, druh: c.key,
+        ks: c.objednano, zbyva: c.zbyva, hotovo: c.hotovo, lze: Math.min(c.predano, c.zbyva), slozky: [c]}))
+    : [x]);
   const KPm = Object.fromEntries((Array.isArray(KP) ? KP : []).map(k => [k.darek, k]));
   const D = DK.darky.filter(x => x.ks > 0 && (DK_HOTOVE || x.zbyva > 0)).sort((a, b) => (b.zbyva > 0) - (a.zbyva > 0) || (b.lze >= b.zbyva) - (a.lze >= a.zbyva) || b.dni - a.dni || b.zbyva - a.zbyva);
   const den = activeDate === 'all' ? 'všechny dny v přehledu' : new Date(activeDate).toLocaleDateString('cs-CZ');
@@ -1125,7 +1130,7 @@ async function renderDarkovna() {
         ${KPm[String(x.kod).replace(/^SKX/i, '')] ? (k => `<div style="background:#fff3d6;border:1.5px dashed #b45309;border-radius:10px;padding:6px 10px;margin:6px 0;font-size:14px;color:#7a3d00">
           📦 <b>V balírně se sbírá: ${k.hotovo_druhu}/${k.druhu} druhů</b> (${k.sacku} sáčků)${k.chybi.length ? ' · chybí: <b>' + h(k.chybi.join(', ')) + '</b>' : ' · všechno je, komplet jde k vám'}${k.od ? ' · leží od ' + fmtDate(k.od.slice(0, 10)) + ' ' + k.od.slice(11, 16) : ''}</div>`)(KPm[String(x.kod).replace(/^SKX/i, '')]) : ''}
         ${x.starsi ? `<div style="font-size:13px;color:#b45309">⏮ + ${x.starsi} ks ze starších dnů ještě čeká (sáčky dostávají nejdřív starší objednávky)</div>` : ''}
-        <div style="font-size:13px;color:#a07850;margin-top:4px">${x.rollup ? '1 sáček podle druhu, který si zákazník vybral — kolik kterého druhu (objednávky za období, i už odeslané)' : 'Komponenty — kdo dělá a kolik je v dárkovně'}:</div>
+        <div style="font-size:13px;color:#a07850;margin-top:4px">${x.druh ? `Dárek „více druhů“ — tahle karta je jen druh <b>${h(x.slozky[0].nazev)}</b>, ostatní druhy mají vlastní karty` : x.rollup ? '1 sáček podle druhu, který si zákazník vybral' : 'Komponenty — kdo dělá a kolik je v dárkovně'}:</div>
         <table style="width:100%;border-collapse:collapse;font-size:14px;margin:2px 0 6px">${(x.rollup ? [...x.slozky].sort((a, b) => (b.objednano || 0) - (a.objednano || 0)) : x.slozky).map(c => {
           const kdoDela = dkKdoDela(c, x), kdoPred = Object.entries(c.kdo || {}).map(([k, v]) => `${h(k.split(' ')[0])} ${v}`).join(', ');
           const ok = x.rollup ? c.predano > 0 : c.predano >= c.na_kus * Math.max(x.zbyva, 1);
@@ -1158,7 +1163,10 @@ function dkUkol(x) {
 }
 async function dkHotovo(x) {
   let ks, varianty;
-  if (x.rollup) {
+  if (x.druh) {                                   // one kind of a „více druhů“ gift
+    const z = prompt(`${x.nazev}\nKolik kusů je hotových?`, Math.min(x.zbyva, x.lze) || x.zbyva); if (!z || !(+z)) return;
+    ks = +z; varianty = {[x.druh]: ks};
+  } else if (x.rollup) {
     const zad = prompt(`${x.nazev}\nKolik kusů je hotových podle druhu? (kód=ks, oddělit čárkou)\n` +
       x.slozky.map(c => `${c.key} ${c.nazev} — v dárkovně ${c.predano}`).join('\n'), x.slozky.filter(c => c.predano).map(c => `${c.key}=${c.predano}`).join(', '));
     if (!zad) return;
