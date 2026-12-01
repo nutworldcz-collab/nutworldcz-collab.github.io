@@ -1169,12 +1169,18 @@ async function renderDarkovna() {
             <button class="view-btn" data-sklad="${i}" style="background:#2d5a1b;border-color:#2d5a1b;color:#fff;margin-left:auto">🚚 Na expediční sklad + štítek</button></div>` : ''}
         ${hot ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${window.NWUkoly && NWUkoly.on() ? dkUkol(x) : ''}
           <button class="view-btn" data-dk="${i}" ${x.lze ? '' : 'title="Od balírny ještě nic nepřišlo — jde dokončit i tak (potvrdíš)"'}>✅ Hotovo</button>
+          <button class="view-btn" data-dksklad="${i}" style="background:#2d5a1b;border-color:#2d5a1b;color:#fff" title="Dokončí dárek (štítek na krabici) a hned ho předá na expediční sklad s lístkem">✅ Hotovo + 🚚 na expediční sklad</button>
           <span style="font-size:12.5px;color:#8a6a4a">🏷 po Hotovo vyjede <b>jeden štítek na krabici</b> — šarže + nejkratší trvanlivost z obsahu</span></div>`}
       </div>`; }).join('') || '<div class="state-msg">Žádné dárky v tomto dni.</div>'}
   </div>`;
   box.querySelector('#dk-q').oninput = e => { const q = e.target.value.trim().toLowerCase(); box.querySelectorAll('.dk-card').forEach(c => c.hidden = q && !c.dataset.t.includes(q)); };
   box.querySelectorAll('[data-dk]').forEach(b => b.onclick = () => dkHotovo(D[b.dataset.dk]));
   box.querySelectorAll('[data-sklad]').forEach(b => b.onclick = () => dkNaSklad(D[b.dataset.sklad], b));
+  // one tap: complete the gift and hand it to the expediční sklad (Jan 2026-12-01: „tlačítko u každého dárku“)
+  box.querySelectorAll('[data-dksklad]').forEach(b => b.onclick = async () => {
+    const x = D[b.dataset.dksklad], j = await dkHotovo(x);
+    if (j && j.ks) dkNaSklad({...x, kOdeslani: j.ks}, b, j);
+  });
   box.querySelectorAll('[data-sac]').forEach(a => a.onclick = e => { e.preventDefault(); sacekOkno(a.dataset.sac, a.dataset.dar); });
   box.querySelector('#dk-dofas').onclick = () => NWDofas.dilna('DARKOVNA');
   box.querySelector('#dk-hot').onclick = () => { DK_HOTOVE = !DK_HOTOVE; renderDarkovna(); };
@@ -1196,7 +1202,7 @@ function dkUkol(x) {
 let DK_BUSY = false;
 async function dkHotovo(x) {
   if (DK_BUSY) return; DK_BUSY = true;
-  try { await dkHotovo1(x); } finally { DK_BUSY = false; }
+  try { return await dkHotovo1(x); } finally { DK_BUSY = false; }
 }
 async function dkHotovo1(x) {
   let ks, varianty;
@@ -1214,18 +1220,19 @@ async function dkHotovo1(x) {
   }
   const body = {kod: x.kod, ks, varianty, den: activeDate === 'all' ? '' : activeDate};
   const doBedny = () => {};
-  try { const j = await skPost('/api/sklad/darkovna/hotovo', body); doBedny(j); dkDone(j); }
+  try { const j = await skPost('/api/sklad/darkovna/hotovo', body); doBedny(j); dkDone(j); return {...j, ks}; }
   catch (e) {
     if (/chybí/.test(e.message) && confirm(e.message + '\n\nDokončit i tak (balírna sáčky nepředala přes systém)?')) {
-      try { const j = await skPost('/api/sklad/darkovna/hotovo', {...body, i_bez_predani: true}); doBedny(j); dkDone(j); } catch (e2) { alert(e2.message); }
+      try { const j = await skPost('/api/sklad/darkovna/hotovo', {...body, i_bez_predani: true}); doBedny(j); dkDone(j); return {...j, ks}; } catch (e2) { alert(e2.message); }
     } else if (!/chybí/.test(e.message)) alert(e.message);
   }
 }
 // 🚚 one gift -> expediční sklad: hand-over + slip (lot of the gift's production), Jan 2026-12-01
-async function dkNaSklad(x, btn) {
-  const n = prompt(`${x.nazev}\nKolik kusů předáváš na expediční sklad?`, x.kOdeslani); if (!n || !(+n > 0)) return;
+async function dkNaSklad(x, btn, hot) {
+  const n = hot ? hot.ks : prompt(`${x.nazev}\nKolik kusů předáváš na expediční sklad?`, x.kOdeslani); if (!n || !(+n > 0)) return;
   btn.disabled = true;
-  let p = {}; try { p = await (await fetch('/api/sklad/posledni_vyroba?kod=' + encodeURIComponent(x.kod), {credentials: 'same-origin'})).json(); } catch (e) {}
+  let p = hot && hot.sarze ? {nalezeno: true, sarze: hot.sarze, dmt: hot.dmt} : {};
+  if (!p.nalezeno) try { p = await (await fetch('/api/sklad/posledni_vyroba?kod=' + encodeURIComponent(x.kod), {credentials: 'same-origin'})).json(); } catch (e) {}
   try {
     const j = await skPost('/api/appka/predavka', {odkud: 'DARKOVNA', kam: 'EXPEDICNI', bedny: 1, tisk: 'DARKOVNA',
       rid: 'dk' + x.kod.replace(/\W/g, '') + Date.now().toString(36),
