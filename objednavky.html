@@ -743,7 +743,7 @@ function renderDarkyKombinovane(shopKey) {
         <span class="ing-src-code">${s.code}</span>
       </div>`
     ).join('');
-    return `<div class="product-row ing-row" data-code="${doneKey}" data-qty="${i.qty}" onclick="toggleDone('${doneKey}')">
+    return `<div class="product-row ing-row" data-code="${doneKey}" data-qty="${i.qty}" onclick="toggleDone('', this)">
       <span class="done-check">✓</span>
       <span class="qty-badge" style="color:${color}">${i.qty}×</span>
       <div class="ing-name-wrap">
@@ -835,12 +835,12 @@ function buildCS() {
     const t = map.get(csKey(it));
     if (t) {
       for (const [d, q] of Object.entries(it.by_date || {})) { t.by_date[d] = (t.by_date[d] || 0) + q; t.sk_bd[d] = (t.sk_bd[d] || 0) + q; }
-      t.qty += it.qty; t.cs_sk += it.qty;
+      t.qty += it.qty; t.cs_sk += it.qty; t.sk_code = it.code;   // SK tick key of the merged row
     } else {
       const P = najdi(roz, 'parent', p.parent, () => ({...p, groups: []}));
       const G = najdi(P.groups, 'group', g.group, () => ({...g, variants: []}));
       const V = najdi(G.variants, 'variant', v.variant, () => ({...v, items: []}));
-      const n = {...copy(it), cs_sk: it.qty, sk_bd: {...(it.by_date || {})}}; V.items.push(n); map.set(csKey(it), n);
+      const n = {...copy(it), cs_sk: it.qty, sk_bd: {...(it.by_date || {})}, sk_code: it.code}; V.items.push(n); map.set(csKey(it), n);
     }
   }))));
   const dk = new Map();
@@ -852,6 +852,7 @@ function buildCS() {
   return {...cz, rozklad: roz, darky_kombinovane: [...dk.values()], velke_objednavky: []};
 }
 function renderCurrentView(shopKey) {
+  if (shopKey === 'cz') PORTIONS.length = 0;          // a full redraw starts with cz, then sk, then cs
   if (shopKey === 'cs') { REPORT.cs = buildCS();
     const sum = (REPORT.cs.rozklad || []).reduce((a, p) => a + p.groups.reduce((b, g) => b + g.variants.reduce((c, v) => c + v.items.reduce((d, it) => d + getQty(it, activeDate), 0), 0), 0), 0);
     const el = document.getElementById('cs-summary');
@@ -946,8 +947,8 @@ function vyrizApply() {
       }
       it.by_date = bd; it.qty = Object.values(bd).reduce((a, b) => a + b, 0);
     };
-    (S.rozklad || []).forEach(p => p.groups.forEach(g => g.variants.forEach(v => v.items.forEach(it => fix(it, [vuKod(it), it.code]))))) ;
-    (S.darky_kombinovane || []).forEach(x => fix(x, [x.gift_code]));
+    (S.rozklad || []).forEach(p => p.groups.forEach(g => g.variants.forEach(v => v.items.forEach(it => fix(it, it.is_gift ? ['G:' + vuKod(it), it.code] : [it.code]))))) ;
+    (S.darky_kombinovane || []).forEach(x => fix(x, x.druh ? [x.gift_code + '|' + x.druh] : [x.gift_code]));
   }
 }
 async function vyrizenoNacti() {
@@ -1214,9 +1215,7 @@ function dofasDen() {
 if (SKLAD_ON) document.addEventListener('DOMContentLoaded', () => { ['btn-dofas', 'btn-dilna', 'btn-archiv-df', 'view-darkovna', 'btn-stavobj'].forEach(i => { const b = document.getElementById(i); if (b) b.hidden = false; }); });
 
 /* ── Done stav ───────────────────────────────────────────── */
-const TODAY = new Date().toISOString().slice(0, 10);
-const LS_KEY = 'nw_done_' + TODAY;
-let doneSet = new Set();
+const TODAY = (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)(new Date());   // local day, not UTC
 let hideDone = false, jenVolne = false;
 
 /* ── Velké objednávky ───────────────────────────────────── */
@@ -1270,51 +1269,105 @@ function renderVelkeObjednavky(shopKey) {
     </div>`;
 }
 
-function loadDone() {
-  try { doneSet = new Set(JSON.parse(localStorage.getItem(LS_KEY) || '[]')); } catch {}
-}
-function saveDone() {
-  try { localStorage.setItem(LS_KEY, JSON.stringify([...doneSet])); } catch {}
-}
-// shared ticks (Jan 2026-11-28): what one packer ticks, everybody sees within ~10 s — server /api/nastenky/rozklad
+/* ── ✓ Ticks (rebuilt 2026-12-01 after the audit) ─────────────────────────────────────────────────────────────────
+   A tick = ORDER day + key + pieces done, shared on the server (/api/nastenky/rozklad ?od=&do=). So:
+   • it survives to the next day (the order is still in the report until it is shipped),
+   • a date pill ticks only that day, „Vše“ ticks every day of the row,
+   • CZ and SK are separate (cs row = both parts), a gift bag (G:89/80) is not the retail doypack 89/80,
+   • new orders of the same item show up as „◐ 5/12“ instead of hiding under an old tick,
+   • unticking reverses what the Hotovo window recorded (lot document, prepared bags, hand-overs). */
+function loadDone() {}
 const ROZ_API = '/api/nastenky/rozklad', ROZ_ON = !/github\.io$/.test(location.hostname);
-let ROZ_KDO = {}, ROZ_FIRST = true;
+let TICKS = {}, ROZ_KDO = {};                   // 'den|key' -> {ks, kdo, cas, akce}
+const PORTIONS = [];                            // row id -> [{den, key, ks}]
+const tk = (den, key) => den + '|' + key;
+function rangeOd() { const R = REPORT_LIVE || REPORT || {}; const d = [...(R.days || [])].sort()[0] || TODAY; return activeDate !== 'all' && activeDate < d ? activeDate : d; }
 async function syncDone() {
-  if (!ROZ_ON || document.hidden) return;
+  if (!ROZ_ON || document.hidden || !REPORT) return;
   try {
-    const r = await fetch(`${ROZ_API}?den=${TODAY}`, {credentials: 'same-origin', cache: 'no-store'}); if (!r.ok) return;
-    const j = await r.json();
-    if (ROZ_FIRST) {               // ticks made in this browser before sharing -> upload once
-      ROZ_FIRST = false;
-      const local = [...doneSet].filter(c => !j.hotovo[c]);
-      for (const c of local) { await fetch(ROZ_API, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({den: TODAY, kod: c, hotovo: true})}).catch(() => {}); j.hotovo[c] = {kdo: 'já', cas: ''}; }
-    }
-    ROZ_KDO = j.hotovo; doneSet = new Set(Object.keys(j.hotovo)); saveDone(); applyDoneState();
+    const r = await fetch(`${ROZ_API}?od=${rangeOd()}&do=${TODAY}`, {credentials: 'same-origin', cache: 'no-store'}); if (!r.ok) return;
+    const j = await r.json(), T = {};
+    (j.hotovo || []).forEach(x => { T[tk(x.den, x.kod)] = x; });
+    TICKS = T; applyDoneState();
   } catch (e) {}
 }
-function toggleDone(code, row) {
-  const on = !doneSet.has(code);
-  if (on && row && row.nodeType === 1) setTimeout(() => hotovoOkno(row), 0);   // 🏷 lot + which gift it belongs to (Jan 2026-11-30)
-  if (on) doneSet.add(code); else doneSet.delete(code);
-  saveDone();
-  applyDoneState();
-  if (ROZ_ON) fetch(ROZ_API, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({den: TODAY, kod: code, hotovo: on})})
-    .then(r => { if (!r.ok) throw 0; return syncDone(); }).catch(() => { alert('Odškrtnutí se neuložilo — zkus to znovu.'); });
+// pieces of a row per order day and shop part
+function rowPortions(it, qty, shop) {
+  const days = activeDate === 'all' ? Object.keys(it.by_date || {}).filter(d => it.by_date[d] > 0) : [activeDate];
+  const kcz = it.is_gift ? 'G:' + vuKod(it) : it.code;
+  const ksk = it.is_gift ? 'G:' + vuKod(it) + '@SK' : (shop === 'cs' ? (it.sk_code || it.code) : it.code);
+  const out = [];
+  for (const d of days) {
+    const q = activeDate === 'all' ? (it.by_date || {})[d] || 0 : qty;
+    if (q <= 0) continue;
+    if (shop === 'cz') out.push({den: d, key: kcz, ks: q});
+    else if (shop === 'sk') out.push({den: d, key: ksk, ks: q});
+    else {
+      const sq = Math.min(q, activeDate === 'all' ? (it.sk_bd || {})[d] || 0 : Math.min(q, (it.sk_bd || {})[d] || 0));
+      if (q - sq > 0) out.push({den: d, key: kcz, ks: q - sq});
+      if (sq > 0) out.push({den: d, key: ksk, ks: sq});
+    }
+  }
+  if (!out.length) out.push({den: activeDate === 'all' ? TODAY : activeDate, key: shop === 'sk' ? ksk : kcz, ks: qty});
+  PORTIONS.push(out);
+  return PORTIONS.length - 1;
+}
+const portionsOf = row => PORTIONS[+row.dataset.rid] || [{den: TODAY, key: row.dataset.code, ks: +row.dataset.qty || 0}];
+const hotovoKs = P => P.reduce((a, p) => { const t = TICKS[tk(p.den, p.key)]; return a + Math.min(p.ks, t ? (t.ks || p.ks) : 0); }, 0);
+async function rozPost(body) {
+  const r = await fetch(ROZ_API, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  if (!r.ok) throw new Error('Odškrtnutí se neuložilo — zkus to znovu.');
+  return r.json();
+}
+// undo info of the Hotovo window goes on the row's first portion (any tablet can untick and reverse it)
+async function saveAkce(row, akce) {
+  const p = portionsOf(row)[0]; if (!ROZ_ON || !p) return;
+  try { await rozPost({den: p.den, kod: p.key, akce}); } catch (e) {}
+}
+async function vratAkce(akce) {
+  const msg = [];
+  for (const id of akce.doklady || []) { try { await skPost('/api/sklad/vyroba/storno', {doklad: id}); msg.push('výroba ' + id + ' zrušena'); } catch (e) { msg.push('⚠️ ' + id + ': ' + e.message); } }
+  for (const id of akce.pripr || []) { try { await skPost('/api/appka/pripraveno/' + id + '/zrusit', {}); } catch (e) { msg.push('⚠️ ' + e.message); } }
+  for (const id of akce.predavky || []) { try { await skPost('/api/appka/predavka/' + id + '/zrusit', {}); msg.push('předávka ' + id + ' zrušena'); } catch (e) { msg.push('⚠️ předávka ' + id + ': ' + e.message); } }
+  if (msg.some(m => m.startsWith('⚠️'))) alert(msg.join('\n'));
+}
+async function toggleDone(code, row) {
+  if (!row || row.nodeType !== 1) row = document.querySelector(`.product-row[data-code="${CSS.escape(code)}"]`);
+  if (!row) return;
+  const P = portionsOf(row), need = P.reduce((a, p) => a + p.ks, 0), on = hotovoKs(P) < need;
+  if (!ROZ_ON) { P.forEach(p => { if (on) TICKS[tk(p.den, p.key)] = {ks: p.ks, kdo: 'já', cas: ''}; else delete TICKS[tk(p.den, p.key)]; }); applyDoneState(); return; }
+  try {
+    if (on) {
+      let jine = null, moje = 0; const jiz = hotovoKs(P);
+      for (const p of P) { const t = TICKS[tk(p.den, p.key)]; if (t && (t.ks || p.ks) >= p.ks) continue;
+        const j = await rozPost({den: p.den, kod: p.key, hotovo: true, ks: p.ks}); if (j.uz) jine = j.uz; else moje++; }
+      await syncDone();
+      if (!moje) { if (jine) alert(`Už odškrtl(a) ${jine.kdo} ${jine.cas} — okno Hotovo má u sebe on/ona.`); return; }
+      if (row.dataset.vref) hotovoOkno(row, jiz);   // 🏷 lot + which gift it belongs to (jiz = pieces ticked before)
+    } else {
+      const akce = {};
+      for (const p of P) { const j = await rozPost({den: p.den, kod: p.key, hotovo: false});
+        for (const [k, v] of Object.entries(j.akce || {})) akce[k] = [...(akce[k] || []), ...(Array.isArray(v) ? v : [v])]; }
+      await syncDone();
+      if (Object.keys(akce).length) await vratAkce(akce);
+    }
+  } catch (e) { alert(e.message); }
 }
 setInterval(syncDone, 10000);
 document.addEventListener('visibilitychange', syncDone);
 function applyDoneState() {
   document.querySelectorAll('.product-row[data-code]').forEach(row => {
-    const dk = row.dataset.vref || row.dataset.code;    // gift bags tick by code + grams (89/80 ≠ 89/50)
-    const done = doneSet.has(dk) || !!(window.NWUkoly && NWUkoly.refDone(vuRef(row.dataset.shop || 'cz', row.dataset.vref || row.dataset.code), TODAY, +row.dataset.qty || 0));
+    const P = portionsOf(row), need = P.reduce((a, p) => a + p.ks, 0), hk = hotovoKs(P);
+    const done = (need > 0 && hk >= need) || !!(window.NWUkoly && NWUkoly.refDone(vuRef(row.dataset.shop || 'cz', row.dataset.vref || row.dataset.code), TODAY, +row.dataset.qty || 0));
     row.classList.toggle('done', done);
-    const who = done ? ROZ_KDO[dk] : null;
+    const t0 = P.map(p => TICKS[tk(p.den, p.key)]).find(Boolean);
+    const who = done ? t0 : (hk > 0 ? {kdo: `◐ ${hk}/${need} ks`, cas: '', castecne: true} : null);
     row.title = who && who.kdo ? `✓ ${who.kdo}${who.cas ? ' · ' + who.cas : ''}` : '';
     // who ticked it, right on the row (phones have no hover) — first name + time
     let w = row.querySelector(':scope > .done-who');
     if (who && who.kdo) {
       if (!w) { w = document.createElement('span'); w.className = 'done-who'; row.appendChild(w); }
-      w.textContent = `✓ ${String(who.kdo).split(' ')[0]}${who.cas ? ' ' + who.cas : ''}`;
+      w.textContent = who.castecne ? who.kdo : `✓ ${String(who.kdo).split(' ')[0]}${who.cas ? ' ' + who.cas : ''}`;
     } else if (w) w.remove();
     if (hideDone || jenVolne) row.hidden = done || (jenVolne && cizi(row));
   });
@@ -1356,9 +1409,27 @@ function cizi(row) {
 // ✓ Celá — tick the whole card at once; when everything is ticked, the same button unticks it
 function celaKarta(btn) {
   const rows = [...btn.closest('.variant-card').querySelectorAll('.product-row[data-code]')].filter(r => !r.hidden);
-  const key = r => r.dataset.vref || r.dataset.code;
   const vse = rows.every(r => r.classList.contains('done'));
-  rows.forEach(r => { if (vse || !r.classList.contains('done')) toggleDone(key(r)); });
+  (async () => { for (const r of rows) if (vse || !r.classList.contains('done')) await celaRadek(r, !vse); })();
+}
+// one row of „✓ Celá“: tick without the window; a finished product gets its lot (production) silently, undo info saved
+async function celaRadek(row, on) {
+  const P = portionsOf(row);
+  try {
+    if (on) {
+      for (const p of P) await rozPost({den: p.den, kod: p.key, hotovo: true, ks: p.ks});
+      if (SKLAD_ON && row.dataset.vref && !row.querySelector('.gift-badge')) {
+        try { const r = await skPost('/api/sklad/vyroba', {kod: row.dataset.vref, ks: +row.dataset.qty || 0, ulozit: true});
+          await saveAkce(row, {doklady: [r.doklad.cislo]}); SKLAD_HOT = null; } catch (e) {}
+      }
+    } else {
+      const akce = {};
+      for (const p of P) { const j = await rozPost({den: p.den, kod: p.key, hotovo: false});
+        for (const [k, v] of Object.entries(j.akce || {})) akce[k] = [...(akce[k] || []), ...(Array.isArray(v) ? v : [v])]; }
+      if (Object.keys(akce).length) await vratAkce(akce);
+    }
+  } catch (e) { alert(e.message); }
+  await syncDone();
 }
 /* ── progress bar + per-section „hotovo X / Y ks“ (Jan 2026-11-30) ── */
 function nhProgres() {
@@ -1367,7 +1438,8 @@ function nhProgres() {
   let all = 0, done = 0;
   box.querySelectorAll('.parent-section').forEach(sec => {
     let a = 0, dn = 0;
-    sec.querySelectorAll('.product-row[data-code]').forEach(r => { const q = +r.dataset.qty || 0; a += q; if (r.classList.contains('done')) dn += q; });
+    sec.querySelectorAll('.product-row[data-code]').forEach(r => { const q = +r.dataset.qty || 0; a += q;
+      dn += r.classList.contains('done') ? q : Math.min(q, hotovoKs(portionsOf(r))); });   // partly done rows count their pieces
     // count in the section's own units (combined gifts: rows are components, the total counts gifts)
     const T = parseInt((sec.querySelector('.parent-total') || {}).textContent) || a, D = a ? Math.round(dn / a * T) : 0;
     all += T; done += D;
@@ -1446,7 +1518,9 @@ function bednaBar() {
     if (L2.some(x => !x.sarze) && !confirm('Některé položky nemají šarži. Předat i tak?')) return;
     e.target.disabled = true; e.target.textContent = '⏳ Předávám…';
     try {
-      const j = await skPost('/api/appka/predavka', {odkud: m, kam: 'EXPEDICNI', bedny: 1, tisk: m, polozky: L2});
+      let rid = ''; try { rid = localStorage.getItem('nw_bedna_rid_' + m) || ''; if (!rid) { rid = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); localStorage.setItem('nw_bedna_rid_' + m, rid); } } catch (x) {}
+      const j = await skPost('/api/appka/predavka', {odkud: m, kam: 'EXPEDICNI', bedny: 1, tisk: m, polozky: L2, rid});
+      try { localStorage.removeItem('nw_bedna_rid_' + m); } catch (x) {}
       bednaSave(m, []);
       if (j.tisk) tiskInfo(j, 1); else window.open('/predavka-tisk.html?id=' + encodeURIComponent(j.id), '_blank');
     } catch (err) { e.target.disabled = false; e.target.textContent = '📤 Předat + štítek'; alert('Předávka se nepovedla: ' + err.message); }
@@ -1460,9 +1534,9 @@ function tiskInfo(j, n) {
     <a href="/predavka-tisk.html?id=${encodeURIComponent(j.id)}" target="_blank" style="color:#f7ab31;margin-left:8px">velký lístek A4</a>`;
   document.body.appendChild(t); setTimeout(() => t.remove(), 9000);
 }
-async function hotovoOkno(row) {
+async function hotovoOkno(row, jiz = 0) {
   if (!SKLAD_ON) return;
-  const code = row.dataset.code, key = row.dataset.vref || code, qty = +row.dataset.qty || 0;
+  const code = row.dataset.code, key = row.dataset.vref || code, qtyRow = +row.dataset.qty || 0, qty = Math.max(qtyRow - jiz, 0) || qtyRow;
   const nm = ((row.querySelector('.prod-name') || row).firstChild || {}).textContent.trim();
   const h = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const isBag = !!row.querySelector('.gift-badge');
@@ -1476,8 +1550,9 @@ async function hotovoOkno(row) {
   // 1) lot automatically (Jan 2026-12-01): no production of this product today -> write it now (qty of the row)
   let autoDoklad = '', autoChyba = '';
   if (!dnes) {
-    try { const r = await skPost('/api/sklad/vyroba', {kod: key, ks: qty, ulozit: true});
-      autoDoklad = r.doklad.cislo; p = {nalezeno: true, doklad: r.doklad.cislo, sarze: r.sarze_vyrobku, dmt: r.dmt, cas: new Date().toISOString()}; dnes = true;
+    // gift bag: lot only (raw materials are written off once, by the dárkovna) — audit 2026-12-01
+    try { const r = await skPost('/api/sklad/vyroba', isBag ? {kod: key, ks: qty, jen_sarze: true} : {kod: key, ks: qty, ulozit: true});
+      autoDoklad = r.doklad.cislo; saveAkce(row, {doklady: [autoDoklad]}); p = {nalezeno: true, doklad: r.doklad.cislo, sarze: r.sarze_vyrobku, dmt: r.dmt, cas: new Date().toISOString()}; dnes = true;
       SKLAD_HOT = null; }
     catch (err) { autoChyba = err.message; }
   }
@@ -1513,6 +1588,7 @@ async function hotovoOkno(row) {
   box.innerHTML = `<div style="background:#fff;color:#2a1a0e;color-scheme:light;border-radius:14px;padding:16px 18px;max-width:520px;width:100%;max-height:88vh;overflow:auto;font-family:'Source Sans 3',Arial">
     <div style="font-family:'Exo 2',sans-serif;font-size:18px;font-weight:800;color:#2d5a1b">✅ Hotovo · ${qty} ks</div>
     <div style="font-size:14px;color:#5c381f">${h(nm)} <span style="font-family:monospace;color:#a07850">${h(key)}</span></div>
+    ${jiz ? `<div style="background:#fff3d6;border:2px solid #b45309;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:700;color:#7a3d00">⚠️ ${jiz} z ${qtyRow} ks už bylo odškrtnuté dřív — počítá se jen ${qty} ks. Do dárkovny předej jen to, co jsi teď udělal(a).</div>` : ''}
     ${skq ? `<div style="background:#0b4ea2;color:#fff;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:700">🇸🇰 Pozor: ${skq >= qty ? 'celé' : skq + ' z ' + qty + ' ks'} na slovenský e-shop → SK štítek${skq < qty ? ` (${czq} ks CZ)` : ''}</div>` : ''}
     ${lot}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -1526,10 +1602,8 @@ async function hotovoOkno(row) {
   document.body.appendChild(box);
   box.onclick = async e => {
     if (e.target === box || e.target.id === 'ho-x') return box.remove();
-    if (e.target.id === 'ho-zpet') {          // also take back bags recorded as „připraveno“ (only if no box set used them yet)
-      for (const id of PRIPR.splice(0)) { try { await skPost('/api/appka/pripraveno/' + id + '/zrusit', {}); } catch (err) { alert(err.message); } }
-      if (autoDoklad) { try { await skPost('/api/sklad/vyroba/storno', {doklad: autoDoklad}); } catch (err) { alert('Výrobu ' + autoDoklad + ' se nepodařilo zrušit: ' + err.message); } }
-      box.remove(); if (doneSet.has(key)) toggleDone(key); return; }
+    if (e.target.id === 'ho-zpet') {          // untick = reverses everything recorded here (saved with the tick on the server)
+      box.remove(); if (row.classList.contains('done')) toggleDone('', row); return; }
     if (e.target.id === 'ho-predat') {
       const gm = nm.match(/(\d+)\s*g\b/i), kg = nm.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
       const gram = kg ? Math.round(parseFloat(kg[1].replace(',', '.')) * 1000) : gm ? +gm[1] : '';
@@ -1540,7 +1614,7 @@ async function hotovoOkno(row) {
         try {
           if (x.kombi) {
             const j = await skPost('/api/appka/pripraveno', {darek: x.kod, darek_nazev: x.nazev, kod, gram, nazev: zaklad, ks: x.ks, sarze, dmt: dmtV});
-            PRIPR.push(j.id);
+            PRIPR.push(j.id); await saveAkce(row, {pripr: [j.id]});
             (j.doplneni || []).forEach(d => out.push(`🖨 <b>DOPLNĚNÍ ${h(x.kod)}</b> ${d.ks}× k lístku ${h(d.k)} — štítek se tiskne`));
             if (j.sberna) out.push(`📦 <b>SBĚRNÁ BEDNA ${h(x.kod)}</b> — štítek se tiskne, dávejte do ní všechny druhy této krabičky`);
             if (j.komplet) out.push(`🖨 <b>KOMPLET ${h(x.kod)} ×${j.komplet.komplet.krabic}</b> — štítek se tiskne (${h(j.komplet.id)})`);
@@ -1550,6 +1624,7 @@ async function hotovoOkno(row) {
           } else {
             const j = await skPost('/api/appka/predavka', {odkud: 'BALIRNA', kam: 'DARKOVNA', bedny: 1, den: activeDate === 'all' ? '' : activeDate, tisk: 'BALIRNA',
               polozky: [{kod, nazev: zaklad, gram, ks: x.ks, sarze, dmt: dmtV, darek: x.kod, darek_nazev: x.nazev, pozice: x.pozice}]});
+            await saveAkce(row, {predavky: [j.id]});
             out.push(`🖨 <b>${h(x.kod)}</b> ${x.ks}× — štítek se tiskne (${h(j.id)})`);
           }
         } catch (err) { out.push(`<span style="color:#b91c1c">⚠️ ${h(x.kod)}: ${h(err.message)}</span>`); }
@@ -1651,7 +1726,7 @@ function makeProductRow(it, qty, color, giftSrc) {
     ? (skq >= qty ? ` <span class="nh-sk" title="Celé na slovenský e-shop — SK štítek">🇸🇰 jen SK</span>`
                   : ` <span class="nh-sk" title="Štítky: ${qty - skq}× CZ, ${skq}× SK">${qty - skq} 🇨🇿 + ${skq} 🇸🇰</span>`) : '') + stari;
   if (src) {
-    return `<div class="product-row ing-row${skCls}" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" data-sk="${skq}" onclick="toggleDone('${vuKod(it)}', this)">
+    return `<div class="product-row ing-row${skCls}" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" data-sk="${skq}" data-rid="${rowPortions(it, qty, VU_SHOP)}" onclick="toggleDone('', this)">
       <span class="done-check">✓</span>
       <span class="qty-badge" style="color:${color}">${qty}×</span>
       <div class="ing-name-wrap">
@@ -1662,7 +1737,7 @@ function makeProductRow(it, qty, color, giftSrc) {
       </div>
     </div>`;
   }
-  return `<div class="product-row${skCls}" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" data-sk="${skq}" onclick="toggleDone('${vuKod(it)}', this)">
+  return `<div class="product-row${skCls}" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" data-sk="${skq}" data-rid="${rowPortions(it, qty, VU_SHOP)}" onclick="toggleDone('', this)">
     <span class="done-check">✓</span>
     <span class="qty-badge" style="color:${color}">${qty}×</span>
     <span class="prod-name">${it.name}${giftBadge}${vuHtml(it, qty)}</span>
