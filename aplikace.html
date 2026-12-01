@@ -544,12 +544,15 @@ async function drawChybi() {
   const r = await fetch('/api/appka/chybi/souhrn', {credentials: 'same-origin', cache: 'no-store'}).catch(() => null);
   if (!r || !r.ok) return;
   const s = await r.json();
-  if (!s.polozek && !s.doplneno) { box.innerHTML = ''; return; }
+  const n = await fetch('/api/appka/nakup/souhrn', {credentials: 'same-origin', cache: 'no-store'}).then(x => x.ok ? x.json() : null).catch(() => null);
+  const nk = n && (n.planovane || n.na_ceste || n.po_terminu) ? `<div class="card click" data-u="nakup.html">${n.po_terminu ? `<span class="tag t-r">⏰ ${n.po_terminu} po termínu</span>` : ''}
+    <div class="h" style="margin-top:4px">📋 Objednávky u dodavatelů</div><div class="s">${n.na_ceste} na cestě${n.planovane ? ` · 📝 ${n.planovane} naplánováno, ještě neobjednáno` : ''}</div></div>` : '';
+  if (!s.polozek && !s.doplneno) { box.innerHTML = nk; box.querySelectorAll('[data-u]').forEach(c => c.onclick = () => openPage(c.dataset.u)); return; }
   const pl = (n, a, b, c) => n === 1 ? a : n < 5 ? b : c;
   box.innerHTML = `<div class="card click" data-u="chybi.html">${s.ceka ? `<span class="tag t-r">${s.ceka} čeká na rozhodnutí</span>` : ''}${s.doplneno ? ` <span class="tag t-z">📦 ${s.doplneno} doplněno — odeslat</span>` : ''}
     <div class="h" style="margin-top:4px">❗ Chybí do objednávek: ${s.polozek} ${pl(s.polozek, 'položka', 'položky', 'položek')}${s.nula ? ` (${s.nula} na nule)` : ''}</div>
     <div class="s">${(s.dodavatele || []).map(([d, n]) => `🚚 ${esc(d)} ${n}`).join(' · ')}${s.cekat_nakup ? ` · ⏳ ${s.cekat_nakup} čeká na nákup` : ''}</div>
-    ${s.zdroj === 'k2' ? '<div class="s">zkušebně — stav z exportu K2</div>' : ''}</div>`;
+    ${s.zdroj === 'k2' ? '<div class="s">zkušebně — stav z exportu K2</div>' : ''}</div>` + nk;
   box.querySelectorAll('[data-u]').forEach(c => c.onclick = () => openPage(c.dataset.u));
 }
 
