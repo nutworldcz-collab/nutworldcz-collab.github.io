@@ -5,7 +5,13 @@
   if (!window.APPKA || !APPKA.add) return;
   const A = APPKA, $ = s => document.querySelector(s), esc = A.esc, api = A.api, css = A.css, box = A.box, title = A.title, say = A.say, fmtD = A.fmtD;
   let PL = null;                                         // /api/appka/plus
-  const prep = async () => { try { PL = await api('plus'); } catch (e) { PL = PL || {}; } return PL; };
+  let NK = null;                                         // supplier orders + shortages for the home tiles (only who may see them)
+  const prep = async () => {
+    const g = u => fetch('/api/appka/' + u, {credentials: 'same-origin', cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
+    const [pl, nk, ch] = await Promise.all([api('plus').catch(() => null), g('nakup/souhrn'), g('chybi/souhrn')]);
+    PL = pl || PL || {}; NK = nk ? {...nk, chybi: ch} : null;
+    return PL;
+  };
   const open = u => typeof openPage === 'function' ? openPage(u) : (location.href = '/' + u);
   const wait = t => { box().innerHTML = css + `<div class="card"><div class="s">${esc(t || 'Načítám…')}</div></div>`; };
   const err = e => { box().innerHTML = css + `<div class="card"><div class="h">⚠️</div><div class="s">${esc(e.message || e)}</div></div><button class="big b-l" onclick="go('domu')">← Domů</button>`; };
@@ -297,7 +303,10 @@
     home(b) {
       const p = PL || {};
       return (p.kontroly ? b('kontroly', '✅ Kontroly', p.kontroly_chybi) : '') + (p.reklamace && p.rekl_vse ? b('reklamace', '↩️ Reklamace', p.reklamace_otevrene) : '')
-        + (sk() ? b('dochazi', '📦 Dochází obal') : '');
+        + (sk() ? b('dochazi', '📦 Dochází obal') : '')
+        // Jan 2026-12-01: tiles for Objednávky u dodavatelů + Chybí do objednávek (pages open inside the app); number = needs attention
+        + (NK ? b('s/nakup.html', '📋 Objednávky u dodavatelů', (NK.planovane || 0) + (NK.po_terminu || 0)) : '')
+        + (NK && NK.chybi ? b('s/chybi.html', '❗ Chybí do objednávek', NK.chybi.ceka) : '');
     },
   });
   prep();
