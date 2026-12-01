@@ -369,6 +369,13 @@ body.nh-trzby .nh-trz { display: flex !important; }
 .nh-old { display: inline-block; margin-left: 6px; background: #b91c1c; color: #fff; font-size: 11px; font-weight: 800; border-radius: 10px; padding: 1px 8px; white-space: nowrap; }
 .nh-starsi { margin: 10px max(16px, env(safe-area-inset-left, 0px)); background: #fff5f5; border: 2px solid #b91c1c; color: #7f1d1d; border-radius: 10px; padding: 10px 14px; font-size: 14px; }
 .nh-starsi button { margin-left: 8px; border: 0; background: #b91c1c; color: #fff; border-radius: 8px; padding: 4px 10px; font: 700 13px 'Exo 2', sans-serif; cursor: pointer; }
+
+/* 🎁 Dárkovna cards are always light — dark-mode text on white cards was unreadable (Jan 2026-12-01) */
+.dk-card { color: #2a1a0e; color-scheme: light; font-size: 15px; }
+.dk-card b { color: #2a1a0e; }
+.dk-card .prod-code-inline { color: #8a6a4a; opacity: 1; font-size: 12px; }
+.dk-card td { color: #2a1a0e; }
+.dk-od { font-size: 12px; color: #8a6a4a; font-weight: 700; }
 </style>
 </head>
 <body>
@@ -1077,7 +1084,17 @@ async function renderDarkovna() {
   catch (e) { box.innerHTML = `<div class="state-msg">⚠️ ${e.message}</div>`; return; }
   const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const nHot = DK.darky.filter(x => x.ks > 0 && !x.zbyva).length;
-  const D = DK.darky.filter(x => x.ks > 0 && (DK_HOTOVE || x.zbyva > 0)).sort((a, b) => (b.zbyva > 0) - (a.zbyva > 0) || (b.lze >= b.zbyva) - (a.lze >= a.zbyva) || b.zbyva - a.zbyva);
+  // ⏰ how long the gift waits = oldest order day that still holds it (Jan 2026-12-01: „ať dárkovna taky vidí, jak to čeká“)
+  const OD = {};
+  for (const sh of ['cz', 'sk']) {
+    const R = (REPORT_LIVE || REPORT)[sh] || {};
+    const add = (k, bd) => { k = String(k || '').replace(/^SKX/i, ''); for (const [d, q] of Object.entries(bd || {})) if (q > 0 && (!OD[k] || d < OD[k])) OD[k] = d; };
+    (R.darky_kombinovane || []).forEach(g => add(g.gift_code, g.by_date));
+    (R.rozklad || []).forEach(p => p.groups.forEach(g => g.variants.forEach(v => v.items.forEach(it => { if (it.is_gift) { add(it.code, it.by_date); add(String(it.code).split('/')[0], it.by_date); } }))));
+  }
+  DK.darky.forEach(x => { const d = OD[String(x.kod).replace(/^SKX/i, '')]; x.od = d || ''; x.dni = d ? Math.max(0, Math.round((new Date(TODAY) - new Date(d)) / 864e5)) : 0; });
+  const KPm = Object.fromEntries((Array.isArray(KP) ? KP : []).map(k => [k.darek, k]));
+  const D = DK.darky.filter(x => x.ks > 0 && (DK_HOTOVE || x.zbyva > 0)).sort((a, b) => (b.zbyva > 0) - (a.zbyva > 0) || (b.lze >= b.zbyva) - (a.lze >= a.zbyva) || b.dni - a.dni || b.zbyva - a.zbyva);
   const den = activeDate === 'all' ? 'všechny dny v přehledu' : new Date(activeDate).toLocaleDateString('cs-CZ');
   const pripr = D.filter(x => x.zbyva > 0 && x.lze >= x.zbyva).length;
   box.innerHTML = `<div style="max-width:1200px;margin:0 auto;padding:12px 16px">
@@ -1093,7 +1110,9 @@ async function renderDarkovna() {
       const barva = hot ? '#a7e3bb' : ok ? '#6fa044' : cast ? '#f7ab31' : '#d9c9b8';
       return `<div class="dk-card" data-t="${h((x.kod + ' ' + x.nazev + ' ' + x.obal).toLowerCase())}" style="border:2px solid ${barva};border-radius:12px;padding:10px 14px;margin-bottom:10px;background:${hot ? '#f6fbf3' : '#fff'}">
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline">
-          <b style="font-size:16px">${h(x.nazev)}</b><span class="prod-code-inline">${h(x.kod)}</span>
+          <b style="font-size:17px">${h(x.nazev)}</b><span class="prod-code-inline">${h(x.kod)}</span>
+          ${!hot && x.dni >= 2 ? `<span class="nh-old" title="Nejstarší objednávka z ${fmtDate(x.od)}">⏰ čeká ${x.dni} ${x.dni < 5 ? 'dny' : 'dní'}</span>`
+            : !hot && x.od ? `<span class="dk-od">od ${x.dni ? 'včera' : 'dnes'}</span>` : ''}
           <span style="flex:1"></span>
           <span><b style="font-size:18px">${x.zbyva}</b> ks zbývá <span style="color:#a07850">(objednáno ${x.ks}${x.hotovo ? ', hotovo ' + x.hotovo : ''})</span></span>
           ${hot ? '<span class="sklad-badge ok">✓ hotovo</span>' : `<span class="sklad-badge ${ok ? 'ok' : cast ? 'cast' : 'nic'}">${ok ? '✓ komponenty jsou' : cast ? `komponenty na ${x.lze} ks` : '⏳ čeká na balírnu'}</span>`}
@@ -1101,6 +1120,8 @@ async function renderDarkovna() {
         <div style="background:#fff8e6;border:1.5px solid #f7ab31;border-radius:10px;padding:8px 12px;margin:8px 0;font-size:15px">
           📦 Do: <b style="font-size:17px">${h(x.krabicka)}</b>${x.rozmery ? ` <span style="color:#a07850">${h(x.rozmery)} mm</span>` : ''}
           ${(x.kompletace || []).length ? `<div style="font-size:13.5px;margin-top:3px">Dárkovna přidá na 1 ks: ${x.kompletace.map(c => `<b>${h(c.nazev)}</b>${c.ks !== 1 ? ' ' + c.ks + '×' : ''}`).join(' · ')}</div>` : ''}</div>
+        ${KPm[String(x.kod).replace(/^SKX/i, '')] ? (k => `<div style="background:#fff3d6;border:1.5px dashed #b45309;border-radius:10px;padding:6px 10px;margin:6px 0;font-size:14px;color:#7a3d00">
+          📦 <b>V balírně se sbírá: ${k.hotovo_druhu}/${k.druhu} druhů</b> (${k.sacku} sáčků)${k.chybi.length ? ' · chybí: <b>' + h(k.chybi.join(', ')) + '</b>' : ' · všechno je, komplet jde k vám'}${k.od ? ' · leží od ' + fmtDate(k.od.slice(0, 10)) + ' ' + k.od.slice(11, 16) : ''}</div>`)(KPm[String(x.kod).replace(/^SKX/i, '')]) : ''}
         ${x.starsi ? `<div style="font-size:13px;color:#b45309">⏮ + ${x.starsi} ks ze starších dnů ještě čeká (sáčky dostávají nejdřív starší objednávky)</div>` : ''}
         <div style="font-size:13px;color:#a07850;margin-top:4px">${x.rollup ? '1 sáček podle druhu, který si zákazník vybral' : 'Komponenty — kdo dělá a kolik je v dárkovně'}:</div>
         <table style="width:100%;border-collapse:collapse;font-size:14px;margin:2px 0 6px">${x.slozky.map(c => {
@@ -1656,8 +1677,8 @@ function buildDatePills() {
     `<button class="date-pill active" onclick="selectDate('all',this)">📅 Vše (${days.length} dny)</button>` +
     days.map(d => `<button class="date-pill" onclick="selectDate('${d}',this)">${fmtDate(d)}</button>`).join('') +
     (SKLAD_ON ? `<button class="date-pill" id="pill-starsi" onclick="starsiDen(this)" title="Libovolný starší den (historie od 10. 11. 2026)">🗓 Starší…</button>` : '');
-  // open on today (Jan 2026-11-30) — „Vše“ stays one tap away
-  if (days.includes(TODAY)) bar.querySelectorAll('.date-pill').forEach(p => { if (p.getAttribute('onclick') === `selectDate('${TODAY}',this)`) { p.textContent = '📅 Dnes ' + fmtDate(TODAY); setTimeout(() => p.click(), 0); } });
+  // Jan 2026-12-01: default back to „Vše“ (older unfinished orders must not hide); today's pill is just named
+  if (days.includes(TODAY)) bar.querySelectorAll('.date-pill').forEach(p => { if (p.getAttribute('onclick') === `selectDate('${TODAY}',this)`) p.textContent = '📅 Dnes ' + fmtDate(TODAY); });
 }
 /* ── 🗓 older days (server history, Jan 2026-11-29): the report holds 7 days, the server keeps every day ── */
 let REPORT_LIVE = null;
