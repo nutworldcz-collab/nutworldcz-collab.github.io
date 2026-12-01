@@ -947,7 +947,7 @@ function vyrizApply() {
       }
       it.by_date = bd; it.qty = Object.values(bd).reduce((a, b) => a + b, 0);
     };
-    (S.rozklad || []).forEach(p => p.groups.forEach(g => g.variants.forEach(v => v.items.forEach(it => fix(it, it.is_gift ? ['G:' + vuKod(it), it.code] : [it.code]))))) ;
+    (S.rozklad || []).forEach(p => p.groups.forEach(g => g.variants.forEach(v => v.items.forEach(it => fix(it, it.is_gift ? ['G:' + String(vuKod(it)).replace(/^SKX/i, ''), it.code] : [it.code]))))) ;
     (S.darky_kombinovane || []).forEach(x => fix(x, x.druh ? [x.gift_code + '|' + x.druh] : [x.gift_code]));
   }
 }
@@ -1060,7 +1060,8 @@ function predatBadge(row, code, qty) {
   // 📤 = a hand-over of the staff app (lístek s QR → dárkovna převezme v aplikaci → sáčky se připíšou k dárkům), Jan 2026-11-29
   a.onclick = async e => { e.preventDefault(); e.stopPropagation();
     // bags with today's gifts go through the Hotovo window (multi-kind boxes = KOMPLET label, Jan 2026-11-30)
-    if (row.querySelector('.ing-src-row')) return hotovoOkno(row);
+    if (row.querySelector('.ing-src-row'))       // not ticked yet -> tick (window opens); ticked -> window only for the hand-over
+      return row.classList.contains('done') ? hotovoOkno(row, [], hotovoKs(portionsOf(row))) : toggleDone('', row);
     const ks = prompt(`${nm}\nKolik sáčků předáváš do dárkovny?\n(vznikne předávka s lístkem; dárkovna ji převezme v aplikaci)`, qty); if (ks === null || !(+ks)) return;
     const gm = nm.match(/(\d+)\s*g\b/i), kg = nm.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
     const gram = kg ? Math.round(parseFloat(kg[1].replace(',', '.')) * 1000) : gm ? +gm[1] : '';
@@ -1294,8 +1295,9 @@ async function syncDone() {
 // pieces of a row per order day and shop part
 function rowPortions(it, qty, shop) {
   const days = activeDate === 'all' ? Object.keys(it.by_date || {}).filter(d => it.by_date[d] > 0) : [activeDate];
-  const kcz = it.is_gift ? 'G:' + vuKod(it) : it.code;
-  const ksk = it.is_gift ? 'G:' + vuKod(it) + '@SK' : (shop === 'cs' ? (it.sk_code || it.code) : it.code);
+  const gk = 'G:' + String(vuKod(it)).replace(/^SKX/i, '');
+  const kcz = it.is_gift ? gk : it.code;
+  const ksk = it.is_gift ? gk + '@SK' : (shop === 'cs' ? (it.sk_code || it.code) : it.code);
   const out = [];
   for (const d of days) {
     const q = activeDate === 'all' ? (it.by_date || {})[d] || 0 : qty;
@@ -1313,45 +1315,66 @@ function rowPortions(it, qty, shop) {
   return PORTIONS.length - 1;
 }
 const portionsOf = row => PORTIONS[+row.dataset.rid] || [{den: TODAY, key: row.dataset.code, ks: +row.dataset.qty || 0}];
-const hotovoKs = P => P.reduce((a, p) => { const t = TICKS[tk(p.den, p.key)]; return a + Math.min(p.ks, t ? (t.ks || p.ks) : 0); }, 0);
+const hotovoKs = P => P.reduce((a, p) => { const t = TICKS[tk(p.den, p.key)]; return a + Math.min(p.ks, t ? (t.ks || 0) : 0); }, 0);   // old ticks (ks 0) = not done
 async function rozPost(body) {
   const r = await fetch(ROZ_API, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
   if (!r.ok) throw new Error('Odškrtnutí se neuložilo — zkus to znovu.');
   return r.json();
 }
-// undo info of the Hotovo window goes on the row's first portion (any tablet can untick and reverse it)
-async function saveAkce(row, akce) {
-  const p = portionsOf(row)[0]; if (!ROZ_ON || !p) return;
-  try { await rozPost({den: p.den, kod: p.key, akce}); } catch (e) {}
+// undo info (lot documents, prepared bags, hand-overs, komplet hand-overs) is saved on EVERY portion ticked in this action
+async function saveAkce(P, akce) {
+  if (!ROZ_ON) return;
+  for (const p of P) { try { await rozPost({den: p.den, kod: p.key, akce}); } catch (e) {} }
 }
-async function vratAkce(akce) {
-  const msg = [];
-  for (const id of akce.doklady || []) { try { await skPost('/api/sklad/vyroba/storno', {doklad: id}); msg.push('výroba ' + id + ' zrušena'); } catch (e) { msg.push('⚠️ ' + id + ': ' + e.message); } }
-  for (const id of akce.pripr || []) { try { await skPost('/api/appka/pripraveno/' + id + '/zrusit', {}); } catch (e) { msg.push('⚠️ ' + e.message); } }
-  for (const id of akce.predavky || []) { try { await skPost('/api/appka/predavka/' + id + '/zrusit', {}); msg.push('předávka ' + id + ' zrušena'); } catch (e) { msg.push('⚠️ předávka ' + id + ': ' + e.message); } }
-  if (msg.some(m => m.startsWith('⚠️'))) alert(msg.join('\n'));
+const BUSY = new Set();
+// reverse what the ticks of these portions recorded — FIRST, and only when everything succeeded the ticks are deleted
+async function untickPortions(P) {
+  const akce = {doklady: [], pripr: [], predavky: [], komplety: []};
+  P.forEach(p => { const a = (TICKS[tk(p.den, p.key)] || {}).akce || {}; for (const k in akce) (a[k] || []).forEach(v => { if (!akce[k].includes(v)) akce[k].push(v); }); });
+  // a production that also covers portions staying ticked (other days) is kept — say so
+  const mimo = new Set(P.map(p => tk(p.den, p.key)));
+  const sdilene = akce.doklady.filter(d => Object.entries(TICKS).some(([k, t]) => !mimo.has(k) && ((t.akce || {}).doklady || []).includes(d)));
+  const chyby = [];
+  for (const id of akce.komplety) { try { await skPost('/api/appka/predavka/' + id + '/zrusit', {zdroj: 'odskrtnuti'}); } catch (e) { chyby.push(`komplet ${id}: ${e.message}`); } }
+  for (const id of akce.pripr) { try { await skPost('/api/appka/pripraveno/' + id + '/zrusit', {}); } catch (e) { chyby.push(e.message); } }
+  for (const id of akce.predavky) { try { await skPost('/api/appka/predavka/' + id + '/zrusit', {zdroj: 'odskrtnuti'}); } catch (e) { chyby.push(`předávka ${id}: ${e.message}`); } }
+  if (chyby.length) { alert('Odškrtnutí NEzrušeno — nejde vrátit:\n' + chyby.join('\n') + '\n\nOprav to nejdřív (např. předávka už převzatá), pak zkus znovu.'); return false; }
+  for (const id of akce.doklady.filter(d => !sdilene.includes(d))) { try { await skPost('/api/sklad/vyroba/storno', {doklad: id}); } catch (e) { chyby.push(`výroba ${id}: ${e.message}`); } }
+  for (const p of P) await rozPost({den: p.den, kod: p.key, hotovo: false});
+  if (sdilene.length) chyby.push(`Výroba ${sdilene.join(', ')} zůstává — pokrývá i jiné dny, které jsou dál odškrtnuté.`);
+  if (chyby.length) alert(chyby.join('\n'));
+  return true;
+}
+// tick these portions; returns the portions this device really ticked (others had them already)
+async function tickPortions(P) {
+  const nove = []; let jine = null;
+  for (const p of P) {
+    const t = TICKS[tk(p.den, p.key)];
+    if (t && (t.ks || 0) >= p.ks) continue;
+    const j = await rozPost({den: p.den, kod: p.key, hotovo: true, ks: p.ks});
+    if (j.uz) jine = j.uz; else nove.push({...p, ks: p.ks - (t ? (t.ks || 0) : 0)});
+  }
+  return {nove, jine};
 }
 async function toggleDone(code, row) {
   if (!row || row.nodeType !== 1) row = document.querySelector(`.product-row[data-code="${CSS.escape(code)}"]`);
   if (!row) return;
-  const P = portionsOf(row), need = P.reduce((a, p) => a + p.ks, 0), on = hotovoKs(P) < need;
-  if (!ROZ_ON) { P.forEach(p => { if (on) TICKS[tk(p.den, p.key)] = {ks: p.ks, kdo: 'já', cas: ''}; else delete TICKS[tk(p.den, p.key)]; }); applyDoneState(); return; }
+  const P = portionsOf(row).map(p => ({...p})), bk = P.map(p => tk(p.den, p.key)).join(',');
+  if (BUSY.has(bk)) return;                       // double tap while the first one is still running
+  BUSY.add(bk);
   try {
+    const need = P.reduce((a, p) => a + p.ks, 0), on = hotovoKs(P) < need;
+    if (!ROZ_ON) { P.forEach(p => { if (on) TICKS[tk(p.den, p.key)] = {ks: p.ks, kdo: 'já', cas: ''}; else delete TICKS[tk(p.den, p.key)]; }); applyDoneState(); return; }
     if (on) {
-      let jine = null, moje = 0; const jiz = hotovoKs(P);
-      for (const p of P) { const t = TICKS[tk(p.den, p.key)]; if (t && (t.ks || p.ks) >= p.ks) continue;
-        const j = await rozPost({den: p.den, kod: p.key, hotovo: true, ks: p.ks}); if (j.uz) jine = j.uz; else moje++; }
+      const jiz = hotovoKs(P), {nove, jine} = await tickPortions(P);
       await syncDone();
-      if (!moje) { if (jine) alert(`Už odškrtl(a) ${jine.kdo} ${jine.cas} — okno Hotovo má u sebe on/ona.`); return; }
-      if (row.dataset.vref) hotovoOkno(row, jiz);   // 🏷 lot + which gift it belongs to (jiz = pieces ticked before)
+      if (!nove.length) { if (jine) alert(`Už odškrtl(a) ${jine.kdo} ${jine.cas}.`); return; }
+      if (row.dataset.vref) await hotovoOkno(row, nove, jiz);
     } else {
-      const akce = {};
-      for (const p of P) { const j = await rozPost({den: p.den, kod: p.key, hotovo: false});
-        for (const [k, v] of Object.entries(j.akce || {})) akce[k] = [...(akce[k] || []), ...(Array.isArray(v) ? v : [v])]; }
-      await syncDone();
-      if (Object.keys(akce).length) await vratAkce(akce);
+      await untickPortions(P); await syncDone();
     }
   } catch (e) { alert(e.message); }
+  finally { BUSY.delete(bk); }
 }
 setInterval(syncDone, 10000);
 document.addEventListener('visibilitychange', syncDone);
@@ -1412,22 +1435,18 @@ function celaKarta(btn) {
   const vse = rows.every(r => r.classList.contains('done'));
   (async () => { for (const r of rows) if (vse || !r.classList.contains('done')) await celaRadek(r, !vse); })();
 }
-// one row of „✓ Celá“: tick without the window; a finished product gets its lot (production) silently, undo info saved
+// one row of „✓ Celá“: tick without the window; production / bag lot only for the pieces this tap newly ticked
 async function celaRadek(row, on) {
-  const P = portionsOf(row);
+  const P = portionsOf(row).map(p => ({...p}));
   try {
     if (on) {
-      for (const p of P) await rozPost({den: p.den, kod: p.key, hotovo: true, ks: p.ks});
-      if (SKLAD_ON && row.dataset.vref && !row.querySelector('.gift-badge')) {
-        try { const r = await skPost('/api/sklad/vyroba', {kod: row.dataset.vref, ks: +row.dataset.qty || 0, ulozit: true});
-          await saveAkce(row, {doklady: [r.doklad.cislo]}); SKLAD_HOT = null; } catch (e) {}
+      const {nove} = await tickPortions(P), ks = nove.reduce((a, p) => a + p.ks, 0);
+      if (SKLAD_ON && row.dataset.vref && ks > 0) {
+        const bag = !!row.querySelector('.gift-badge');
+        try { const r = await skPost('/api/sklad/vyroba', bag ? {kod: row.dataset.vref, ks, jen_sarze: true} : {kod: row.dataset.vref, ks, ulozit: true});
+          await saveAkce(nove, {doklady: [r.doklad.cislo]}); SKLAD_HOT = null; } catch (e) {}
       }
-    } else {
-      const akce = {};
-      for (const p of P) { const j = await rozPost({den: p.den, kod: p.key, hotovo: false});
-        for (const [k, v] of Object.entries(j.akce || {})) akce[k] = [...(akce[k] || []), ...(Array.isArray(v) ? v : [v])]; }
-      if (Object.keys(akce).length) await vratAkce(akce);
-    }
+    } else await untickPortions(P);
   } catch (e) { alert(e.message); }
   await syncDone();
 }
@@ -1534,26 +1553,27 @@ function tiskInfo(j, n) {
     <a href="/predavka-tisk.html?id=${encodeURIComponent(j.id)}" target="_blank" style="color:#f7ab31;margin-left:8px">velký lístek A4</a>`;
   document.body.appendChild(t); setTimeout(() => t.remove(), 9000);
 }
-async function hotovoOkno(row, jiz = 0) {
+async function hotovoOkno(row, NOVE, jiz = 0) {
   if (!SKLAD_ON) return;
-  const code = row.dataset.code, key = row.dataset.vref || code, qtyRow = +row.dataset.qty || 0, qty = Math.max(qtyRow - jiz, 0) || qtyRow;
+  // NOVE = the portions this tap ticked (snapshot — a redraw of the page while the window is open cannot shift it)
+  const code = row.dataset.code, key = row.dataset.vref || code, qtyRow = +row.dataset.qty || 0, qty = NOVE.reduce((a, p) => a + p.ks, 0);
   const nm = ((row.querySelector('.prod-name') || row).firstChild || {}).textContent.trim();
   const h = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const isBag = !!row.querySelector('.gift-badge');
-  const skq = +row.dataset.sk || 0, czq = Math.max(0, qty - skq);
+  const skq = NOVE.filter(p => /@SK$|^SKX/i.test(p.key)).reduce((a, p) => a + p.ks, 0), czq = Math.max(0, qty - skq);
   let [p, D] = await Promise.all([
     fetch('/api/sklad/posledni_vyroba?kod=' + encodeURIComponent(key), {credentials: 'same-origin'}).then(r => r.json()).catch(() => ({})),
     isBag && key.includes('/') ? fetch('/api/sklad/darky_se_sackem?key=' + encodeURIComponent(key), {credentials: 'same-origin'}).then(r => r.json()).then(j => j.darky || []).catch(() => []) : [],
   ]);
-  let dnes = p.nalezeno && String(p.cas || '').slice(0, 10) === TODAY;
+  let dnes = false;
   const PRIPR = [];
-  // 1) lot automatically (Jan 2026-12-01): no production of this product today -> write it now (qty of the row)
+  // 1) every tick = production of exactly the newly ticked pieces (audit 2026-12-01: no reuse of „today's production“ —
+  //    it mixed CZ/SK, bag/retail and partial re-ticks). Gift bag: lot only, raw materials are written off by the dárkovna.
   let autoDoklad = '', autoChyba = '';
-  if (!dnes) {
-    // gift bag: lot only (raw materials are written off once, by the dárkovna) — audit 2026-12-01
+  if (qty > 0) {
     try { const r = await skPost('/api/sklad/vyroba', isBag ? {kod: key, ks: qty, jen_sarze: true} : {kod: key, ks: qty, ulozit: true});
-      autoDoklad = r.doklad.cislo; saveAkce(row, {doklady: [autoDoklad]}); p = {nalezeno: true, doklad: r.doklad.cislo, sarze: r.sarze_vyrobku, dmt: r.dmt, cas: new Date().toISOString()}; dnes = true;
-      SKLAD_HOT = null; }
+      autoDoklad = r.doklad.cislo; await saveAkce(NOVE, {doklady: [autoDoklad]});
+      p = {nalezeno: true, doklad: r.doklad.cislo, sarze: r.sarze_vyrobku, dmt: r.dmt, cas: new Date().toISOString()}; dnes = true; SKLAD_HOT = null; }
     catch (err) { autoChyba = err.message; }
   }
   const dmt = d => d ? d.split('-').reverse().map(x => +x).join('. ') : '<span style="color:#b91c1c;font-size:15px">neznámé — u surovin ve skladu chybí DMT</span>';
@@ -1577,7 +1597,8 @@ async function hotovoOkno(row, jiz = 0) {
   const stTxt = st => st ? `📦 krabička z ${st.druhu} druhů · připraveno <b>${st.hotovo_druhu}/${st.druhu}</b>${st.chybi.length ? ' · chybí: ' + h(st.chybi.join(', ')) : ''}` : '';
   const darky = isBag ? (src.length ? `<div style="font-size:13px;font-weight:700;color:#5c381f;margin-top:10px">🎁 Do dárků (dnešní objednávky):</div>` + src.map(x => `
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #efe5da;padding:7px 0">
-        <div style="flex:1;min-width:180px"><span style="font-family:'Exo 2',sans-serif;font-size:20px;font-weight:800;color:#2d5a1b">${x.ks}×</span>
+        <div style="flex:1;min-width:180px"><input class="ho-ks" data-k="${h(x.kod)}" type="number" min="0" inputmode="numeric" value="${jiz ? '' : x.ks}" placeholder="${x.ks}"
+            style="width:64px;font:800 18px 'Exo 2',sans-serif;color:#2d5a1b;border:1.5px solid #c8976a;border-radius:8px;padding:2px 6px">×
           ${x.pozice ? `<span style="font-family:'Exo 2',sans-serif;font-size:20px;font-weight:800;color:#da1668">${h(x.pozice)}</span> z` : 'do'} kód: <b style="font-size:16px">${h(x.kod)}</b><br>
           <span style="font-size:12.5px;color:#83502e">${h(x.nazev)}</span>${x.kombi ? `<div style="font-size:12px;color:#5c381f;margin-top:2px">${stTxt(x.st)}</div>` : ''}</div>
         <a target="_blank" href="/api/sklad/stitek_sacku?key=${encodeURIComponent(key)}&darek=${encodeURIComponent(x.kod)}${dnes ? '&sarze=' + encodeURIComponent(p.sarze || '') + (p.dmt ? '&dmt=' + encodeURIComponent(p.dmt) : '') : ''}" style="${LOT_BTN}background:#2d5a1b;color:#fff;padding:7px 11px">🏷 CZ</a>
@@ -1588,7 +1609,7 @@ async function hotovoOkno(row, jiz = 0) {
   box.innerHTML = `<div style="background:#fff;color:#2a1a0e;color-scheme:light;border-radius:14px;padding:16px 18px;max-width:520px;width:100%;max-height:88vh;overflow:auto;font-family:'Source Sans 3',Arial">
     <div style="font-family:'Exo 2',sans-serif;font-size:18px;font-weight:800;color:#2d5a1b">✅ Hotovo · ${qty} ks</div>
     <div style="font-size:14px;color:#5c381f">${h(nm)} <span style="font-family:monospace;color:#a07850">${h(key)}</span></div>
-    ${jiz ? `<div style="background:#fff3d6;border:2px solid #b45309;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:700;color:#7a3d00">⚠️ ${jiz} z ${qtyRow} ks už bylo odškrtnuté dřív — počítá se jen ${qty} ks. Do dárkovny předej jen to, co jsi teď udělal(a).</div>` : ''}
+    ${jiz ? `<div style="background:#fff3d6;border:2px solid #b45309;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:700;color:#7a3d00">⚠️ ${jiz} z ${qtyRow} ks už bylo odškrtnuté dřív — teď se počítá jen ${qty} ks. U dárků vyplň, kolik sáčků teď předáváš.</div>` : ''}
     ${skq ? `<div style="background:#0b4ea2;color:#fff;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:700">🇸🇰 Pozor: ${skq >= qty ? 'celé' : skq + ' z ' + qty + ' ks'} na slovenský e-shop → SK štítek${skq < qty ? ` (${czq} ks CZ)` : ''}</div>` : ''}
     ${lot}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -1602,19 +1623,25 @@ async function hotovoOkno(row, jiz = 0) {
   document.body.appendChild(box);
   box.onclick = async e => {
     if (e.target === box || e.target.id === 'ho-x') return box.remove();
-    if (e.target.id === 'ho-zpet') {          // untick = reverses everything recorded here (saved with the tick on the server)
-      box.remove(); if (row.classList.contains('done')) toggleDone('', row); return; }
+    if (e.target.id === 'ho-zpet') {          // untick exactly what this tap ticked (snapshot), reversing what was recorded
+      box.remove(); await untickPortions(NOVE); await syncDone(); return; }
     if (e.target.id === 'ho-predat') {
       const gm = nm.match(/(\d+)\s*g\b/i), kg = nm.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
       const gram = kg ? Math.round(parseFloat(kg[1].replace(',', '.')) * 1000) : gm ? +gm[1] : '';
       const zaklad = nm.replace(/\s*\d+(?:[.,]\d+)?\s*(g|kg)\b.*$/i, ''), kod = key.split('/')[0];
       const sarze = dnes ? p.sarze : '', dmtV = dnes ? p.dmt : '', out = [];
+      // pieces per gift as the worker confirmed them (prefilled from the orders; empty when part was ticked before)
+      box.querySelectorAll('.ho-ks').forEach(inp => { const x = src.find(y => y.kod === inp.dataset.k); if (x) x.ks = Math.max(0, parseInt(inp.value) || 0); });
+      if (!src.some(x => x.ks > 0)) { alert('Zadej, kolik sáčků do kterého dárku předáváš.'); return; }
       e.target.disabled = true; e.target.textContent = '⏳ Předávám…';
       for (const x of src) {
+        if (!(x.ks > 0)) continue;
         try {
           if (x.kombi) {
             const j = await skPost('/api/appka/pripraveno', {darek: x.kod, darek_nazev: x.nazev, kod, gram, nazev: zaklad, ks: x.ks, sarze, dmt: dmtV});
-            PRIPR.push(j.id); await saveAkce(row, {pripr: [j.id]});
+            PRIPR.push(j.id); await saveAkce(NOVE, {pripr: [j.id]});
+            const kk = [...(j.komplet ? [j.komplet.id] : []), ...(j.doplneni || []).map(d => d.id)];
+            if (kk.length) await saveAkce(NOVE, {komplety: kk});
             (j.doplneni || []).forEach(d => out.push(`🖨 <b>DOPLNĚNÍ ${h(x.kod)}</b> ${d.ks}× k lístku ${h(d.k)} — štítek se tiskne`));
             if (j.sberna) out.push(`📦 <b>SBĚRNÁ BEDNA ${h(x.kod)}</b> — štítek se tiskne, dávejte do ní všechny druhy této krabičky`);
             if (j.komplet) out.push(`🖨 <b>KOMPLET ${h(x.kod)} ×${j.komplet.komplet.krabic}</b> — štítek se tiskne (${h(j.komplet.id)})`);
@@ -1624,7 +1651,7 @@ async function hotovoOkno(row, jiz = 0) {
           } else {
             const j = await skPost('/api/appka/predavka', {odkud: 'BALIRNA', kam: 'DARKOVNA', bedny: 1, den: activeDate === 'all' ? '' : activeDate, tisk: 'BALIRNA',
               polozky: [{kod, nazev: zaklad, gram, ks: x.ks, sarze, dmt: dmtV, darek: x.kod, darek_nazev: x.nazev, pozice: x.pozice}]});
-            await saveAkce(row, {predavky: [j.id]});
+            await saveAkce(NOVE, {predavky: [j.id]});
             out.push(`🖨 <b>${h(x.kod)}</b> ${x.ks}× — štítek se tiskne (${h(j.id)})`);
           }
         } catch (err) { out.push(`<span style="color:#b91c1c">⚠️ ${h(x.kod)}: ${h(err.message)}</span>`); }
@@ -1648,7 +1675,8 @@ async function hotovoOkno(row, jiz = 0) {
     }
     if (e.target.id === 'ho-zapis') {
       const ks = prompt(`${nm}\nKolik kusů je vyrobeno? (odepíší se suroviny, dostaneš šarži a DMT)`, qty); if (!ks || !(+ks)) return;
-      try { const r = await skPost('/api/sklad/vyroba', {kod: key, ks: +ks, ulozit: true}); box.remove();
+      try { const r = await skPost('/api/sklad/vyroba', isBag ? {kod: key, ks: +ks, jen_sarze: true} : {kod: key, ks: +ks, ulozit: true}); box.remove();
+        await saveAkce(NOVE, {doklady: [r.doklad.cislo]});
         lotOkno({doklad: r.doklad.cislo, sarze: r.sarze_vyrobku, dmt: r.dmt, upozorneni: [...(r.chybi || []), ...(r.upozorneni || [])]}, nm); SKLAD_HOT = null; skladBadges('cz'); }
       catch (err) { alert(err.message); }
     }
@@ -1749,6 +1777,15 @@ function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 function highlight(text, q) {
   if (!q) return text;
   return text.replace(new RegExp(`(${esc(q)})`, 'gi'), '<mark>$1</mark>');
+}
+function unmark(el) { el.querySelectorAll('mark.nh-m').forEach(m => m.replaceWith(document.createTextNode(m.textContent))); el.normalize(); }
+function markText(el, q) {                     // wraps matches in text nodes only — buttons, badges and handlers stay intact
+  unmark(el); if (!q) return;
+  const re = new RegExp(esc(q), 'gi'), reT = new RegExp(esc(q), 'i'), w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT), nodes = [];
+  while (w.nextNode()) if (reT.test(w.currentNode.nodeValue) && !w.currentNode.parentElement.closest('button,a,input,.sklad-badge,.vu-chips')) nodes.push(w.currentNode);
+  nodes.forEach(n => { re.lastIndex = 0; const f = document.createDocumentFragment(); let last = 0, m;
+    const t = n.nodeValue; while ((m = re.exec(t))) { f.append(t.slice(last, m.index)); const mk = document.createElement('mark'); mk.className = 'nh-m'; mk.textContent = m[0]; f.append(mk); last = m.index + m[0].length; }
+    f.append(t.slice(last)); n.replaceWith(f); });
 }
 
 function fmtDate(d) {
@@ -1947,9 +1984,7 @@ function applySearch(raw) {
   const activeTab = document.querySelector('.tab-content.active');
   if (!activeTab) return;
 
-  activeTab.querySelectorAll('.prod-name, .prod-code, .prod-code-inline, .variant-title, .group-sub-title').forEach(el => {
-    if (el._orig !== undefined) el.innerHTML = el._orig;
-  });
+  activeTab.querySelectorAll('.prod-name, .prod-code, .prod-code-inline, .variant-title, .group-sub-title').forEach(el => unmark(el));
 
   if (!q) {
     activeTab.querySelectorAll('.variant-card, .group-block, .parent-section, .product-row')
@@ -1988,8 +2023,7 @@ function applySearch(raw) {
         card.hidden = !cardVis;
         if (cardVis) {
           blockVis = true;
-          if (varEl._orig === undefined) varEl._orig = varEl.innerHTML;
-          varEl.innerHTML = highlight(varEl._orig, q);
+          markText(varEl, q);
         }
       });
 
@@ -1998,8 +2032,7 @@ function applySearch(raw) {
       block.hidden = hasCards && !blockVis;
       if (blockVis || !hasCards) {
         sectionVis = true;
-        if (groupEl._orig === undefined) groupEl._orig = groupEl.innerHTML;
-        groupEl.innerHTML = highlight(groupEl._orig, q);
+        markText(groupEl, q);
       }
     });
 
@@ -2016,10 +2049,7 @@ function applySearch(raw) {
   });
 
   activeTab.querySelectorAll('.product-row:not([hidden]) .prod-name, .product-row:not([hidden]) .prod-code, .product-row:not([hidden]) .prod-code-inline')
-    .forEach(el => {
-      if (el._orig === undefined) el._orig = el.innerHTML;
-      el.innerHTML = highlight(el._orig, q);
-    });
+    .forEach(el => markText(el, q));
 
   if (visibleRows === 0) {
     countEl.textContent = 'Nenalezeno'; countEl.className = 'search-count no-results';
