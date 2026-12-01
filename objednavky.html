@@ -376,6 +376,17 @@ body.nh-trzby .nh-trz { display: flex !important; }
 .dk-card .prod-code-inline { color: #8a6a4a; opacity: 1; font-size: 12px; }
 .dk-card td { color: #2a1a0e; }
 .dk-od { font-size: 12px; color: #8a6a4a; font-weight: 700; }
+
+#nh-bedna { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: max(16px, env(safe-area-inset-bottom, 0px)); z-index: 9980;
+  background: #fffdf9; color: #2a1a0e; color-scheme: light; border: 2px solid #83502e; border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.25);
+  padding: 8px 10px; max-width: min(520px, calc(100vw - 32px)); display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 14px; }
+#nh-bedna details { flex: 1 1 260px; min-width: 0; }
+#nh-bedna summary { cursor: pointer; }
+#nh-bedna .nb-r { display: flex; gap: 8px; align-items: center; padding: 4px 0; border-bottom: 1px solid #efe5da; }
+#nh-bedna .nb-r span { flex: 1; min-width: 0; }
+#nh-bedna .nb-r button { border: 0; background: #f3c4c4; color: #7f1d1d; border-radius: 6px; cursor: pointer; padding: 1px 7px; }
+#nb-go { border: 0; background: #2d5a1b; color: #fff; border-radius: 10px; padding: 9px 14px; font: 800 14px 'Exo 2', sans-serif; cursor: pointer; }
+#nb-clr { border: 0; background: #f1e6da; border-radius: 10px; padding: 9px 10px; cursor: pointer; }
 </style>
 </head>
 <body>
@@ -857,6 +868,7 @@ function renderCurrentView(shopKey) {
   skladBadges(shopKey);
   kompletBadges();
   starsiBanner(shopKey);
+  bednaBar();
   if (shopKey === 'sk') renderCurrentView('cs');
 }
 
@@ -1148,6 +1160,7 @@ async function renderDarkovna() {
   box.querySelectorAll('[data-sac]').forEach(a => a.onclick = e => { e.preventDefault(); sacekOkno(a.dataset.sac, a.dataset.dar); });
   box.querySelector('#dk-dofas').onclick = () => NWDofas.dilna('DARKOVNA');
   box.querySelector('#dk-hot').onclick = () => { DK_HOTOVE = !DK_HOTOVE; renderDarkovna(); };
+  bednaBar();
 }
 function dkKdoDela(c, x) {   // who works on this bag right now (production tasks „🙋 Beru si“ on the balírna rows, vukoly.js)
   if (!window.NWUkoly || !NWUkoly.on()) return '';
@@ -1176,10 +1189,11 @@ async function dkHotovo(x) {
     const z = prompt(`${x.nazev}\nKolik kusů je zkompletovaných?`, Math.min(x.zbyva, x.lze) || x.zbyva); if (!z || !(+z)) return; ks = +z;
   }
   const body = {kod: x.kod, ks, varianty, den: activeDate === 'all' ? '' : activeDate};
-  try { const j = await skPost('/api/sklad/darkovna/hotovo', body); dkDone(j); }
+  const doBedny = j => bednaPridat('DARKOVNA', {kod: x.kod, nazev: x.nazev, gram: '', ks, sarze: j.sarze || '', dmt: j.dmt || ''});
+  try { const j = await skPost('/api/sklad/darkovna/hotovo', body); doBedny(j); dkDone(j); }
   catch (e) {
     if (/chybí/.test(e.message) && confirm(e.message + '\n\nDokončit i tak (balírna sáčky nepředala přes systém)?')) {
-      try { dkDone(await skPost('/api/sklad/darkovna/hotovo', {...body, i_bez_predani: true})); } catch (e2) { alert(e2.message); }
+      try { const j = await skPost('/api/sklad/darkovna/hotovo', {...body, i_bez_predani: true}); doBedny(j); dkDone(j); } catch (e2) { alert(e2.message); }
     } else if (!/chybí/.test(e.message)) alert(e.message);
   }
 }
@@ -1400,6 +1414,44 @@ function kompletBadges() {
   });
 }
 setInterval(() => { if (!document.hidden) kompletNacti(); }, 60000);
+/* 🧺 Bedna na expediční sklad (Jan 2026-12-01: „předávat přímo z dárkovny / balírny na sklad, ať se nemusí kvůli každé
+   bedně odcházet z výroby“). Finished products / gifts are collected into the crate being filled at this workplace (kept
+   on this device until sent), then ONE hand-over + label. Balírna prints on its Zebra; places without a printer get A4. */
+const BEDNA_MISTO = {BALIRNA: '🥜 Balírna', DARKOVNA: '🎁 Dárkovna'};
+function bednaLoad(m) { try { return JSON.parse(localStorage.getItem('nw_bedna_' + m) || '[]'); } catch (e) { return []; } }
+function bednaSave(m, L) { try { localStorage.setItem('nw_bedna_' + m, JSON.stringify(L)); } catch (e) {} bednaBar(); }
+function bednaPridat(m, it) {
+  if (!SKLAD_ON || !(+it.ks > 0)) return;
+  const L = bednaLoad(m), k = x => [x.kod, x.gram, x.sarze].join('|');
+  const t = L.find(x => k(x) === k(it));
+  if (t) t.ks = +t.ks + +it.ks; else L.push({...it, ks: +it.ks});
+  bednaSave(m, L);
+}
+function bednaMisto() { return activeView === 'darkovna' ? 'DARKOVNA' : 'BALIRNA'; }
+function bednaBar() {
+  let bar = document.getElementById('nh-bedna');
+  const m = bednaMisto(), L = bednaLoad(m);
+  if (!SKLAD_ON || !L.length) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'nh-bedna'; document.body.appendChild(bar); }
+  const ks = L.reduce((a, x) => a + +x.ks, 0);
+  const hh = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  bar.innerHTML = `<details><summary>🧺 Bedna ${BEDNA_MISTO[m]} → expediční sklad: <b>${L.length} položek · ${ks} ks</b></summary>
+      ${L.map((x, i) => `<div class="nb-r"><span>${hh(x.nazev)}${x.gram ? ' ' + hh(x.gram) + ' g' : ''} <span class="prod-code-inline">${hh(x.kod)}</span>${x.sarze ? ' · ' + hh(x.sarze) : ' · <b style="color:#b91c1c">bez šarže</b>'}</span>
+        <b>${x.ks}×</b><button data-nbx="${i}" title="Odebrat z bedny">✕</button></div>`).join('')}</details>
+    <button id="nb-go">📤 Předat + štítek</button><button id="nb-clr" title="Vyprázdnit (nic se nepředá)">🗑</button>`;
+  bar.querySelectorAll('[data-nbx]').forEach(b => b.onclick = () => { const L2 = bednaLoad(m); L2.splice(+b.dataset.nbx, 1); bednaSave(m, L2); });
+  bar.querySelector('#nb-clr').onclick = () => { if (confirm('Vyprázdnit bednu? Nic se nepředá, jen se smaže tenhle seznam.')) bednaSave(m, []); };
+  bar.querySelector('#nb-go').onclick = async e => {
+    const L2 = bednaLoad(m); if (!L2.length) return;
+    if (L2.some(x => !x.sarze) && !confirm('Některé položky nemají šarži. Předat i tak?')) return;
+    e.target.disabled = true; e.target.textContent = '⏳ Předávám…';
+    try {
+      const j = await skPost('/api/appka/predavka', {odkud: m, kam: 'EXPEDICNI', bedny: 1, tisk: m, polozky: L2});
+      bednaSave(m, []);
+      if (j.tisk) tiskInfo(j, 1); else window.open('/predavka-tisk.html?id=' + encodeURIComponent(j.id), '_blank');
+    } catch (err) { e.target.disabled = false; e.target.textContent = '📤 Předat + štítek'; alert('Předávka se nepovedla: ' + err.message); }
+  };
+}
 // 🖨 the slip goes straight to the Zebra in balírna (45×20, print helper in the company) — Jan 2026-11-30
 function tiskInfo(j, n) {
   const t = document.createElement('div');
@@ -1468,6 +1520,7 @@ async function hotovoOkno(row) {
         + (skq ? `<a target="_blank" href="/api/sklad/stitek_vyrobku?doklad=${encodeURIComponent(p.doklad)}&jazyk=sk" style="${LOT_BTN}background:#0b4ea2;color:#fff">🏷 ${skq}× SK 🇸🇰</a>` : '') : ''}
       ${dnes ? '' : `<button id="ho-zapis" style="${LOT_BTN}background:#f7ab31;color:#3e2c1c;border:0;cursor:pointer">✍️ Zapsat výrobu → nová šarže</button>`}</div>
     ${darky}
+    ${!isBag ? `<button id="ho-bedna" style="${LOT_BTN}background:#83502e;color:#fff;border:0;cursor:pointer;width:100%;margin-top:10px">🧺 Do bedny na expediční sklad (${qty} ks)</button>` : ''}
     <div style="display:flex;gap:8px;margin-top:12px"><button id="ho-zpet" style="${LOT_BTN}background:#fff;color:#b91c1c;border:1.5px solid #f3c4c4;cursor:pointer">↩ Není hotovo</button>
       <button id="ho-x" style="${LOT_BTN}background:#f1e6da;color:#5c381f;border:0;margin-left:auto;cursor:pointer">Zavřít</button></div></div>`;
   document.body.appendChild(box);
@@ -1503,6 +1556,13 @@ async function hotovoOkno(row) {
       }
       e.target.remove(); dkBadgesRefresh(); kompletNacti();
       box.querySelector('#ho-vysledek').innerHTML = `<div style="border:2px solid #2d5a1b;border-radius:10px;padding:8px 12px;margin-top:10px;background:#f3faef;font-size:14px;line-height:1.7">${out.join('<br>')}</div>`;
+      return;
+    }
+    if (e.target.id === 'ho-bedna') {
+      const gm = nm.match(/(\d+)\s*g\b/i), kg = nm.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
+      bednaPridat('BALIRNA', {kod: key.split('/')[0], nazev: nm.replace(/\s*\d+(?:[.,]\d+)?\s*(g|kg)\b.*$/i, ''), gram: kg ? Math.round(parseFloat(kg[1].replace(',', '.')) * 1000) : gm ? +gm[1] : '',
+        ks: qty, sarze: dnes ? p.sarze : '', dmt: dnes ? p.dmt : ''});
+      e.target.outerHTML = `<div style="margin-top:10px;font-weight:700;color:#2d5a1b">🧺 Přidáno do bedny na sklad — odešleš lištou dole.</div>`;
       return;
     }
     if (e.target.dataset && e.target.dataset.neu) {
