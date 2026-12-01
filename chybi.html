@@ -56,7 +56,7 @@
 <header><h1>❗ Chybí do objednávek</h1><div class="sub" id="sub">Načítám…</div></header>
 <div class="wrap">
   <div id="warn"></div>
-  <h2>Suroviny, které nestačí</h2>
+  <h2>Suroviny a obaly, které nestačí</h2>
   <div class="sur" id="sur"></div>
   <h2>Objednávky a zakázky, kterých se to týká</h2>
   <div class="tools" id="filtry"></div>
@@ -74,7 +74,7 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const $ = s => document.querySelector(s);
   const fd = s => s && s.length >= 10 ? +s.slice(8, 10) + '. ' + +s.slice(5, 7) + '.' : '';
-  const kg = x => (Math.round(x * 100) / 100).toLocaleString('cs-CZ') + ' kg';
+  const kg = (x, mj) => (Math.round(x * 100) / 100).toLocaleString('cs-CZ') + ' ' + (mj || 'kg');
   const api = async (p, body) => {
     const r = await fetch('/api/appka/chybi' + p, body ? {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}
       : {credentials: 'same-origin', cache: 'no-store'});
@@ -101,9 +101,9 @@
     const ch = D.chybi || [];
     $('#sur').innerHTML = ch.map(x => {
       const pct = x.potreba ? Math.min(100, x.skladem / x.potreba * 100) : 0, n = D.nakup && D.nakup[x.kod];
-      return `<div class="sc${SUR === x.kod ? ' on' : ''}" data-k="${esc(x.kod)}"><div class="n">${x.uroven === 'nula' ? '🔴' : '🟠'} ${esc(x.nazev)}</div>
+      return `<div class="sc${SUR === x.kod ? ' on' : ''}" data-k="${esc(x.kod)}"><div class="n">${x.uroven === 'nula' ? '🔴' : '🟠'} ${x.druh === 'O' ? '📦 ' : ''}${esc(x.nazev)}</div>
         <div class="bar"><i style="width:${pct}%"></i></div>
-        <div class="m">skladem <b>${kg(x.skladem)}</b> · potřeba ${kg(x.potreba)} · chybí <b style="color:#da1668">${kg(x.chybi)}</b></div>
+        <div class="m">skladem <b>${kg(x.skladem, x.mj)}</b> · potřeba ${kg(x.potreba, x.mj)} · chybí <b style="color:#da1668">${kg(x.chybi, x.mj)}</b></div>
         <div class="m">${x.objednavek ? `🛒 ${x.objednavek} objednávek` : ''}${x.objednavek && x.zakazek ? ' · ' : ''}${x.zakazek ? `🏢 ${x.zakazek} zakázek` : ''}${x.dodavatel ? ' · ' + esc(x.dodavatel) : ''}</div>
         ${n ? `<div class="m">📦 úkol doobjednat zapsán ${fd(n.cas)} ${esc((n.cas || '').slice(11, 16))}</div>` : `<button class="b1" data-nakup="${esc(x.kod)}">📦 Doobjednat (úkol)</button>`}</div>`;
     }).join('') || '<div class="empty">Nic nechybí 👍 Všechno, co je objednané, pokryje sklad.</div>';
@@ -141,7 +141,7 @@
            ${k.email ? `<div class="s"><a href="mailto:${esc(k.email)}">${esc(k.email)}</a></div>` : ''}${k.telefon ? `<div class="s"><a href="tel:${esc(k.telefon)}">${esc(k.telefon)}</a></div>` : ''}
            <div class="s">${esc(k.mesto || '')}${k.doprava ? ' · ' + esc(k.doprava) : ''}</div>`
         : `<div><b>Obchodník:</b> ${esc(p.obchodnik || '—')}</div>${p.obchodnik_email ? `<div class="s"><a href="mailto:${esc(p.obchodnik_email)}">${esc(p.obchodnik_email)}</a></div>` : ''}`;
-      const co = p.chybi.map(c => `<div class="mi">❗ <b>${esc(c.nazev)}</b> — potřeba ${kg(c.kg)}${c.kryto_kg ? `, pokryto ${kg(c.kryto_kg)}` : ', sklad nepokryje nic'}
+      const co = p.chybi.map(c => `<div class="mi">❗ <b>${esc(c.nazev)}</b> — potřeba ${kg(c.kg, c.mj)}${c.kryto_kg ? `, pokryto ${kg(c.kryto_kg, c.mj)}` : ', sklad nepokryje nic'}
         ${(c.polozky || []).length ? `<div class="s">${c.polozky.map(esc).join(' · ')}</div>` : ''}</div>`).join('');
       const acts = `<button class="b1" data-mail="${esc(p.klic)}">✉️ ${p.typ === 'eshop' ? 'E-mail zákazníkovi' : 'Napsat obchodníkovi'}</button>`
         + (r.akce !== 'cekat' ? `<button class="b2" data-a="cekat" data-k="${esc(p.klic)}">⏳ Počkat na nákup</button>` : '')
