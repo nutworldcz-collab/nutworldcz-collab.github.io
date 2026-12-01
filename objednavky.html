@@ -826,7 +826,7 @@ function vuHtml(it, qty) {          // 📋 „🙋 Beru si“ + who is doing it
 const csKey = it => (it.is_gift ? 'G:' : 'P:') + String(vuKod(it) || '').replace(/^SKX/i, '').replace(/(\/\d+)G\b/i, '$1').toUpperCase();
 function buildCS() {
   const R = REPORT, cz = R.cz || {}, sk = R.sk || {};
-  const copy = it => ({...it, by_date: {...(it.by_date || {})}, _bd: undefined, cs_sk: 0, sk_bd: {}});
+  const copy = it => ({...it, by_date: {...(it.by_date || {})}, orig_bd: {...(it._bd || it.by_date || {})}, _bd: undefined, cs_sk: 0, sk_bd: {}, sk_orig: {}});
   const roz = (cz.rozklad || []).map(p => ({...p, groups: p.groups.map(g => ({...g, variants: g.variants.map(v => ({...v, items: v.items.map(copy)}))}))}));
   const map = new Map();
   roz.forEach(p => p.groups.forEach(g => g.variants.forEach(v => v.items.forEach(it => map.set(csKey(it), it)))));
@@ -835,12 +835,13 @@ function buildCS() {
     const t = map.get(csKey(it));
     if (t) {
       for (const [d, q] of Object.entries(it.by_date || {})) { t.by_date[d] = (t.by_date[d] || 0) + q; t.sk_bd[d] = (t.sk_bd[d] || 0) + q; }
+      for (const [d, q] of Object.entries(it._bd || it.by_date || {})) { t.orig_bd[d] = (t.orig_bd[d] || 0) + q; t.sk_orig[d] = (t.sk_orig[d] || 0) + q; }
       t.qty += it.qty; t.cs_sk += it.qty; t.sk_code = it.code;   // SK tick key of the merged row
     } else {
       const P = najdi(roz, 'parent', p.parent, () => ({...p, groups: []}));
       const G = najdi(P.groups, 'group', g.group, () => ({...g, variants: []}));
       const V = najdi(G.variants, 'variant', v.variant, () => ({...v, items: []}));
-      const n = {...copy(it), cs_sk: it.qty, sk_bd: {...(it.by_date || {})}, sk_code: it.code}; V.items.push(n); map.set(csKey(it), n);
+      const n = {...copy(it), cs_sk: it.qty, sk_bd: {...(it.by_date || {})}, sk_orig: {...(it._bd || it.by_date || {})}, sk_code: it.code}; V.items.push(n); map.set(csKey(it), n);
     }
   }))));
   const dk = new Map();
@@ -1061,7 +1062,11 @@ function predatBadge(row, code, qty) {
   a.onclick = async e => { e.preventDefault(); e.stopPropagation();
     // bags with today's gifts go through the Hotovo window (multi-kind boxes = KOMPLET label, Jan 2026-11-30)
     if (row.querySelector('.ing-src-row'))       // not ticked yet -> tick (window opens); ticked -> window only for the hand-over
-      return row.classList.contains('done') ? hotovoOkno(row, [], hotovoKs(portionsOf(row))) : toggleDone('', row);
+      return row.classList.contains('done')
+        ? apiJ('/api/appka/prace', {porce: portionsOf(row).map(p => ({den: p.den, key: p.key, delta: 0}))})
+            .then(w => hotovoOkno(row, {id: w.id, nove: portionsOf(row).map(p => ({den: p.den, key: p.key, delta: 0, made: 0})), made: 0}, hotovoKs(portionsOf(row))))
+            .catch(e => alert(e.message))
+        : toggleDone('', row);
     const ks = prompt(`${nm}\nKolik sáčků předáváš do dárkovny?\n(vznikne předávka s lístkem; dárkovna ji převezme v aplikaci)`, qty); if (ks === null || !(+ks)) return;
     const gm = nm.match(/(\d+)\s*g\b/i), kg = nm.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
     const gram = kg ? Math.round(parseFloat(kg[1].replace(',', '.')) * 1000) : gm ? +gm[1] : '';
@@ -1188,7 +1193,12 @@ function dkUkol(x) {
   NWUkoly.meta[ref] = {zdroj: 'eshop', ref, firma: 'E-shop dárky', produkt: x.nazev, kod: x.kod, gram: '', ks: x.zbyva, dilna: 'darkovna', sam: true};
   return NWUkoly.html(ref, NWUkoly.meta[ref], TODAY);
 }
+let DK_BUSY = false;
 async function dkHotovo(x) {
+  if (DK_BUSY) return; DK_BUSY = true;
+  try { await dkHotovo1(x); } finally { DK_BUSY = false; }
+}
+async function dkHotovo1(x) {
   let ks, varianty;
   if (x.druh) {                                   // one kind of a „více druhů“ gift
     const z = prompt(`${x.nazev}\nKolik kusů je hotových?`, Math.min(x.zbyva, x.lze) || x.zbyva); if (!z || !(+z)) return;
@@ -1323,63 +1333,71 @@ function rowPortions(it, qty, shop) {
   const gk = 'G:' + String(vuKod(it)).replace(/^SKX/i, '');
   const kcz = it.is_gift ? gk : it.code;
   const ksk = it.is_gift ? gk + '@SK' : (shop === 'cs' ? (it.sk_code || it.code) : it.code);
-  const out = [];
+  const out = [], orig = shop === 'cs' ? (it.orig_bd || it.by_date || {}) : (it._bd || it.by_date || {});
   for (const d of days) {
-    const q = activeDate === 'all' ? (it.by_date || {})[d] || 0 : qty;
+    const q = activeDate === 'all' ? (it.by_date || {})[d] || 0 : qty;     // still open (orders not shipped)
     if (q <= 0) continue;
-    if (shop === 'cz') out.push({den: d, key: kcz, ks: q});
-    else if (shop === 'sk') out.push({den: d, key: ksk, ks: q});
+    const o = Math.max(orig[d] || 0, q);                                     // ordered
+    if (shop === 'cz') out.push({den: d, key: kcz, ks: o, cur: q});
+    else if (shop === 'sk') out.push({den: d, key: ksk, ks: o, cur: q});
     else {
-      const sq = Math.min(q, activeDate === 'all' ? (it.sk_bd || {})[d] || 0 : Math.min(q, (it.sk_bd || {})[d] || 0));
-      if (q - sq > 0) out.push({den: d, key: kcz, ks: q - sq});
-      if (sq > 0) out.push({den: d, key: ksk, ks: sq});
+      const sq = Math.min(q, (it.sk_bd || {})[d] || 0), so = Math.max((it.sk_orig || {})[d] || 0, sq);
+      if (q - sq > 0) out.push({den: d, key: kcz, ks: Math.max(o - so, q - sq), cur: q - sq});
+      if (sq > 0) out.push({den: d, key: ksk, ks: so, cur: sq});
     }
   }
-  if (!out.length) out.push({den: activeDate === 'all' ? TODAY : activeDate, key: shop === 'sk' ? ksk : kcz, ks: qty});
+  if (!out.length) out.push({den: activeDate === 'all' ? TODAY : activeDate, key: shop === 'sk' ? ksk : kcz, ks: qty, cur: qty});
   PORTIONS.push(out);
   return PORTIONS.length - 1;
 }
-const portionsOf = row => PORTIONS[+row.dataset.rid] || [{den: TODAY, key: row.dataset.code, ks: +row.dataset.qty || 0}];
-const hotovoKs = P => P.reduce((a, p) => { const t = TICKS[tk(p.den, p.key)]; return a + Math.min(p.ks, t ? (t.ks || 0) : 0); }, 0);   // old ticks (ks 0) = not done
+const portionsOf = row => PORTIONS[+row.dataset.rid] || [{den: TODAY, key: row.dataset.code, ks: +row.dataset.qty || 0, cur: +row.dataset.qty || 0}];
+// done pieces of a portion = max(ticked, already shipped) — shipped orders were obviously made (3rd audit: a new order of the
+// same day after shipping must show as to-do); old ticks without pieces (ks 0) count as nothing
+const hotovo1 = p => { const t = TICKS[tk(p.den, p.key)]; return Math.min(p.ks, Math.max(t ? (t.ks || 0) : 0, p.ks - (p.cur ?? p.ks))); };
+const hotovoKs = P => P.reduce((a, p) => a + hotovo1(p), 0);
+const zbyvaKs = P => P.reduce((a, p) => a + p.ks - hotovo1(p), 0);   // old ticks (ks 0) = not done
 async function rozPost(body) {
   const r = await fetch(ROZ_API, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
   if (!r.ok) throw new Error('Odškrtnutí se neuložilo — zkus to znovu.');
   return r.json();
 }
-// undo info (lot documents, prepared bags, hand-overs, komplet hand-overs) is saved on EVERY portion ticked in this action
-async function saveAkce(P, akce) {
-  if (!ROZ_ON) return;
-  for (const p of P) { try { await rozPost({den: p.den, kod: p.key, akce}); } catch (e) {} }
+/* 🧾 one tap = one work record on the server (/api/appka/prace): which ticks it added and what it wrote. Undo = the whole
+   record, checked first and done at once by the server (nothing half-reversed). 3rd audit 2026-12-01. */
+async function apiJ(url, body) {
+  const r = await fetch(url, body === undefined ? {credentials: 'same-origin', cache: 'no-store'} : {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.chyba || ('chyba ' + r.status)); return j;
+}
+async function saveAkce(W, akce) { if (W && W.id) { try { await apiJ('/api/appka/prace/' + W.id, akce); } catch (e) {} } }
+async function vratPraci(id) {
+  try { const j = await apiJ('/api/appka/prace/' + id + '/vratit', {}); if ((j.zprava || []).length) alert('Vráceno.\n' + j.zprava.join('\n')); return true; }
+  catch (e) { alert(e.message); return false; }
 }
 const BUSY = new Set();
-// reverse what the ticks of these portions recorded — FIRST, and only when everything succeeded the ticks are deleted
-async function untickPortions(P) {
-  const akce = {doklady: [], pripr: [], predavky: [], komplety: []};
-  P.forEach(p => { const a = (TICKS[tk(p.den, p.key)] || {}).akce || {}; for (const k in akce) (a[k] || []).forEach(v => { if (!akce[k].includes(v)) akce[k].push(v); }); });
-  // a production that also covers portions staying ticked (other days) is kept — say so
-  const mimo = new Set(P.map(p => tk(p.den, p.key)));
-  const sdilene = akce.doklady.filter(d => Object.entries(TICKS).some(([k, t]) => !mimo.has(k) && ((t.akce || {}).doklady || []).includes(d)));
-  const chyby = [];
-  for (const id of akce.komplety) { try { await skPost('/api/appka/predavka/' + id + '/zrusit', {zdroj: 'odskrtnuti'}); } catch (e) { chyby.push(`komplet ${id}: ${e.message}`); } }
-  for (const id of akce.pripr) { try { await skPost('/api/appka/pripraveno/' + id + '/zrusit', {}); } catch (e) { chyby.push(e.message); } }
-  for (const id of akce.predavky) { try { await skPost('/api/appka/predavka/' + id + '/zrusit', {zdroj: 'odskrtnuti'}); } catch (e) { chyby.push(`předávka ${id}: ${e.message}`); } }
-  if (chyby.length) { alert('Odškrtnutí NEzrušeno — nejde vrátit:\n' + chyby.join('\n') + '\n\nOprav to nejdřív (např. předávka už převzatá), pak zkus znovu.'); return false; }
-  for (const id of akce.doklady.filter(d => !sdilene.includes(d))) { try { await skPost('/api/sklad/vyroba/storno', {doklad: id}); } catch (e) { chyby.push(`výroba ${id}: ${e.message}`); } }
-  for (const p of P) await rozPost({den: p.den, kod: p.key, hotovo: false});
-  if (sdilene.length) chyby.push(`Výroba ${sdilene.join(', ')} zůstává — pokrývá i jiné dny, které jsou dál odškrtnuté.`);
-  if (chyby.length) alert(chyby.join('\n'));
-  return true;
-}
-// tick these portions; returns the portions this device really ticked (others had them already)
+// tick what is still open; returns the work record {id, nove:[{den,key,delta,made}], made}
 async function tickPortions(P) {
   const nove = []; let jine = null;
   for (const p of P) {
-    const t = TICKS[tk(p.den, p.key)];
-    if (t && (t.ks || 0) >= p.ks) continue;
+    if (p.ks - hotovo1(p) <= 0) continue;
     const j = await rozPost({den: p.den, kod: p.key, hotovo: true, ks: p.ks});
-    if (j.uz) jine = j.uz; else nove.push({...p, ks: p.ks - (t ? (t.ks || 0) : 0), pred: t ? (t.ks || 0) : 0});
+    const pred = j.pred || 0;                       // from the server, not the device cache (two tablets)
+    if (j.uz) { jine = j.uz; continue; }
+    const delta = p.ks - pred, made = p.ks - Math.max(pred, p.ks - (p.cur ?? p.ks));
+    if (delta > 0) nove.push({den: p.den, key: p.key, delta, made: Math.max(made, 0), pred});
   }
-  return {nove, jine};
+  if (!nove.length) return {W: null, jine};
+  const w = await apiJ('/api/appka/prace', {porce: nove.map(n => ({den: n.den, key: n.key, delta: n.delta}))});
+  return {W: {id: w.id, nove, made: nove.reduce((a, n) => a + n.made, 0)}, jine};
+}
+// untick a row: every work record touching its ticks is reversed whole; ticks without a record are just removed
+async function untickPortions(P) {
+  const klice = P.map(p => tk(p.den, p.key));
+  let W = []; try { W = await apiJ('/api/appka/prace?klice=' + encodeURIComponent(klice.join(','))); } catch (e) { alert(e.message); return false; }
+  const jine = W.filter(w => w.porce.some(x => !klice.includes(tk(x.den, x.key))));
+  if (jine.length && !confirm('Tahle práce se týká i jiných dnů / řádků — vrátí se celá (i tam). Pokračovat?')) return false;
+  for (const w of W) if (!(await vratPraci(w.id))) return false;     // the server refused -> nothing changed, ticks stay
+  await syncDone();
+  for (const p of P) if (TICKS[tk(p.den, p.key)]) await rozPost({den: p.den, kod: p.key, hotovo: false});
+  return true;
 }
 async function toggleDone(code, row) {
   if (!row || row.nodeType !== 1) row = document.querySelector(`.product-row[data-code="${CSS.escape(code)}"]`);
@@ -1388,13 +1406,13 @@ async function toggleDone(code, row) {
   if (BUSY.has(bk)) return;                       // double tap while the first one is still running
   BUSY.add(bk);
   try {
-    const need = P.reduce((a, p) => a + p.ks, 0), on = hotovoKs(P) < need;
+    const on = zbyvaKs(P) > 0;
     if (!ROZ_ON) { P.forEach(p => { if (on) TICKS[tk(p.den, p.key)] = {ks: p.ks, kdo: 'já', cas: ''}; else delete TICKS[tk(p.den, p.key)]; }); applyDoneState(); return; }
     if (on) {
-      const jiz = hotovoKs(P), {nove, jine} = await tickPortions(P);
+      const jiz = hotovoKs(P), {W, jine} = await tickPortions(P);
       await syncDone();
-      if (!nove.length) { if (jine) alert(`Už odškrtl(a) ${jine.kdo} ${jine.cas}.`); return; }
-      if (row.dataset.vref) await hotovoOkno(row, nove, jiz);
+      if (!W) { if (jine) alert(`Už odškrtl(a) ${jine.kdo} ${jine.cas}.`); return; }
+      if (row.dataset.vref) await hotovoOkno(row, W, jiz);
     } else {
       await untickPortions(P); await syncDone();
     }
@@ -1405,8 +1423,8 @@ setInterval(syncDone, 10000);
 document.addEventListener('visibilitychange', syncDone);
 function applyDoneState() {
   document.querySelectorAll('.product-row[data-code]').forEach(row => {
-    const P = portionsOf(row), need = P.reduce((a, p) => a + p.ks, 0), hk = hotovoKs(P);
-    const done = (need > 0 && hk >= need) || !!(window.NWUkoly && NWUkoly.refDone(vuRef(row.dataset.shop || 'cz', row.dataset.vref || row.dataset.code), TODAY, +row.dataset.qty || 0));
+    const P = portionsOf(row), cur = +row.dataset.qty || 0, zb = Math.min(zbyvaKs(P), cur), hk = cur - zb, need = cur;
+    const done = (zb <= 0) || !!(window.NWUkoly && NWUkoly.refDone(vuRef(row.dataset.shop || 'cz', row.dataset.vref || row.dataset.code), TODAY, +row.dataset.qty || 0));
     row.classList.toggle('done', done);
     const t0 = P.map(p => TICKS[tk(p.den, p.key)]).find(Boolean);
     const who = done ? t0 : (hk > 0 ? {kdo: `◐ ${hk}/${need} ks`, cas: '', castecne: true} : null);
@@ -1465,11 +1483,11 @@ async function celaRadek(row, on) {
   const P = portionsOf(row).map(p => ({...p}));
   try {
     if (on) {
-      const {nove} = await tickPortions(P), ks = nove.reduce((a, p) => a + p.ks, 0);
+      const {W} = await tickPortions(P), ks = W ? W.made : 0;
       if (SKLAD_ON && row.dataset.vref && ks > 0) {
         const bag = !!row.querySelector('.gift-badge');
         try { const r = await skPost('/api/sklad/vyroba', bag ? {kod: row.dataset.vref, ks, jen_sarze: true} : {kod: row.dataset.vref, ks, ulozit: true});
-          await saveAkce(nove, {doklady: [r.doklad.cislo]}); SKLAD_HOT = null; } catch (e) {}
+          await saveAkce(W, {doklady: [r.doklad.cislo]}); SKLAD_HOT = null; } catch (e) {}
       }
     } else await untickPortions(P);
   } catch (e) { alert(e.message); }
@@ -1483,7 +1501,7 @@ function nhProgres() {
   box.querySelectorAll('.parent-section').forEach(sec => {
     let a = 0, dn = 0;
     sec.querySelectorAll('.product-row[data-code]').forEach(r => { const q = +r.dataset.qty || 0; a += q;
-      dn += r.classList.contains('done') ? q : Math.min(q, hotovoKs(portionsOf(r))); });   // partly done rows count their pieces
+      dn += r.classList.contains('done') ? q : Math.max(0, q - Math.min(q, zbyvaKs(portionsOf(r)))); });   // partly done rows count their pieces
     // count in the section's own units (combined gifts: rows are components, the total counts gifts)
     const T = parseInt((sec.querySelector('.parent-total') || {}).textContent) || a, D = a ? Math.round(dn / a * T) : 0;
     all += T; done += D;
@@ -1566,7 +1584,10 @@ function bednaBar() {
       let rid = ''; try { rid = localStorage.getItem('nw_bedna_rid_' + m) || ''; if (!rid) { rid = 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); localStorage.setItem('nw_bedna_rid_' + m, rid); } } catch (x) {}
       const j = await skPost('/api/appka/predavka', {odkud: m, kam: 'EXPEDICNI', bedny: 1, tisk: m, polozky: L2, rid});
       try { localStorage.removeItem('nw_bedna_rid_' + m); } catch (x) {}
-      bednaSave(m, []);
+      const sig = x => [x.kod, String(x.gram || ''), x.sarze || '', +x.ks].join('|'), v = (j.polozky || []).map(sig);
+      const zbyle = L2.filter(x => { const k = v.indexOf(sig(x)); if (k >= 0) { v.splice(k, 1); return false; } return true; });
+      bednaSave(m, zbyle);
+      if (zbyle.length) alert(`Předávka ${j.id} už vznikla dřív (spojení vypadlo). ${zbyle.length} položek zůstalo v bedně — předej je znovu.`);
       if (j.tisk) tiskInfo(j, 1); else window.open('/predavka-tisk.html?id=' + encodeURIComponent(j.id), '_blank');
     } catch (err) { e.target.disabled = false; e.target.textContent = '📤 Předat + štítek'; alert('Předávka se nepovedla: ' + err.message); }
   };
@@ -1579,26 +1600,27 @@ function tiskInfo(j, n) {
     <a href="/predavka-tisk.html?id=${encodeURIComponent(j.id)}" target="_blank" style="color:#f7ab31;margin-left:8px">velký lístek A4</a>`;
   document.body.appendChild(t); setTimeout(() => t.remove(), 9000);
 }
-async function hotovoOkno(row, NOVE, jiz = 0) {
+async function hotovoOkno(row, W, jiz = 0) {
+  const NOVE = W.nove;
   if (!SKLAD_ON) return;
   // NOVE = the portions this tap ticked (snapshot — a redraw of the page while the window is open cannot shift it)
-  const code = row.dataset.code, key = row.dataset.vref || code, qtyRow = +row.dataset.qty || 0, qty = NOVE.reduce((a, p) => a + p.ks, 0);
+  const code = row.dataset.code, key = row.dataset.vref || code, qtyRow = +row.dataset.qty || 0, qty = W.made;
   const nm = ((row.querySelector('.prod-name') || row).firstChild || {}).textContent.trim();
   const h = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const isBag = !!row.querySelector('.gift-badge');
-  const skq = NOVE.filter(p => /@SK$|^SKX/i.test(p.key)).reduce((a, p) => a + p.ks, 0), czq = Math.max(0, qty - skq);
+  const skq = NOVE.filter(p => /@SK$|^SKX/i.test(p.key)).reduce((a, p) => a + p.made, 0), czq = Math.max(0, qty - skq);
   let [p, D] = await Promise.all([
     fetch('/api/sklad/posledni_vyroba?kod=' + encodeURIComponent(key), {credentials: 'same-origin'}).then(r => r.json()).catch(() => ({})),
     isBag && key.includes('/') ? fetch('/api/sklad/darky_se_sackem?key=' + encodeURIComponent(key), {credentials: 'same-origin'}).then(r => r.json()).then(j => j.darky || []).catch(() => []) : [],
   ]);
-  let dnes = false, hotovo = qty;
+  let dnes = false, hotovo = qty, PREDANO = false;
   const PRIPR = [];
   // 1) every tick = production of exactly the newly ticked pieces (audit 2026-12-01: no reuse of „today's production“ —
   //    it mixed CZ/SK, bag/retail and partial re-ticks). Gift bag: lot only, raw materials are written off by the dárkovna.
   let autoDoklad = '', autoChyba = '';
   if (qty > 0) {
     try { const r = await skPost('/api/sklad/vyroba', isBag ? {kod: key, ks: qty, jen_sarze: true} : {kod: key, ks: qty, ulozit: true});
-      autoDoklad = r.doklad.cislo; await saveAkce(NOVE, {doklady: [autoDoklad]});
+      autoDoklad = r.doklad.cislo; await saveAkce(W, {doklady: [autoDoklad]});
       p = {nalezeno: true, doklad: r.doklad.cislo, sarze: r.sarze_vyrobku, dmt: r.dmt, cas: new Date().toISOString()}; dnes = true; SKLAD_HOT = null; }
     catch (err) { autoChyba = err.message; }
   }
@@ -1652,12 +1674,13 @@ async function hotovoOkno(row, NOVE, jiz = 0) {
   box.onclick = async e => {
     if (e.target === box || e.target.id === 'ho-x') return box.remove();
     if (e.target.id === 'ho-zpet') {          // untick exactly what this tap ticked (snapshot), reversing what was recorded
-      box.remove(); await untickPortions(NOVE); await syncDone(); return; }
+      if (await vratPraci(W.id)) { box.remove(); await syncDone(); } return; }
     if (e.target.id === 'ho-predat') {
+      PREDANO = true;
       const gm = nm.match(/(\d+)\s*g\b/i), kg = nm.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
       const gram = kg ? Math.round(parseFloat(kg[1].replace(',', '.')) * 1000) : gm ? +gm[1] : '';
       const zaklad = nm.replace(/\s*\d+(?:[.,]\d+)?\s*(g|kg)\b.*$/i, ''), kod = key.split('/')[0];
-      const sarze = dnes ? p.sarze : '', dmtV = dnes ? p.dmt : '', out = [];
+      const sarze = p.nalezeno ? p.sarze : '', dmtV = p.nalezeno ? p.dmt : '', out = [];   // this tap's lot, or the bag's last one
       // pieces per gift as the worker confirmed them (prefilled from the orders; empty when part was ticked before)
       box.querySelectorAll('.ho-ks').forEach(inp => { const x = src.find(y => y.kod === inp.dataset.k); if (x) x.ks = Math.max(0, parseInt(inp.value) || 0); });
       if (!src.some(x => x.ks > 0)) { alert('Zadej, kolik sáčků do kterého dárku předáváš.'); return; }
@@ -1667,9 +1690,9 @@ async function hotovoOkno(row, NOVE, jiz = 0) {
         try {
           if (x.kombi) {
             const j = await skPost('/api/appka/pripraveno', {darek: x.kod, darek_nazev: x.nazev, kod, gram, nazev: zaklad, ks: x.ks, sarze, dmt: dmtV});
-            PRIPR.push(j.id); await saveAkce(NOVE, {pripr: [j.id]});
+            PRIPR.push(j.id); await saveAkce(W, {pripr: [j.id]});
             const kk = [...(j.komplet ? [j.komplet.id] : []), ...(j.doplneni || []).map(d => d.id)];
-            if (kk.length) await saveAkce(NOVE, {komplety: kk});
+            if (kk.length) await saveAkce(W, {komplety: kk});
             (j.doplneni || []).forEach(d => out.push(`🖨 <b>DOPLNĚNÍ ${h(x.kod)}</b> ${d.ks}× k lístku ${h(d.k)} — štítek se tiskne`));
             if (j.sberna) out.push(`📦 <b>SBĚRNÁ BEDNA ${h(x.kod)}</b> — štítek se tiskne, dávejte do ní všechny druhy této krabičky`);
             if (j.komplet) out.push(`🖨 <b>KOMPLET ${h(x.kod)} ×${j.komplet.komplet.krabic}</b> — štítek se tiskne (${h(j.komplet.id)})`);
@@ -1679,7 +1702,7 @@ async function hotovoOkno(row, NOVE, jiz = 0) {
           } else {
             const j = await skPost('/api/appka/predavka', {odkud: 'BALIRNA', kam: 'DARKOVNA', bedny: 1, den: activeDate === 'all' ? '' : activeDate, tisk: 'BALIRNA',
               polozky: [{kod, nazev: zaklad, gram, ks: x.ks, sarze, dmt: dmtV, darek: x.kod, darek_nazev: x.nazev, pozice: x.pozice}]});
-            await saveAkce(NOVE, {predavky: [j.id]});
+            await saveAkce(W, {predavky: [j.id]});
             out.push(`🖨 <b>${h(x.kod)}</b> ${x.ks}× — štítek se tiskne (${h(j.id)})`);
           }
         } catch (err) { out.push(`<span style="color:#b91c1c">⚠️ ${h(x.kod)}: ${h(err.message)}</span>`); }
@@ -1691,18 +1714,21 @@ async function hotovoOkno(row, NOVE, jiz = 0) {
     if (e.target.id === 'ho-real-ok') {        // only part was made: lower the ticks (oldest days first), production = the real count
       const n = Math.max(0, Math.min(hotovo, parseInt(box.querySelector('#ho-real').value)));
       if (isNaN(n) || n >= hotovo) return;
+      if (PREDANO) { alert('Počet oprav před předáním. Teď už předávka vznikla — vrať celé „↩ Není hotovo“ a odškrtni znovu.'); return; }
       e.target.disabled = true;
       try {
-        let left = n;
+        let left = n;                                  // oldest order days are made first
         for (const q of [...NOVE].sort((a, b) => a.den.localeCompare(b.den))) {
-          const take = Math.min(q.ks, left); left -= take;
-          await rozPost({den: q.den, kod: q.key, hotovo: true, nastav: true, ks: (q.pred || 0) + take});
-          q.ks = take;
+          const take = Math.min(q.made, left); left -= take;
+          q.delta = Math.max(q.delta - (q.made - take), 0); q.made = take;
         }
+        await apiJ('/api/appka/prace/' + W.id + '/oprav', {porce: NOVE.map(q => ({den: q.den, key: q.key, delta: q.delta}))});
+        W.made = n;
+        box.querySelectorAll('.ho-ks').forEach(inp => { inp.value = ''; inp.placeholder = '?'; });
         if (autoDoklad) { await skPost('/api/sklad/vyroba/storno', {doklad: autoDoklad}); autoDoklad = ''; }
         if (n > 0) {
           const r = await skPost('/api/sklad/vyroba', isBag ? {kod: key, ks: n, jen_sarze: true} : {kod: key, ks: n, ulozit: true});
-          autoDoklad = r.doklad.cislo; await saveAkce(NOVE, {doklady: [autoDoklad]});
+          autoDoklad = r.doklad.cislo; await saveAkce(W, {doklady: [autoDoklad]});
           p = {nalezeno: true, doklad: r.doklad.cislo, sarze: r.sarze_vyrobku, dmt: r.dmt, cas: new Date().toISOString()};
         } else p = {};
         hotovo = n; box.querySelector('#ho-n').textContent = n; box.querySelector('#ho-lot').innerHTML = lotHtml();
@@ -1712,6 +1738,7 @@ async function hotovoOkno(row, NOVE, jiz = 0) {
       return;
     }
     if (e.target.id === 'ho-bedna') {
+      PREDANO = true;
       const gm = nm.match(/(\d+)\s*g\b/i), kg = nm.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
       bednaPridat('BALIRNA', {kod: key.split('/')[0], nazev: nm.replace(/\s*\d+(?:[.,]\d+)?\s*(g|kg)\b.*$/i, ''), gram: kg ? Math.round(parseFloat(kg[1].replace(',', '.')) * 1000) : gm ? +gm[1] : '',
         ks: hotovo, sarze: dnes ? p.sarze : '', dmt: dnes ? p.dmt : ''});
@@ -1727,7 +1754,7 @@ async function hotovoOkno(row, NOVE, jiz = 0) {
     if (e.target.id === 'ho-zapis') {
       const ks = prompt(`${nm}\nKolik kusů je vyrobeno? (odepíší se suroviny, dostaneš šarži a DMT)`, qty); if (!ks || !(+ks)) return;
       try { const r = await skPost('/api/sklad/vyroba', isBag ? {kod: key, ks: +ks, jen_sarze: true} : {kod: key, ks: +ks, ulozit: true}); box.remove();
-        await saveAkce(NOVE, {doklady: [r.doklad.cislo]});
+        await saveAkce(W, {doklady: [r.doklad.cislo]});
         lotOkno({doklad: r.doklad.cislo, sarze: r.sarze_vyrobku, dmt: r.dmt, upozorneni: [...(r.chybi || []), ...(r.upozorneni || [])]}, nm); SKLAD_HOT = null; skladBadges('cz'); }
       catch (err) { alert(err.message); }
     }
