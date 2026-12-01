@@ -1114,8 +1114,13 @@ async function renderDarkovna() {
     ? x.slozky.filter(c => c.objednano > 0 || c.hotovo > 0).map(c => ({...x, nazev: `${x.nazev} — ${c.nazev} ${c.g} g`, druh: c.key,
         ks: c.objednano, zbyva: c.zbyva, hotovo: c.hotovo, lze: Math.min(c.predano, c.zbyva), slozky: [c]}))
     : [x]);
+  const NASKLAD = {};
+  try { (await (await fetch('/api/appka/predavky?dni=14&kam=EXPEDICNI', {credentials: 'same-origin', cache: 'no-store'})).json())
+    .filter(r => r.odkud === 'DARKOVNA' && r.stav !== 'zruseno')
+    .forEach(r => r.polozky.forEach(i => { const k = String(i.kod).replace(/^SKX/i, ''); NASKLAD[k] = (NASKLAD[k] || 0) + (+i.ks || 0); })); } catch (e) {}
+  DK.darky.forEach(x => { x.naSklad = NASKLAD[String(x.kod).replace(/^SKX/i, '')] || 0; x.kOdeslani = Math.max((x.hotovo || 0) - x.naSklad, 0); });
   const KPm = Object.fromEntries((Array.isArray(KP) ? KP : []).map(k => [k.darek, k]));
-  const D = DK.darky.filter(x => x.ks > 0 && (DK_HOTOVE || x.zbyva > 0)).sort((a, b) => (b.zbyva > 0) - (a.zbyva > 0) || (b.lze >= b.zbyva) - (a.lze >= a.zbyva) || b.dni - a.dni || b.zbyva - a.zbyva);
+  const D = DK.darky.filter(x => x.ks > 0 && (DK_HOTOVE || x.zbyva > 0 || x.kOdeslani > 0)).sort((a, b) => (b.zbyva > 0) - (a.zbyva > 0) || (b.lze >= b.zbyva) - (a.lze >= a.zbyva) || b.dni - a.dni || b.zbyva - a.zbyva);
   const den = activeDate === 'all' ? 'všechny dny v přehledu' : new Date(activeDate).toLocaleDateString('cs-CZ');
   const pripr = D.filter(x => x.zbyva > 0 && x.lze >= x.zbyva).length;
   box.innerHTML = `<div style="max-width:1200px;margin:0 auto;padding:12px 16px">
@@ -1125,7 +1130,7 @@ async function renderDarkovna() {
       <input id="dk-q" placeholder="🔍 hledat dárek" style="padding:8px 10px;border:1.5px solid #d9c9b8;border-radius:8px;font-size:15px;color:var(--fg);background:var(--bg3)">
       <button class="view-btn${DK_HOTOVE ? ' active' : ''}" id="dk-hot" title="Hotové dárky jsou schované">${DK_HOTOVE ? '🙈 Schovat hotové' : `👁 Hotové (${nHot})`}</button>
       <button class="view-btn" id="dk-dofas" title="Zásoba dárkových obalů na dárkovně (krabičky, mašle, etikety…) a hromadné doplnění z hlavního skladu">📦 Obaly dárkovny</button>
-      <button class="view-btn" id="dk-bedna" style="background:#2d5a1b;border-color:#2d5a1b;color:#fff" title="Hotové dárky jdou samy do bedny; odtud je předáš na expediční sklad a vytiskne se štítek">🧺 Na expediční sklad (${bednaLoad('DARKOVNA').reduce((a, x) => a + +x.ks, 0)} ks)</button>
+
       <span style="font-size:12px;color:#a07850">Balírna u sáčků dá „📤 do dárkovny“, tady je vidět, na které dárky už komponenty jsou. ✅ Hotovo odepíše celý dárek.</span></div>
     ${D.map((x, i) => {
       const ok = x.lze >= x.zbyva && x.zbyva > 0, cast = x.lze > 0 && !ok, hot = !x.zbyva;
@@ -1154,6 +1159,9 @@ async function renderDarkovna() {
 </td>
             <td style="padding:4px 6px;white-space:nowrap">${x.rollup ? `<span style="font-size:15px">zákazníci zvolili <b style="font-size:17px;color:#da1668">${c.objednano || 0}</b></span><br>` : ''}v dárkovně <b>${c.predano}</b>${x.rollup ? '' : ' / potřeba ' + c.na_kus * x.zbyva}${c.ceka ? `<br><span style="color:#b45309;font-size:12px">📤 ${c.ceka} čeká na převzetí</span>` : ''}</td>
             <td style="padding:4px 6px;color:#5c381f">${kdoDela || '<span style="color:#a07850">nikdo nedělá</span>'}${kdoPred ? `<br><span style="font-size:12px;color:#a07850">předali: ${kdoPred}</span>` : ''}</td></tr>`; }).join('')}</table>
+        ${x.kOdeslani > 0 ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#eef6e8;border:2px solid #2d5a1b;border-radius:10px;padding:8px 12px;margin:6px 0">
+            <span style="font-size:15px;color:#2d5a1b"><b>${x.kOdeslani} ks</b> hotových čeká na předání na expediční sklad${x.naSklad ? ` (už odesláno ${x.naSklad})` : ''}</span>
+            <button class="view-btn" data-sklad="${i}" style="background:#2d5a1b;border-color:#2d5a1b;color:#fff;margin-left:auto">🚚 Na expediční sklad + štítek</button></div>` : ''}
         ${hot ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${window.NWUkoly && NWUkoly.on() ? dkUkol(x) : ''}
           <button class="view-btn" data-dk="${i}" ${x.lze ? '' : 'title="Od balírny ještě nic nepřišlo — jde dokončit i tak (potvrdíš)"'}>✅ Hotovo</button>
           <span style="font-size:12.5px;color:#8a6a4a">🏷 po Hotovo vyjede <b>jeden štítek na krabici</b> — šarže + nejkratší trvanlivost z obsahu</span></div>`}
@@ -1161,14 +1169,11 @@ async function renderDarkovna() {
   </div>`;
   box.querySelector('#dk-q').oninput = e => { const q = e.target.value.trim().toLowerCase(); box.querySelectorAll('.dk-card').forEach(c => c.hidden = q && !c.dataset.t.includes(q)); };
   box.querySelectorAll('[data-dk]').forEach(b => b.onclick = () => dkHotovo(D[b.dataset.dk]));
+  box.querySelectorAll('[data-sklad]').forEach(b => b.onclick = () => dkNaSklad(D[b.dataset.sklad], b));
   box.querySelectorAll('[data-sac]').forEach(a => a.onclick = e => { e.preventDefault(); sacekOkno(a.dataset.sac, a.dataset.dar); });
   box.querySelector('#dk-dofas').onclick = () => NWDofas.dilna('DARKOVNA');
   box.querySelector('#dk-hot').onclick = () => { DK_HOTOVE = !DK_HOTOVE; renderDarkovna(); };
-  box.querySelector('#dk-bedna').onclick = () => {
-    const bar = document.getElementById('nh-bedna');
-    if (bar) { const d = bar.querySelector('details'); if (d) d.open = true; bar.scrollIntoView({block: 'end'}); bar.style.outline = '4px solid #f7ab31'; setTimeout(() => bar.style.outline = '', 1500); }
-    else alert('Bedna je prázdná. Hotový dárek (✅ Hotovo) se do bedny přidá sám — pak tu bude tlačítko „📤 Předat + štítek“ (vpravo dole).');
-  };
+
   bednaBar();
 }
 function dkKdoDela(c, x) {   // who works on this bag right now (production tasks „🙋 Beru si“ on the balírna rows, vukoly.js)
@@ -1198,13 +1203,26 @@ async function dkHotovo(x) {
     const z = prompt(`${x.nazev}\nKolik kusů je zkompletovaných?`, Math.min(x.zbyva, x.lze) || x.zbyva); if (!z || !(+z)) return; ks = +z;
   }
   const body = {kod: x.kod, ks, varianty, den: activeDate === 'all' ? '' : activeDate};
-  const doBedny = j => bednaPridat('DARKOVNA', {kod: x.kod, nazev: x.nazev, gram: '', ks, sarze: j.sarze || '', dmt: j.dmt || ''});
+  const doBedny = () => {};
   try { const j = await skPost('/api/sklad/darkovna/hotovo', body); doBedny(j); dkDone(j); }
   catch (e) {
     if (/chybí/.test(e.message) && confirm(e.message + '\n\nDokončit i tak (balírna sáčky nepředala přes systém)?')) {
       try { const j = await skPost('/api/sklad/darkovna/hotovo', {...body, i_bez_predani: true}); doBedny(j); dkDone(j); } catch (e2) { alert(e2.message); }
     } else if (!/chybí/.test(e.message)) alert(e.message);
   }
+}
+// 🚚 one gift -> expediční sklad: hand-over + slip (lot of the gift's production), Jan 2026-12-01
+async function dkNaSklad(x, btn) {
+  const n = prompt(`${x.nazev}\nKolik kusů předáváš na expediční sklad?`, x.kOdeslani); if (!n || !(+n > 0)) return;
+  btn.disabled = true;
+  let p = {}; try { p = await (await fetch('/api/sklad/posledni_vyroba?kod=' + encodeURIComponent(x.kod), {credentials: 'same-origin'})).json(); } catch (e) {}
+  try {
+    const j = await skPost('/api/appka/predavka', {odkud: 'DARKOVNA', kam: 'EXPEDICNI', bedny: 1, tisk: 'DARKOVNA',
+      rid: 'dk' + x.kod.replace(/\W/g, '') + Date.now().toString(36),
+      polozky: [{kod: x.kod, nazev: x.nazev, ks: +n, sarze: p.nalezeno ? p.sarze : '', dmt: p.nalezeno ? p.dmt : ''}]});
+    if (j.tisk) tiskInfo(j, 1); else window.open('/predavka-tisk.html?id=' + encodeURIComponent(j.id), '_blank');
+    renderDarkovna();
+  } catch (e) { btn.disabled = false; alert('Předávka se nepovedla: ' + e.message); }
 }
 function dkDone(j) {
   if (j.sarze && j.doklad) { lotOkno(j, '🎁 Dárek hotový — štítek na krabici'); renderDarkovna(); return; }
@@ -1526,7 +1544,7 @@ function bednaPridat(m, it) {
   if (t) t.ks = +t.ks + +it.ks; else L.push({...it, ks: +it.ks});
   bednaSave(m, L);
 }
-function bednaMisto() { return activeView === 'darkovna' ? 'DARKOVNA' : 'BALIRNA'; }
+function bednaMisto() { return 'BALIRNA'; }        // dárkovna hands over gift by gift (🚚 on the card)
 function bednaBar() {
   let bar = document.getElementById('nh-bedna');
   const m = bednaMisto(), L = bednaLoad(m);
