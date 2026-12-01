@@ -1407,21 +1407,29 @@ async function hotovoOkno(row) {
   const h = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const isBag = !!row.querySelector('.gift-badge');
   const skq = +row.dataset.sk || 0, czq = Math.max(0, qty - skq);
-  const [p, D] = await Promise.all([
+  let [p, D] = await Promise.all([
     fetch('/api/sklad/posledni_vyroba?kod=' + encodeURIComponent(key), {credentials: 'same-origin'}).then(r => r.json()).catch(() => ({})),
     isBag && key.includes('/') ? fetch('/api/sklad/darky_se_sackem?key=' + encodeURIComponent(key), {credentials: 'same-origin'}).then(r => r.json()).then(j => j.darky || []).catch(() => []) : [],
   ]);
-  const dnes = p.nalezeno && String(p.cas || '').slice(0, 10) === TODAY;
+  let dnes = p.nalezeno && String(p.cas || '').slice(0, 10) === TODAY;
   const PRIPR = [];
+  // 1) lot automatically (Jan 2026-12-01): no production of this product today -> write it now (qty of the row)
+  let autoDoklad = '', autoChyba = '';
+  if (!dnes) {
+    try { const r = await skPost('/api/sklad/vyroba', {kod: key, ks: qty, ulozit: true});
+      autoDoklad = r.doklad.cislo; p = {nalezeno: true, doklad: r.doklad.cislo, sarze: r.sarze_vyrobku, dmt: r.dmt, cas: new Date().toISOString()}; dnes = true;
+      SKLAD_HOT = null; }
+    catch (err) { autoChyba = err.message; }
+  }
   const dmt = d => d ? d.split('-').reverse().map(x => +x).join('. ') : '<span style="color:#b91c1c;font-size:15px">neznámé — u surovin ve skladu chybí DMT</span>';
   const box = document.createElement('div');
   box.style.cssText = 'position:fixed;inset:0;background:rgba(40,20,5,.5);z-index:9998;display:flex;align-items:center;justify-content:center;padding:12px';
   const lot = p.nalezeno
     ? `<div style="border:3px solid ${dnes ? '#2d5a1b' : '#b45309'};border-radius:12px;padding:10px 14px;background:${dnes ? '#f3faef' : '#fff8e6'};margin:8px 0">
-        <div style="font-size:12.5px;font-weight:700;color:#5c381f">${dnes ? 'Dnešní výroba' : 'Poslední výroba ' + h(String(p.cas || '').slice(0, 10).split('-').reverse().join('. ')) + ' — dnešní ještě není zapsaná'}</div>
+        <div style="font-size:12.5px;font-weight:700;color:#5c381f">${autoDoklad ? `Výroba zapsána automaticky (${h(qty)} ks, doklad ${h(autoDoklad)})` : dnes ? 'Dnešní výroba' : 'Poslední výroba ' + h(String(p.cas || '').slice(0, 10).split('-').reverse().join('. ')) + ' — dnešní ještě není zapsaná'}</div>
         <div style="font-family:'Exo 2',sans-serif;font-size:28px;font-weight:800;color:#2d5a1b">Šarže: ${h(p.sarze)}</div>
         <div style="font-family:'Exo 2',sans-serif;font-size:19px;font-weight:800;color:#5c381f">Min. trvanlivost do: ${dmt(p.dmt)}</div></div>`
-    : `<div style="border:3px solid #b45309;border-radius:12px;padding:10px 14px;background:#fff8e6;margin:8px 0;font-weight:700;color:#b45309">Pro tenhle výrobek ještě není zapsaná výroba — šarži dostaneš zapsáním.</div>`;
+    : `<div style="border:3px solid #b45309;border-radius:12px;padding:10px 14px;background:#fff8e6;margin:8px 0;font-weight:700;color:#b45309">Šarži se nepodařilo přidělit${autoChyba ? ': ' + h(autoChyba) : ''} — zkus ✍️ Zapsat výrobu.</div>`;
   // the gifts of THIS row (today's orders: „13× 99853, 1× 3535“) + bag position from the gift recipe („1/2 z kód 99853“)
   const src = [...row.querySelectorAll('.ing-src-row')].map(r => ({ks: parseInt((r.querySelector('.ing-src-qty') || {}).textContent) || 0,
     nazev: ((r.querySelector('.ing-src-name') || {}).textContent || '').trim(), kod: ((r.querySelector('.ing-src-code') || {}).textContent || '').trim()})).filter(x => x.kod && x.ks);
@@ -1459,6 +1467,7 @@ async function hotovoOkno(row) {
     if (e.target === box || e.target.id === 'ho-x') return box.remove();
     if (e.target.id === 'ho-zpet') {          // also take back bags recorded as „připraveno“ (only if no box set used them yet)
       for (const id of PRIPR.splice(0)) { try { await skPost('/api/appka/pripraveno/' + id + '/zrusit', {}); } catch (err) { alert(err.message); } }
+      if (autoDoklad) { try { await skPost('/api/sklad/vyroba/storno', {doklad: autoDoklad}); } catch (err) { alert('Výrobu ' + autoDoklad + ' se nepodařilo zrušit: ' + err.message); } }
       box.remove(); if (doneSet.has(key)) toggleDone(key); return; }
     if (e.target.id === 'ho-predat') {
       const gm = nm.match(/(\d+)\s*g\b/i), kg = nm.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
