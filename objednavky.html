@@ -1028,7 +1028,7 @@ async function sacekOkno(key, darek) {
 function stitekBadge(row, code, qty) {
   if (row.querySelector('.lot-badge')) return;
   const darky = new Set((SKLAD_HOT && SKLAD_HOT._darky) || []), base = code.replace(/^SKX/, '');
-  if (row.querySelector('.gift-badge') && !darky.has(code) && !darky.has(base) && !darky.has(base.split('/')[0])) return sacekBadge(row, code);   // a bag of a gift: label „1/8 z kód“
+  if (row.querySelector('.gift-badge') && !darky.has(code) && !darky.has(base) && !darky.has(base.split('/')[0])) return;   // a bag of a gift: no own label — ONE label on the box in the dárkovna (Jan 2026-12-01)
   const nm = (row.querySelector('.prod-name') || row).firstChild.textContent.trim();
   const a = document.createElement('a'); a.className = 'sklad-badge nic lot-badge'; a.href = '#'; a.textContent = '🏷 štítek';
   a.title = 'Štítek se šarží a DMT — z poslední výroby, nebo zapiš vyrobené kusy a dostaneš novou šarži';
@@ -1150,11 +1150,12 @@ async function renderDarkovna() {
           const ok = x.rollup ? c.predano > 0 : c.predano >= c.na_kus * Math.max(x.zbyva, 1);
           return `<tr style="border-bottom:1px solid #efe5da"><td style="padding:4px 6px;width:24px">${ok ? '✅' : c.predano > 0 ? '🟡' : '⏳'}</td>
             <td style="padding:4px 6px"><b>${h(c.nazev)}</b> ${c.g} g <span class="prod-code-inline">${h(c.key)}</span>
-              <a href="#" data-sac="${h(c.key)}" data-dar="${h(x.kod)}" class="sklad-badge nic" title="Štítek na sáček — složení + „1/${x.slozky.length} z kód“">🏷</a></td>
+</td>
             <td style="padding:4px 6px;white-space:nowrap">${x.rollup ? `<span style="font-size:15px">zákazníci zvolili <b style="font-size:17px;color:#da1668">${c.objednano || 0}</b></span><br>` : ''}v dárkovně <b>${c.predano}</b>${x.rollup ? '' : ' / potřeba ' + c.na_kus * x.zbyva}${c.ceka ? `<br><span style="color:#b45309;font-size:12px">📤 ${c.ceka} čeká na převzetí</span>` : ''}</td>
             <td style="padding:4px 6px;color:#5c381f">${kdoDela || '<span style="color:#a07850">nikdo nedělá</span>'}${kdoPred ? `<br><span style="font-size:12px;color:#a07850">předali: ${kdoPred}</span>` : ''}</td></tr>`; }).join('')}</table>
         ${hot ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${window.NWUkoly && NWUkoly.on() ? dkUkol(x) : ''}
-          <button class="view-btn" data-dk="${i}" ${x.lze ? '' : 'title="Od balírny ještě nic nepřišlo — jde dokončit i tak (potvrdíš)"'}>✅ Hotovo</button></div>`}
+          <button class="view-btn" data-dk="${i}" ${x.lze ? '' : 'title="Od balírny ještě nic nepřišlo — jde dokončit i tak (potvrdíš)"'}>✅ Hotovo</button>
+          <span style="font-size:12.5px;color:#8a6a4a">🏷 po Hotovo vyjede <b>jeden štítek na krabici</b> — šarže + nejkratší trvanlivost z obsahu</span></div>`}
       </div>`; }).join('') || '<div class="state-msg">Žádné dárky v tomto dni.</div>'}
   </div>`;
   box.querySelector('#dk-q').oninput = e => { const q = e.target.value.trim().toLowerCase(); box.querySelectorAll('.dk-card').forEach(c => c.hidden = q && !c.dataset.t.includes(q)); };
@@ -1200,7 +1201,7 @@ async function dkHotovo(x) {
   }
 }
 function dkDone(j) {
-  if (j.sarze && j.doklad) { lotOkno(j, '🎁 Dárek hotový'); renderDarkovna(); return; }
+  if (j.sarze && j.doklad) { lotOkno(j, '🎁 Dárek hotový — štítek na krabici'); renderDarkovna(); return; }
   const dmt = j.dmt ? j.dmt.split('-').reverse().map(x => +x).join('. ') : 'neznámé';
   alert(`✓ Hotovo${j.doklad ? ' — odepsáno, doklad ' + j.doklad : ''}` +
     (j.sarze ? `\n\n🏷 NAPIŠ NA ŠTÍTKY:\nŠarže: ${j.sarze}\nMin. trvanlivost do: ${dmt}\n(štítky s šarží: Sklad → 📍 Místa & bedny → pípni bednu)` : '') +
@@ -1601,8 +1602,7 @@ async function hotovoOkno(row, NOVE, jiz = 0) {
             style="width:64px;font:800 18px 'Exo 2',sans-serif;color:#2d5a1b;border:1.5px solid #c8976a;border-radius:8px;padding:2px 6px">×
           ${x.pozice ? `<span style="font-family:'Exo 2',sans-serif;font-size:20px;font-weight:800;color:#da1668">${h(x.pozice)}</span> z` : 'do'} kód: <b style="font-size:16px">${h(x.kod)}</b><br>
           <span style="font-size:12.5px;color:#83502e">${h(x.nazev)}</span>${x.kombi ? `<div style="font-size:12px;color:#5c381f;margin-top:2px">${stTxt(x.st)}</div>` : ''}</div>
-        <a target="_blank" href="/api/sklad/stitek_sacku?key=${encodeURIComponent(key)}&darek=${encodeURIComponent(x.kod)}${dnes ? '&sarze=' + encodeURIComponent(p.sarze || '') + (p.dmt ? '&dmt=' + encodeURIComponent(p.dmt) : '') : ''}" style="${LOT_BTN}background:#2d5a1b;color:#fff;padding:7px 11px">🏷 CZ</a>
-        <a target="_blank" href="/api/sklad/stitek_sacku?key=${encodeURIComponent(key)}&darek=${encodeURIComponent(x.kod)}${dnes ? '&sarze=' + encodeURIComponent(p.sarze || '') + (p.dmt ? '&dmt=' + encodeURIComponent(p.dmt) : '') : ''}&jazyk=sk" style="${LOT_BTN}background:#83502e;color:#fff;padding:7px 11px">🏷 SK</a></div>`).join('')
+        <span style="font-size:11.5px;color:#8a6a4a">štítek až na krabici v dárkovně</span></div>`).join('')
       + `<div id="ho-vysledek"></div><button id="ho-predat" style="${LOT_BTN}background:#da1668;color:#fff;border:0;cursor:pointer;width:100%;margin-top:10px">📤 Předat do dárkovny + 🖨 štítek</button>
          <div style="font-size:12px;color:#a07850;margin-top:4px">${src.some(x => x.kombi) ? 'Krabička z více druhů: sáčky se zapíšou jako připravené (zůstávají u vás) a <b>jeden štítek KOMPLET</b> vyjede, až budou všechny druhy. ' : ''}${src.some(x => !x.kombi) ? 'Dárek z jednoho druhu: štítek vyjede hned. ' : ''}Tiskne Zebra v balírně (45×20).</div>`
       : `<div style="font-size:12.5px;color:#a07850;margin-top:8px">U řádku nejsou dnešní dárky — sáček předáš tlačítkem 📤 do dárkovny.</div>`) : '';
