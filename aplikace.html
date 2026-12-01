@@ -513,43 +513,9 @@ function openInApp(u) {
 
 // ── 📟 „pípni kdekoli“ (Jan 2026-12-01): Zebra / USB / Bluetooth scanner = a keyboard typing very fast + Enter.
 // When no field has the focus, the app catches the burst and opens the right screen. A focused field keeps working as before.
-const SCAN = {key: '', code: '', t: 0, n: 0, timer: null};
-const US = {Minus: '-_', Equal: '=+', Slash: '/?', Period: '.>', Comma: ',<', Semicolon: ';:', Quote: "'\"", BracketLeft: '[{', BracketRight: ']}',
-  Backslash: '\\|', Backquote: '`~', Space: '  '};
-const US_SHIFT_DIGIT = ')!@#$%^&*(';
-// a scanner set to US layout on a computer with Czech layout types „ěščř…“ instead of digits -> rebuild the text from the physical keys
-function usChar(e) {
-  const c = e.code || '';
-  let m = c.match(/^Key([A-Z])$/); if (m) return e.shiftKey ? m[1] : m[1].toLowerCase();
-  if ((m = c.match(/^Digit(\d)$/))) return e.shiftKey ? US_SHIFT_DIGIT[+m[1]] : m[1];
-  if ((m = c.match(/^Numpad(\d)$/))) return m[1];
-  return US[c] ? US[c][e.shiftKey ? 1 : 0] : '';
-}
-const scanFocus = d => { const a = d && d.activeElement; return !!a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable); };
-function scanKey(e, doc) {
-  if (e.ctrlKey || e.metaKey || e.altKey || scanFocus(doc) || scanFocus(document)) { SCAN.key = SCAN.code = ''; SCAN.n = 0; return; }
-  if (e.key === 'Enter' || e.key === 'Tab') {
-    if (SCAN.key.length >= 4 && SCAN.n >= 3 && performance.now() - SCAN.t < 200) { e.preventDefault(); e.stopImmediatePropagation(); scanDone(); }
-    SCAN.key = SCAN.code = ''; SCAN.n = 0; return;
-  }
-  if (!e.key || e.key.length !== 1) return;          // Shift, arrows…
-  const now = performance.now();
-  if (now - SCAN.t > 60) { SCAN.key = SCAN.code = ''; SCAN.n = 0; } else SCAN.n++;
-  SCAN.t = now; SCAN.key += e.key; SCAN.code += usChar(e) || e.key;
-  if (SCAN.n >= 2) { e.preventDefault(); e.stopImmediatePropagation(); }   // a burst: '/' must not open the assistant etc.
-  clearTimeout(SCAN.timer);   // scanners without the Enter suffix
-  SCAN.timer = setTimeout(() => { if (SCAN.key.length >= 6 && SCAN.n >= 5) scanDone(); SCAN.key = SCAN.code = ''; SCAN.n = 0; }, 300);
-}
-const SCAN_KNOWN = /^(https?:\/\/|P\d{6}-\d{2,3}$|[PB]\d{6}$|\d{8,14}$)/i;
-function scanDone() {
-  clearTimeout(SCAN.timer);
-  const k = SCAN.key.trim(), c = SCAN.code.trim(), ascii = s => /^[\x20-\x7e]+$/.test(s);
-  const code = SCAN_KNOWN.test(k) ? k : SCAN_KNOWN.test(c) ? c : ascii(k) ? k : c;
-  SCAN.key = SCAN.code = ''; SCAN.n = 0;
-  if (code) scanned(code);
-}
-function scanHook(ifr) { try { const w = ifr.contentWindow; if (w && !w._nwScan) { w._nwScan = 1; w.addEventListener('keydown', e => scanKey(e, ifr.contentDocument), true); } } catch (e) {} }
-addEventListener('keydown', e => scanKey(e, document), true);
+// detection lives in nw-scan.js (shared with standalone pages); the app routes the code itself and hooks its page iframes
+function scanHook(ifr) { window.NWScan && NWScan.hook(ifr.contentWindow, () => ifr.contentDocument); }
+window.NW_SCAN_ROUTE = c => scanned(c);
 
 function scanned(raw) {
   const c = raw.trim(), C = c.toUpperCase(), say = t => toast({title: '📟 ' + t, body: c.length > 60 ? c.slice(0, 60) + '…' : c});
@@ -1337,6 +1303,7 @@ async function drawPich() {
         <label style="flex:1" class="s">Odchod<input class="find" type="time" id="pe-t" value="${esc(r.to || '')}"></label></div>
       <div class="s" style="margin:2px 0 4px">Pauzy (kouření, jídlo):</div><div id="pe-pz"></div>
       <button type="button" class="big b-l" id="pe-addpz" style="margin:0 0 8px;padding:9px">+ Přidat pauzu</button>
+      ${(r.historie || []).length ? `<div class="s" style="margin:0 0 6px">🕓 Dřív zapsáno: ${r.historie.slice(-3).map(h => esc((h.from || '—') + '–' + (h.to || '—'))).join(', ')}</div>` : ''}
       <input class="find" id="pe-n" maxlength="200" placeholder="Poznámka (proč ručně)" value="${esc(r.note || '')}">
       <button class="big b-h" id="pe-ok">Uložit</button><button class="big b-l" id="pe-x">Zrušit</button></div>`;
     document.body.appendChild(s);
@@ -1350,7 +1317,12 @@ async function drawPich() {
       $('#pe-pz').querySelectorAll('[data-x]').forEach(el => el.onclick = () => { PZ.splice(+el.dataset.x, 1); drawPz(); }); };
     drawPz(); $('#pe-addpz').onclick = () => { PZ.push({typ: 'koureni', od: '', do: ''}); drawPz(); };
     $('#pe-d').onchange = e => { const x = j.dny[e.target.value] || {}; $('#pe-o').value = x.from || ''; $('#pe-t').value = x.to || ''; $('#pe-n').value = x.note || ''; PZ = JSON.parse(JSON.stringify(x.pauzy || [])); drawPz(); };
-    $('#pe-ok').onclick = async () => { try { await pApi({datum: $('#pe-d').value, od: $('#pe-o').value, do: $('#pe-t').value, pozn: $('#pe-n').value, pauzy: PZ.filter(p => p.od)}); s.remove(); drawPich(); } catch (e) { alert(e.message); } };
+    $('#pe-ok').onclick = async () => {
+      // one day = one arrival + one departure: warn before replacing what is already there (Jan 2026-12-01)
+      const was = j.dny[$('#pe-d').value] || {}, nf = $('#pe-o').value, nt = $('#pe-t').value;
+      if ((was.from || was.to) && (was.from !== nf || (was.to || '') !== nt)
+        && !confirm(`Na tenhle den už je zapsáno ${was.from || '—'}–${was.to || '—'}.\n\nUložením se to NAHRADÍ (původní časy zůstanou v historii pro Honzu).\n\nByl(a) jsi ten den v práci dvakrát? Zapiš příchod od prvního příchodu, odchod do posledního odchodu a mezeru mezi tím přidej jako pauzu.\n\nNahradit?`)) return;
+      try { await pApi({datum: $('#pe-d').value, od: $('#pe-o').value, do: $('#pe-t').value, pozn: $('#pe-n').value, pauzy: PZ.filter(p => p.od)}); s.remove(); drawPich(); } catch (e) { alert(e.message); } };
   };
   $('#p-add').onclick = () => edit(j.dnes);
   box.querySelectorAll('[data-d]').forEach(el => el.onclick = () => edit(el.dataset.d));
@@ -1503,6 +1475,7 @@ function pichDot(j) { const d = j && j.dny && j.dny[j.dnes] || {}; $('#pichdot')
 <script src="appka.js"></script>
 <script src="sklad-appka.js"></script>
 <script src="appka-plus.js"></script>
+<script src="nw-scan.js"></script>
 <script src="pin-guard.js"></script>
 </body>
 </html>
