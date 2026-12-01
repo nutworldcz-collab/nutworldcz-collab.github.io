@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<script>
+  // server only (customer contacts behind login in nw_appka/chybi.py) — the GitHub copy forwards to the tools server (1:1)
+  if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Chybí do objednávek — Nutworld</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Board „Chybí do objednávek“ (Jan 2026-12-01): order number, customer contact, what is missing, a prepared click
+     (✉️ e-mail to the customer / ⏳ wait for the purchase). Data: GET /api/appka/chybi (chybi.py, checked every 15 min). */
+  :root{--hn:#83502e;--tm:#5c381f;--kr:#f1e6da;--ru:#da1668;--zl:#f7ab31;--ze:#6fa044}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--kr);color:#2a1a0e;font:15px/1.45 'Source Sans 3',Arial,sans-serif}
+  header{background:linear-gradient(135deg,#5c381f 0%,#83502e 55%,#a0622a 100%);color:#fff;padding:16px 18px 14px}
+  header h1{margin:0;font:800 22px 'Exo 2',Arial,sans-serif}
+  header .sub{font-size:13px;opacity:.9;margin-top:3px}
+  .wrap{max-width:1100px;margin:0 auto;padding:12px}
+  .warn{background:#fff7e6;border:1.5px solid var(--zl);border-radius:12px;padding:9px 12px;font-size:14px;margin-bottom:10px}
+  h2{font:700 17px 'Exo 2',Arial,sans-serif;color:var(--tm);margin:16px 2px 8px}
+  .sur{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+  .sc{background:#fff;border:2px solid #c8976a;border-radius:12px;padding:10px 12px;cursor:pointer}
+  .sc.on{outline:3px solid var(--zl)}
+  .sc .n{font-weight:700}.sc .m{font-size:13px;color:#5c381f}
+  .sc .bar{height:6px;border-radius:3px;background:#f3d9df;margin:6px 0 4px;overflow:hidden}.sc .bar i{display:block;height:100%;background:var(--ze)}
+  .sc button{margin-top:6px}
+  .tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:4px 0 8px}
+  .chip{border:1.5px solid #c8976a;background:#fff;border-radius:99px;padding:5px 11px;font:600 13px 'Source Sans 3',Arial;cursor:pointer;color:#5c381f}
+  .chip.on{background:var(--tm);border-color:var(--tm);color:#fff}
+  .find{flex:1;min-width:180px;border:1.5px solid #c8976a;border-radius:10px;padding:7px 10px;font:inherit;background:#fff;color:#2a1a0e}
+  .case{background:#fff;border-radius:12px;border:1.5px solid #e2cdb7;padding:11px 13px;margin-bottom:9px;display:grid;grid-template-columns:1.1fr 1.2fr 1.6fr;gap:12px}
+  .case.done{opacity:.6}
+  .case .h{font-weight:700;font-size:16px}
+  .case .s{font-size:13px;color:#6b4a2e}
+  .case a{color:var(--hn)}
+  .mi{font-size:14px;margin:2px 0}.mi b{color:var(--ru)}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+  button{font:600 13px 'Source Sans 3',Arial;border-radius:9px;border:0;padding:7px 11px;cursor:pointer}
+  .b1{background:var(--zl);color:#2a1a0e}.b2{background:#eadccd;color:#5c381f}.b3{background:var(--ze);color:#fff}
+  .badge{display:inline-block;border-radius:99px;padding:2px 9px;font-size:12px;font-weight:700}
+  .bk{background:#fde7ee;color:#a10e4c}.bc{background:#fff1d6;color:#8a5a00}.bm{background:#e5f2da;color:#36621a}.bd{background:#e8f0fb;color:#1f5a8a}
+  .empty{background:#fff;border-radius:12px;padding:16px;text-align:center;color:#6b4a2e}
+  dialog{border:0;border-radius:14px;padding:0;max-width:620px;width:94vw;color-scheme:light;color:#2a1a0e}
+  dialog .in{padding:16px}dialog h3{margin:0 0 8px;font:700 18px 'Exo 2',Arial}
+  dialog input,dialog textarea{width:100%;border:1.5px solid #c8976a;border-radius:9px;padding:8px;font:inherit;margin:3px 0 8px;color:#2a1a0e;background:#fff}
+  dialog textarea{min-height:260px}
+  @media (max-width:760px){.case{grid-template-columns:1fr;gap:6px}}
+</style>
+</head>
+<body>
+<header><h1>❗ Chybí do objednávek</h1><div class="sub" id="sub">Načítám…</div></header>
+<div class="wrap">
+  <div id="warn"></div>
+  <h2>Suroviny, které nestačí</h2>
+  <div class="sur" id="sur"></div>
+  <h2>Objednávky a zakázky, kterých se to týká</h2>
+  <div class="tools" id="filtry"></div>
+  <div class="tools"><input class="find" id="q" type="search" placeholder="Hledat číslo objednávky, zákazníka, firmu, produkt…"></div>
+  <div id="list"></div>
+</div>
+<dialog id="dlg"><div class="in">
+  <h3 id="d-t">✉️ E-mail</h3><div class="s" id="d-s" style="font-size:13px;color:#6b4a2e;margin-bottom:6px"></div>
+  <label>Komu<input id="d-to" type="email"></label>
+  <label>Předmět<input id="d-pr"></label>
+  <label>Text (můžeš upravit)<textarea id="d-tx"></textarea></label>
+  <div class="acts"><button class="b1" id="d-ok">Odeslat</button><button class="b2" id="d-x">Zrušit</button></div>
+</div></dialog>
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const $ = s => document.querySelector(s);
+  const fd = s => s && s.length >= 10 ? +s.slice(8, 10) + '. ' + +s.slice(5, 7) + '.' : '';
+  const kg = x => (Math.round(x * 100) / 100).toLocaleString('cs-CZ') + ' kg';
+  const api = async (p, body) => {
+    const r = await fetch('/api/appka/chybi' + p, body ? {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}
+      : {credentials: 'same-origin', cache: 'no-store'});
+    const j = await r.json().catch(() => ({chyba: 'Server neodpověděl.'}));
+    if (!r.ok || j.chyba) throw new Error(j.chyba || 'chyba ' + r.status);
+    return j;
+  };
+  const STAVY = {'': ['🕐 Čeká na rozhodnutí', 'bk'], cekat: ['⏳ Čeká na nákup', 'bc'], email: ['✉️ Zákazník informován', 'bd'],
+    doplneno: ['📦 Doplněno — můžeš odeslat', 'bm'], vyreseno: ['✓ Vyřešeno', 'bm']};
+  const FILTRY = [['otevrene', 'Čeká na rozhodnutí'], ['cekat', 'Čeká na nákup'], ['email', 'Informováni'], ['hotove', 'Vyřešené / doplněné'], ['vse', 'Vše']];
+  const TYPY = [['', 'E-shop i firmy'], ['eshop', '🛒 E-shop'], ['firma', '🏢 Firmy']];
+  let D = null, F = 'otevrene', T = '', SUR = '';
+
+  async function load() {
+    try { D = await api(''); } catch (e) { $('#sub').textContent = '⚠️ ' + e.message; return; }
+    const z = D.zdroj || {};
+    $('#sub').textContent = `Kontrola každých 15 min, ve dne i v noci · naposledy ${D.cas ? D.cas.slice(11, 16) + ' ' + fd(D.cas) : '—'} · stav skladu: ${z.popis || '?'}`;
+    $('#warn').innerHTML = z.zdroj === 'k2' ? `<div class="warn">⚠️ <b>Zkušební provoz:</b> stav skladu se zatím bere z exportu K2 (${esc(z.datum || '?')}), který je starý a neúplný — čísla berte orientačně. Od 2. 1. 2027 se sám přepne na náš sklad (živě).</div>` : '';
+    draw();
+  }
+
+  function draw() {
+    if (!D) return;
+    const ch = D.chybi || [];
+    $('#sur').innerHTML = ch.map(x => {
+      const pct = x.potreba ? Math.min(100, x.skladem / x.potreba * 100) : 0, n = D.nakup && D.nakup[x.kod];
+      return `<div class="sc${SUR === x.kod ? ' on' : ''}" data-k="${esc(x.kod)}"><div class="n">${x.uroven === 'nula' ? '🔴' : '🟠'} ${esc(x.nazev)}</div>
+        <div class="bar"><i style="width:${pct}%"></i></div>
+        <div class="m">skladem <b>${kg(x.skladem)}</b> · potřeba ${kg(x.potreba)} · chybí <b style="color:#da1668">${kg(x.chybi)}</b></div>
+        <div class="m">${x.objednavek ? `🛒 ${x.objednavek} objednávek` : ''}${x.objednavek && x.zakazek ? ' · ' : ''}${x.zakazek ? `🏢 ${x.zakazek} zakázek` : ''}${x.dodavatel ? ' · ' + esc(x.dodavatel) : ''}</div>
+        ${n ? `<div class="m">📦 úkol doobjednat zapsán ${fd(n.cas)} ${esc((n.cas || '').slice(11, 16))}</div>` : `<button class="b1" data-nakup="${esc(x.kod)}">📦 Doobjednat (úkol)</button>`}</div>`;
+    }).join('') || '<div class="empty">Nic nechybí 👍 Všechno, co je objednané, pokryje sklad.</div>';
+    document.querySelectorAll('.sc').forEach(el => el.onclick = e => { if (e.target.dataset.nakup) return; SUR = SUR === el.dataset.k ? '' : el.dataset.k; draw(); });
+    document.querySelectorAll('[data-nakup]').forEach(b => b.onclick = async () => {
+      b.disabled = true; try { await api('/nakup', {kod: b.dataset.nakup}); await load(); } catch (e) { alert(e.message); b.disabled = false; } });
+
+    const P = D.pripady || [];
+    const st = p => (p.rozhodnuti || {}).akce || '';
+    const cnt = f => P.filter(p => match(p, f)).length;
+    $('#filtry').innerHTML = FILTRY.map(([k, n]) => `<button class="chip${F === k ? ' on' : ''}" data-f="${k}">${n} (${cnt(k)})</button>`).join('')
+      + TYPY.map(([k, n]) => `<button class="chip${T === k ? ' on' : ''}" data-t="${k}">${n}</button>`).join('')
+      + (SUR ? `<button class="chip on" data-s="">✕ ${esc((ch.find(x => x.kod === SUR) || {}).nazev || SUR)}</button>` : '');
+    document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { F = b.dataset.f; draw(); });
+    document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { T = b.dataset.t; draw(); });
+    document.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { SUR = ''; draw(); });
+    function match(p, f) {
+      const s = st(p);
+      if (f === 'otevrene' && s) return false;
+      if (f === 'cekat' && s !== 'cekat') return false;
+      if (f === 'email' && s !== 'email') return false;
+      if (f === 'hotove' && !['vyreseno', 'doplneno'].includes(s)) return false;
+      return true;
+    }
+    const q = $('#q').value.trim().toLowerCase();
+    const list = P.filter(p => match(p, F) && (!T || p.typ === T) && (!SUR || p.chybi.some(c => c.kod === SUR))
+      && (!q || JSON.stringify([p.cislo, p.nazev, p.firma, p.kontakt, p.chybi.map(c => [c.nazev, c.polozky])]).toLowerCase().includes(q)));
+    $('#list').innerHTML = list.map(p => {
+      const r = p.rozhodnuti || {}, [sn, sc] = STAVY[r.akce || ''] || STAVY[''], k = p.kontakt || {};
+      const head = p.typ === 'eshop'
+        ? `<div class="h">${p.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${esc(p.cislo)}</div><div class="s">objednáno ${fd(p.datum)} · ${esc(p.stav || '')}${p.zaplaceno ? ' · zaplaceno' : ''}</div>`
+        : `<div class="h">🏢 ${esc(p.firma || p.nazev)}</div><div class="s">${esc(p.nazev)}</div><div class="s">termín ${fd(p.termin) || '?'} · ${esc(p.sloupec || '')}${p.url ? ` · <a href="${esc(p.url)}" target="_blank" rel="noopener">karta</a>` : ''}</div>`;
+      const kont = p.typ === 'eshop'
+        ? `<div><b>${esc(k.jmeno || '—')}</b>${k.firma ? ' · ' + esc(k.firma) : ''}</div>
+           ${k.email ? `<div class="s"><a href="mailto:${esc(k.email)}">${esc(k.email)}</a></div>` : ''}${k.telefon ? `<div class="s"><a href="tel:${esc(k.telefon)}">${esc(k.telefon)}</a></div>` : ''}
+           <div class="s">${esc(k.mesto || '')}${k.doprava ? ' · ' + esc(k.doprava) : ''}</div>`
+        : `<div><b>Obchodník:</b> ${esc(p.obchodnik || '—')}</div>${p.obchodnik_email ? `<div class="s"><a href="mailto:${esc(p.obchodnik_email)}">${esc(p.obchodnik_email)}</a></div>` : ''}`;
+      const co = p.chybi.map(c => `<div class="mi">❗ <b>${esc(c.nazev)}</b> — potřeba ${kg(c.kg)}${c.kryto_kg ? `, pokryto ${kg(c.kryto_kg)}` : ', sklad nepokryje nic'}
+        ${(c.polozky || []).length ? `<div class="s">${c.polozky.map(esc).join(' · ')}</div>` : ''}</div>`).join('');
+      const acts = `<button class="b1" data-mail="${esc(p.klic)}">✉️ ${p.typ === 'eshop' ? 'E-mail zákazníkovi' : 'Napsat obchodníkovi'}</button>`
+        + (r.akce !== 'cekat' ? `<button class="b2" data-a="cekat" data-k="${esc(p.klic)}">⏳ Počkat na nákup</button>` : '')
+        + (r.akce !== 'vyreseno' ? `<button class="b2" data-a="vyreseno" data-k="${esc(p.klic)}">✓ Vyřešeno jinak</button>` : '')
+        + (r.akce ? `<button class="b2" data-a="znovu" data-k="${esc(p.klic)}">↩ Vrátit</button>` : '');
+      return `<div class="case${['vyreseno'].includes(r.akce) ? ' done' : ''}"><div>${head}<div style="margin-top:6px"><span class="badge ${sc}">${sn}</span></div>
+          ${r.cas && r.akce ? `<div class="s">${esc(r.kdo || '')} ${fd(r.cas)} ${esc((r.cas || '').slice(11, 16))}${r.text ? ' — ' + esc(r.text) : ''}</div>` : ''}</div>
+        <div>${kont}</div><div>${co}<div class="acts">${acts}</div></div></div>`;
+    }).join('') || '<div class="empty">Tady nic není 👍</div>';
+    document.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
+      let text = '';
+      if (b.dataset.a === 'vyreseno') { text = prompt('Jak se to vyřešilo? (např. náhrada, odesláno bez položky, storno)') ?? null; if (text === null) return; }
+      b.disabled = true;
+      try { await api('/rozhodnuti', {klic: b.dataset.k, akce: b.dataset.a, text}); await load(); } catch (e) { alert(e.message); b.disabled = false; }
+    });
+    document.querySelectorAll('[data-mail]').forEach(b => b.onclick = () => mail(b.dataset.mail));
+  }
+
+  async function mail(klic) {
+    let d; try { d = await api('/email?klic=' + encodeURIComponent(klic)); } catch (e) { return alert(e.message); }
+    $('#d-t').textContent = d.interni ? '✉️ Zpráva obchodníkovi' : '✉️ E-mail zákazníkovi';
+    $('#d-s').textContent = d.interni ? 'Interní zpráva — zákazníkovi nic nejde.' : 'Odejde až po kliknutí na Odeslat. Odpověď zákazníka přijde na info@.';
+    $('#d-to').value = d.to || ''; $('#d-pr').value = d.predmet || ''; $('#d-tx').value = d.text || '';
+    $('#dlg').showModal();
+    $('#d-x').onclick = () => $('#dlg').close();
+    $('#d-ok').onclick = async () => {
+      if (!confirm(`Opravdu odeslat na ${$('#d-to').value}?`)) return;
+      $('#d-ok').disabled = true;
+      try { await api('/email', {klic, to: $('#d-to').value.trim(), predmet: $('#d-pr').value, text: $('#d-tx').value}); $('#dlg').close(); await load(); }
+      catch (e) { alert(e.message); } finally { $('#d-ok').disabled = false; }
+    };
+  }
+  $('#q').oninput = draw;
+  load(); setInterval(() => { if (!document.hidden && !$('#dlg').open) load(); }, 120000);
+</script>
+<script src="nw-asistent.js" defer></script>
+</body>
+</html>
