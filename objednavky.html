@@ -834,7 +834,7 @@ function buildCS() {
   }))));
   const dk = new Map();
   [...(cz.darky_kombinovane || []), ...(sk.darky_kombinovane || [])].forEach(x => {
-    const k = String(x.gift_code).replace(/^SKX/i, ''), t = dk.get(k);
+    const k = String(x.gift_code).replace(/^SKX/i, '') + (x.druh ? '|' + x.druh : ''), t = dk.get(k);   // „více druhů“: one entry per chosen kind
     if (!t) dk.set(k, {...x, by_date: {...(x.by_date || {})}, _bd: undefined});
     else { for (const [d, q] of Object.entries(x.by_date || {})) t.by_date[d] = (t.by_date[d] || 0) + q; t.qty += x.qty; }
   });
@@ -1123,14 +1123,14 @@ async function renderDarkovna() {
         ${KPm[String(x.kod).replace(/^SKX/i, '')] ? (k => `<div style="background:#fff3d6;border:1.5px dashed #b45309;border-radius:10px;padding:6px 10px;margin:6px 0;font-size:14px;color:#7a3d00">
           📦 <b>V balírně se sbírá: ${k.hotovo_druhu}/${k.druhu} druhů</b> (${k.sacku} sáčků)${k.chybi.length ? ' · chybí: <b>' + h(k.chybi.join(', ')) + '</b>' : ' · všechno je, komplet jde k vám'}${k.od ? ' · leží od ' + fmtDate(k.od.slice(0, 10)) + ' ' + k.od.slice(11, 16) : ''}</div>`)(KPm[String(x.kod).replace(/^SKX/i, '')]) : ''}
         ${x.starsi ? `<div style="font-size:13px;color:#b45309">⏮ + ${x.starsi} ks ze starších dnů ještě čeká (sáčky dostávají nejdřív starší objednávky)</div>` : ''}
-        <div style="font-size:13px;color:#a07850;margin-top:4px">${x.rollup ? '1 sáček podle druhu, který si zákazník vybral' : 'Komponenty — kdo dělá a kolik je v dárkovně'}:</div>
-        <table style="width:100%;border-collapse:collapse;font-size:14px;margin:2px 0 6px">${x.slozky.map(c => {
+        <div style="font-size:13px;color:#a07850;margin-top:4px">${x.rollup ? '1 sáček podle druhu, který si zákazník vybral — kolik kterého druhu (objednávky za období, i už odeslané)' : 'Komponenty — kdo dělá a kolik je v dárkovně'}:</div>
+        <table style="width:100%;border-collapse:collapse;font-size:14px;margin:2px 0 6px">${(x.rollup ? [...x.slozky].sort((a, b) => (b.objednano || 0) - (a.objednano || 0)) : x.slozky).map(c => {
           const kdoDela = dkKdoDela(c, x), kdoPred = Object.entries(c.kdo || {}).map(([k, v]) => `${h(k.split(' ')[0])} ${v}`).join(', ');
           const ok = x.rollup ? c.predano > 0 : c.predano >= c.na_kus * Math.max(x.zbyva, 1);
           return `<tr style="border-bottom:1px solid #efe5da"><td style="padding:4px 6px;width:24px">${ok ? '✅' : c.predano > 0 ? '🟡' : '⏳'}</td>
             <td style="padding:4px 6px"><b>${h(c.nazev)}</b> ${c.g} g <span class="prod-code-inline">${h(c.key)}</span>
               <a href="#" data-sac="${h(c.key)}" data-dar="${h(x.kod)}" class="sklad-badge nic" title="Štítek na sáček — složení + „1/${x.slozky.length} z kód“">🏷</a></td>
-            <td style="padding:4px 6px;white-space:nowrap">v dárkovně <b>${c.predano}</b>${x.rollup ? '' : ' / potřeba ' + c.na_kus * x.zbyva}${c.ceka ? `<br><span style="color:#b45309;font-size:12px">📤 ${c.ceka} čeká na převzetí</span>` : ''}</td>
+            <td style="padding:4px 6px;white-space:nowrap">${x.rollup ? `<span style="font-size:15px">zákazníci zvolili <b style="font-size:17px;color:#da1668">${c.objednano || 0}</b></span><br>` : ''}v dárkovně <b>${c.predano}</b>${x.rollup ? '' : ' / potřeba ' + c.na_kus * x.zbyva}${c.ceka ? `<br><span style="color:#b45309;font-size:12px">📤 ${c.ceka} čeká na převzetí</span>` : ''}</td>
             <td style="padding:4px 6px;color:#5c381f">${kdoDela || '<span style="color:#a07850">nikdo nedělá</span>'}${kdoPred ? `<br><span style="font-size:12px;color:#a07850">předali: ${kdoPred}</span>` : ''}</td></tr>`; }).join('')}</table>
         ${hot ? '' : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${window.NWUkoly && NWUkoly.on() ? dkUkol(x) : ''}
           <button class="view-btn" data-dk="${i}" ${x.lze ? '' : 'title="Od balírny ještě nic nepřišlo — jde dokončit i tak (potvrdíš)"'}>✅ Hotovo</button></div>`}
