@@ -9,6 +9,10 @@
     && !['localhost', '127.0.0.1'].includes(location.hostname);
   const PAGE = (location.pathname.replace(/^\//, '') || 'index.html');
   const IN_FRAME = window.top !== window;
+  // 📟 hardware scanner anywhere (nw-scan.js), also on the home page; the app loads it itself
+  if (ON && !IN_FRAME && !window.NWScan && !document.querySelector('script[src*="nw-scan.js"]')) {
+    const sc = document.createElement('script'); sc.src = '/nw-scan.js'; sc.defer = true; document.head.appendChild(sc);
+  }
   if (!ON || IN_FRAME || PAGE === 'index.html') return;   // home page has the big assistant already
 
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));

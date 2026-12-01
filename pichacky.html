@@ -1532,7 +1532,7 @@ function renderTable() {
       <td class="td-time${rec.to?'':' empty'}">${rec.to||'—'}</td>
       <td class="td-h${mins!==null?'':' empty'}">${mins!==null?fmtMins(mins):(wknd?'':'—')}</td>
       <td class="td-type">${pillHTML}${verifyBadge(rec)}</td>
-      <td class="td-note">${rec.note||''}</td>
+      <td class="td-note">${escH(rec.note||'')}${histBadge(rec)}</td>
     `;
     tbody.appendChild(tr);
   }
@@ -1566,6 +1566,8 @@ function renderTotals() {
 // ── DOCUMENTS (server /api/nastenky/pichacky/…) ──
 const docApi = async (path, body) => { const r = await fetch('/api/nastenky/pichacky/' + path, body ? {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {credentials: 'same-origin', cache: 'no-store'});
   const j = await r.json().catch(() => ({chyba: 'Dokumenty jsou jen na nastroje.nutworld.cz'})); if (!r.ok || j.chyba) throw new Error(j.chyba || 'chyba ' + r.status); return j; };
+// overwritten versions of a hand-written day (server keeps them, Jan 2026-12-01)
+const histBadge = rec => (rec.historie || []).length ? ` <span title="${escH(rec.historie.map(h => `${(h.zmeneno || '').replace('T', ' ')} ${h.kdo || ''}: dřív ${h.from || '—'}–${h.to || '—'}${h.note ? ' (' + h.note + ')' : ''}`).join('\n'))}" style="cursor:help;white-space:nowrap">🕓 ${rec.historie.length}× přepsáno</span>` : '';
 const escH = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 // ── 📊 Výkon: pieces per hour + minutes per piece per úkon × person and per same product per month ──
 let VYK = null, VYK_SET = null;
