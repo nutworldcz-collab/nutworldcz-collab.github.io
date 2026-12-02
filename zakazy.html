@@ -131,6 +131,7 @@ body{font-family:'Source Sans 3',Arial,sans-serif;background:#e8ddd4;color:#2a1a
 
 </div>
 
+<script src="nw-hledej.js"></script>
 <script src="trello-proxy.js"></script>
 <script>
 const KEY   = 'via-proxy';
@@ -381,7 +382,7 @@ function renderCards() {
 
   if (activeFilter === 'zabaleno') cards = cards.filter(c => isZabaleno(c));
   else if (activeFilter !== 'all') cards = cards.filter(c => c.idList === activeFilter);
-  if (q) cards = cards.filter(c => c.name.toLowerCase().includes(q));
+  if (q) cards = cards.filter(c => nwHledej(q, c.name, c.desc));
 
   // Řazení
   const sort = document.getElementById('sort-sel')?.value || 'date';

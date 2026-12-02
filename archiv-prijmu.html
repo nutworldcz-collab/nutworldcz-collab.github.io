@@ -249,6 +249,7 @@ tbody td { padding: 7px 10px; vertical-align: middle; }
 </div>
 <div class="save-indicator" id="save-ind">💾 Ukládám DMT…</div>
 
+<script src="suroviny-nazvy.js"></script>
 <script>
   const GH_REPO  = 'nutworldcz-collab/nutworldcz-collab.github.io';
   const GH_FILE  = 'prijmy_archiv.json';
@@ -320,8 +321,15 @@ tbody td { padding: 7px 10px; vertical-align: middle; }
   }
   function fmtDate(d) { return d ? new Date(d).toLocaleDateString('cs-CZ') : '—'; }
 
+  // search: any words in any order, without diacritics, over the item, our product name and the delivery
+  // (Jan 2026-12-02: keywords did not work — a numeric NW code crashed the filter, and only an exact substring matched)
+  const fold = v => String(v ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const words = v => fold(v).split(/[\s,;]+/).filter(Boolean);
+  const nwNazev = k => (typeof NAZVY_SUROVIN !== 'undefined' && k != null && NAZVY_SUROVIN[String(k)]) || '';
+  const matches = (ws, ...parts) => { const h = fold(parts.join(' ')); return ws.every(w => h.includes(w)); };
+
   function render() {
-    const q       = document.getElementById('f-search').value.trim().toLowerCase();
+    const q       = words(document.getElementById('f-search').value);
     const sup     = document.getElementById('f-supplier').value;
     const dateFrom = document.getElementById('f-date-from').value;
     const dateTo   = document.getElementById('f-date-to').value;
@@ -336,14 +344,8 @@ tbody td { padding: 7px 10px; vertical-align: middle; }
 
       // item-level filters
       let items = d.items;
-      if (q) items = items.filter(i =>
-        i.nazev.toLowerCase().includes(q) ||
-        (i.sarze||'').toLowerCase().includes(q) ||
-        (i.kod||'').toLowerCase().includes(q) ||
-        (i.nw_kod||'').toLowerCase().includes(q) || (i.k2_kod||'').toLowerCase().includes(q) ||
-        d.dodavatel.toLowerCase().includes(q) ||
-        d.cislo_dodavky.toLowerCase().includes(q)
-      );
+      if (q.length) items = items.filter(i => matches(q, i.nazev, nwNazev(i.nw_kod), i.sarze, i.kod, i.nw_kod, i.k2_kod, i.dmt,
+        d.dodavatel, d.cislo_dodavky, d.poznamka));
       if (dmtBefore) items = items.filter(i => i.dmt && i.dmt <= dmtBefore);
       if (stavF === 'NOK') items = items.filter(i => i.stav === 'NOK' || i.stav === '?');
       if (stavF === 'warn') items = items.filter(i => {
@@ -352,7 +354,7 @@ tbody td { padding: 7px 10px; vertical-align: middle; }
         return days < 90;
       });
 
-      if ((q || dmtBefore || stavF === 'NOK' || stavF === 'warn') && !items.length) return false;
+      if ((q.length || dmtBefore || stavF === 'NOK' || stavF === 'warn') && !items.length) return false;
       d._filteredItems = items;
       return true;
     });
@@ -610,7 +612,7 @@ tbody td { padding: 7px 10px; vertical-align: middle; }
   }
 
   function renderSuppliers() {
-    const q = (document.getElementById('sup-search').value || '').trim().toLowerCase();
+    const q = words(document.getElementById('sup-search').value);
     const szFilter = document.getElementById('sup-sarze-filter').value;
     const supMap = buildSupplierMap(allData);
     const supList = Object.values(supMap).sort((a, b) => {
@@ -632,16 +634,11 @@ tbody td { padding: 7px 10px; vertical-align: middle; }
 
       // Filter products
       let prodEntries = Object.entries(prodMap);
-      if (q) {
-        prodEntries = prodEntries.filter(([k, p]) =>
-          p.nazev.toLowerCase().includes(q) ||
-          (p.nw_kod || '').toString().toLowerCase().includes(q) ||
-          p.entries.some(e => (e.sarze || '').toLowerCase().includes(q))
-        );
-      }
+      if (q.length) prodEntries = prodEntries.filter(([k, p]) => matches(q, p.nazev, nwNazev(p.nw_kod), p.nw_kod, s.name,
+        ...p.entries.map(e => [e.sarze, e.kod, e.dmt].join(' '))));
       if (szFilter === 'same') prodEntries = prodEntries.filter(([k, p]) => p.entries.length > 1 && sharzeStat(p.entries).type === 'same');
       if (szFilter === 'new')  prodEntries = prodEntries.filter(([k, p]) => p.entries.length > 1 && sharzeStat(p.entries).type === 'new');
-      if (!prodEntries.length && (q || szFilter)) return '';
+      if (!prodEntries.length && (q.length || szFilter)) return '';
 
       // Sort products: same-šarže first (most critical), then new, then once; within same group by streak desc
       prodEntries.sort(([,a], [,b]) => {
@@ -756,7 +753,7 @@ tbody td { padding: 7px 10px; vertical-align: middle; }
     }).filter(Boolean).join('');
 
     document.getElementById('sup-stats').innerHTML =
-      `<div class="stat">Dodavatelé: <strong>${supList.filter(s => !q && !szFilter || html.includes(s.name.replace(/[^a-z0-9]/gi,'-'))).length}</strong></div>
+      `<div class="stat">Dodavatelé: <strong>${supList.filter(s => !q.length && !szFilter || html.includes(s.name.replace(/[^a-z0-9]/gi,'-'))).length}</strong></div>
        <div class="stat">Produkty: <strong>${totalProducts}</strong></div>
        ${totalSame ? `<div class="stat" style="color:#b45309">⚠ Stejná šarže: <strong>${totalSame}×</strong></div>` : ''}
        ${totalNew  ? `<div class="stat" style="color:#2d5a1b">↻ Nová šarže: <strong>${totalNew}×</strong></div>` : ''}`;

@@ -1,3 +1,6 @@
+// nw-hledej-fallback: the host page may not load nw-hledej.js
+if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  window.nwHledej = (q, ...p) => { const w = (Array.isArray(q) ? q : [q]).flatMap(x => f(x).split(/[\s,;]+/).filter(Boolean)), h = p.map(f).join(' '); return w.every(x => h.includes(x)); }; }
 // Staff app — second batch (Jan 2026-11-30): ✅ Kontroly (HACCP) · ↩️ Reklamace + asistent · 📺 Obrazovka dílny · 🎥 Návody přes QR · 🪪 Vizitka.
 // Server appka_plus.py (/api/appka/*). Registers itself via APPKA.add() — needs appka.js loaded first.
 // Hidden for everyone but Jan until he presses 🚀 (route #/plus).
@@ -173,7 +176,7 @@
       ${PL && PL.navody_upravuje ? `<div class="card"><div class="h">➕ Nový návod</div><div class="s">Kód produktu / dárku (např. 3061) nebo vlastní (např. stul-3, kompletace-kazetka).</div>
         <input class="num" id="nv-k" autocomplete="off" style="font-size:17px"><button class="big b-h" id="nv-n" style="margin-top:8px">Vytvořit</button></div>` : ''}`;
     const draw = q => { q = (q || '').toLowerCase();
-      $('#nv-l').innerHTML = L.filter(n => !q || (n.kod + ' ' + n.nazev).toLowerCase().includes(q)).map(n => `<div class="card click" data-n="${esc(n.kod)}"><div class="h">${esc(n.nazev)}</div><div class="s">${esc(n.kod)} · ${n.kroku} kroků · ${fmtD(n.upraveno)}</div></div>`).join('')
+      $('#nv-l').innerHTML = L.filter(n => nwHledej(q, n.kod, n.nazev)).map(n => `<div class="card click" data-n="${esc(n.kod)}"><div class="h">${esc(n.nazev)}</div><div class="s">${esc(n.kod)} · ${n.kroku} kroků · ${fmtD(n.upraveno)}</div></div>`).join('')
         || '<div class="card"><div class="s">Zatím žádné návody.</div></div>';
       $('#nv-l').querySelectorAll('[data-n]').forEach(c => c.onclick = () => go('navod/' + encodeURIComponent(c.dataset.n))); };
     $('#nv-q').oninput = e => draw(e.target.value); draw('');
@@ -252,7 +255,7 @@
     let L; try { L = await api('kontakty'); } catch (e) { return err(e); }
     box().innerHTML = css + `<input id="kk-q" class="find" type="search" placeholder="Hledej firmu / jméno…" style="margin:6px 0"><div id="kk-l"></div>`;
     const draw = q => { q = (q || '').toLowerCase();
-      $('#kk-l').innerHTML = L.filter(k => !q || (k.firma + ' ' + k.jmeno).toLowerCase().includes(q)).map(k => `<div class="card"><div class="h">${esc(k.jmeno || '—')} <span class="s" style="font-weight:400">· ${esc(k.funkce)}</span></div>
+      $('#kk-l').innerHTML = L.filter(k => nwHledej(q, k.firma, k.jmeno)).map(k => `<div class="card"><div class="h">${esc(k.jmeno || '—')} <span class="s" style="font-weight:400">· ${esc(k.funkce)}</span></div>
         <div class="s">🏢 ${esc(k.firma)}${k.ico ? ' · IČO ' + esc(k.ico) : ''}</div>
         <div class="s">${k.email ? `<a href="mailto:${esc(k.email)}">${esc(k.email)}</a>` : ''} ${k.telefon ? ` · <a href="tel:${esc(k.telefon.replace(/\s/g, ''))}">${esc(k.telefon)}</a>` : ''}</div>
         <div class="s">${esc(k.kdo)} · ${fmtD(k.cas)}</div></div>`).join('') || '<div class="card"><div class="s">Zatím nic.</div></div>'; };

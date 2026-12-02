@@ -170,6 +170,7 @@ tr.total-final td.num{color:#f7ab31}
   </div>
 </div>
 
+<script src="nw-hledej.js"></script>
 <script>
 const STORE_KEY = 'nw_receptury_v2';
 let data = {alza:[], vilgain:[], nutworld:[]};
@@ -608,8 +609,7 @@ function filterRecipes(q) {
       const card = document.getElementById('rb-' + ch + '-' + i);
       if (!card) return;
       const wrap = card.closest('.recipe-card');
-      const matches = r.name.toLowerCase().includes(q) ||
-        r.items.some(it => it.nazev.toLowerCase().includes(q) || it.kod.includes(q));
+      const matches = nwHledej(q, r.name, r.items.map(it => it.nazev + ' ' + it.kod).join(' '));
       wrap.classList.toggle('search-hidden', !matches);
       if (matches) visCount++;
     });

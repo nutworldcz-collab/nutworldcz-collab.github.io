@@ -1,3 +1,6 @@
+// nw-hledej-fallback: the host page may not load nw-hledej.js
+if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  window.nwHledej = (q, ...p) => { const w = (Array.isArray(q) ? q : [q]).flatMap(x => f(x).split(/[\s,;]+/).filter(Boolean)), h = p.map(f).join(' '); return w.every(x => h.includes(x)); }; }
 // Staff app extras (Jan 2026-11-29 „vylepšení aplikace 2–10“) — screens inside aplikace.html, server nw_appka.py (/api/appka/*).
 // ⚠️ Nahlásit problém · 📸 Foto zakázky · 🌴 Volno (žádost + schválení) · 🧾 Můj výkaz · 🔎 Šarže · 🎤 Úkol pro Honzu · 📴 offline fronta.
 // aplikace.html calls APPKA.routes[<hash>]() for these routes, APPKA.home() on Domů and APPKA.more() in Více.
@@ -51,7 +54,7 @@
       const draw = q => {
         q = (q || '').toLowerCase();
         const sel = $('#' + id).value;
-        const l = Z.filter(z => !q || z.nazev.toLowerCase().includes(q)).slice(0, q ? 40 : 12);
+        const l = Z.filter(z => nwHledej(q, z.nazev, z.kod)).slice(0, q ? 40 : 12);
         $('#' + id + '-l').innerHTML = l.map(z => `<div class="it" data-id="${esc(z.id)}" style="${z.id === sel ? 'background:#eef6e6' : ''}"><span class="i">${z.id === sel ? '✅' : '📦'}</span><div><div class="n">${esc(z.nazev)}</div><div class="p">${esc(z.sloupec)}${z.termin ? ' · termín ' + fmtD(z.termin) : ''}</div></div></div>`).join('')
           || `<div class="s" style="padding:8px">${Z.length ? 'Nic takového.' : 'Zakázky teď nejdou načíst.'}</div>`;
         $('#' + id + '-l').querySelectorAll('.it').forEach(it => it.onclick = () => {

@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Nutworld — Kontrola štítku</title>
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;600;700;800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet"/>
+<script src="nw-hledej.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
@@ -206,7 +207,7 @@ function acSearch(q) {
   const hits = Object.values(SPEC).filter(p =>
     !selected.has(p.kod) && (
       p.kod.toLowerCase().startsWith(ql) ||
-      p.nazev.toLowerCase().includes(ql)
+      nwHledej(ql, p.nazev)
     )
   ).slice(0, 12);
   if (!hits.length) { drop.classList.remove('open'); return; }
@@ -470,7 +471,7 @@ function trojRender() {
   const esc = x => String(x ?? '').replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
   const rows = [];
   Object.entries(TROJ.polozky || {}).forEach(([kod, it]) => {
-    if (q && !(kod.toLowerCase().includes(q) || (it.nazev || '').toLowerCase().includes(q))) return;
+    if (!nwHledej(q, kod, it.nazev)) return;
     const ps = ['cz', 'sk'].flatMap(l => (it[l] || []).filter(p => p.uroven !== 'info' && (!sec || p.sekce === sec)).map(p => ({...p, l})));
     if (!ps.length) return;
     rows.push(`<div style="padding:8px 0;border-bottom:1px solid #f0e4d6"><b>${esc(kod)}</b> ${esc(it.nazev)}` + ps.map(p =>

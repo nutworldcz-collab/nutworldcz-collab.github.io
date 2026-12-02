@@ -866,6 +866,7 @@ input:focus,select:focus{outline:none;border-color:var(--br)}
 
 </div><!-- /container -->
 
+<script src="nw-hledej.js"></script>
 <script src="trello-proxy.js"></script>
 <script src="produkty-data.js"></script>
 <script>
@@ -1077,7 +1078,7 @@ function pOnSearch(q) {
   const box = document.getElementById('p-search-results');
   if (!q || q.length < 2) { box.classList.remove('open'); return; }
   const ql = q.toLowerCase();
-  const hits = PRODUKTY.filter(p => p.nazev.toLowerCase().includes(ql) || p.kod.includes(q)).slice(0, 30);
+  const hits = PRODUKTY.filter(p => nwHledej(ql, p.nazev) || p.kod.includes(q)).slice(0, 30);
   if (!hits.length) { box.classList.remove('open'); return; }
   box.innerHTML = hits.map(p =>
     `<div class="search-item" onclick="pSelectProduct(${PRODUKTY.indexOf(p)})">
@@ -1148,7 +1149,7 @@ function pRollupSearch(i, q) {
   const box = document.getElementById('prres-' + i);
   if (!q || q.length < 2) { box.style.display = 'none'; return; }
   const ql = q.toLowerCase();
-  const hits = PRODUKTY.filter(p => p.nazev.toLowerCase().includes(ql) || p.kod.includes(q)).slice(0, 20);
+  const hits = PRODUKTY.filter(p => nwHledej(ql, p.nazev) || p.kod.includes(q)).slice(0, 20);
   if (!hits.length) { box.style.display = 'none'; return; }
   box.innerHTML = hits.map(p =>
     `<div style="padding:5px 10px;cursor:pointer;border-bottom:1px solid #f5ede4"
@@ -1361,7 +1362,7 @@ function dRowSearch(i, q) {
   const box = document.getElementById('dres-' + i);
   if (!q || q.length < 2) { box.style.display = 'none'; return; }
   const ql = q.toLowerCase();
-  const hits = PRODUKTY.filter(p => p.nazev.toLowerCase().includes(ql) || p.kod.includes(q)).slice(0, 25);
+  const hits = PRODUKTY.filter(p => nwHledej(ql, p.nazev) || p.kod.includes(q)).slice(0, 25);
   if (!hits.length) { box.style.display = 'none'; return; }
   box.innerHTML = hits.map(p =>
     `<div style="padding:5px 10px;cursor:pointer;border-bottom:1px solid #f5ede4"
@@ -1551,7 +1552,7 @@ function dkSearch(q) {
   const ql = q.toLowerCase();
   dkMatches = /^\d/.test(q)
     ? DARKY.filter(d => d.kod.toLowerCase().startsWith(ql)).slice(0, 10)
-    : DARKY.filter(d => ql.split(/\s+/).every(w => d.nazev.toLowerCase().includes(w))).slice(0, 10);
+    : DARKY.filter(d => nwHledej(ql, d.nazev, d.kod)).slice(0, 10);
   if (!dkMatches.length) { drop.classList.remove('open'); return; }
   drop.innerHTML = dkMatches.map((d, i) =>
     `<div class="search-item${i===0?' sel':''}" onmousedown="event.preventDefault();dkPick(${i})">

@@ -2,6 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
+<script src="nw-hledej.js"></script>
 <script>
   // server only (customer contacts behind login in nw_appka/chybi.py) — the GitHub copy forwards to the tools server (1:1)
   if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
@@ -163,7 +164,7 @@
     const q = $('#q').value.trim().toLowerCase();
     const dodK = DOD ? new Set(ch.filter(x => dodOf(x) === DOD).map(x => x.kod)) : null;
     const list = P.filter(p => match(p, F) && (!T || p.typ === T) && (!SUR || p.chybi.some(c => c.kod === SUR)) && (!dodK || p.chybi.some(c => dodK.has(c.kod)))
-      && (!q || JSON.stringify([p.cislo, p.nazev, p.firma, p.kontakt, p.chybi.map(c => [c.nazev, c.polozky])]).toLowerCase().includes(q)));
+      && nwHledej(q, [p.cislo, p.nazev, p.firma, p.kontakt, p.chybi.map(c => [c.nazev, c.polozky])]));
     $('#list').innerHTML = list.map(p => {
       const r = p.rozhodnuti || {}, [sn, sc] = STAVY[r.akce || ''] || STAVY[''], k = p.kontakt || {};
       const head = p.typ === 'eshop'

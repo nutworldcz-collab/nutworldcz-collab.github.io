@@ -1,4 +1,5 @@
 <title>Píchačky</title>
+<script src="nw-hledej.js"></script>
 <script>
   // server features (clock-in check, documents) live on the tools server only — the GitHub copy forwards there so both
   // addresses work 1:1 (Jan 2026-11-27); worker links (#t=…) keep using the shared store here
@@ -1290,7 +1291,7 @@ function renderDashboard() {
 
   // filter by search
   const filtered = q
-    ? db.people.filter(p => p.name.toLowerCase().includes(q) || String(p.rate).includes(q))
+    ? db.people.filter(p => nwHledej(q, p.name) || String(p.rate).includes(q))
     : db.people;
 
   // group by type, sorted

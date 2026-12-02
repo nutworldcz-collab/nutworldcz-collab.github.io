@@ -2,6 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="utf-8">
+<script src="nw-hledej.js"></script>
 <script>
   // server only (purchase prices behind login in nw_appka/nakup.py) — the GitHub copy forwards to the tools server (1:1)
   if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
@@ -116,7 +117,7 @@
     $('#filtry').innerHTML = FILTRY.map(([k, n]) => `<button class="chip${F === k ? ' on' : ''}" data-f="${k}">${n} (${P.filter(p => match(p, k)).length})</button>`).join('');
     document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { F = b.dataset.f; draw(); });
     const q = $('#q').value.trim().toLowerCase();
-    const list = P.filter(p => (HL && p.id === HL) || (match(p, F) && (!q || JSON.stringify([p.id, p.dodavatel, p.cislo, p.polozky.map(x => [x.nazev, x.kod])]).toLowerCase().includes(q))));
+    const list = P.filter(p => (HL && p.id === HL) || (match(p, F) && nwHledej(q, [p.id, p.dodavatel, p.cislo, p.polozky.map(x => [x.nazev, x.kod])])));
     const by = {};
     list.forEach(p => (by[p.dodavatel] = by[p.dodavatel] || []).push(p));
     $('#list').innerHTML = Object.keys(by).sort((a, b) => a.localeCompare(b, 'cs')).map(d => `<div class="dod"><div class="dh">🚚 ${esc(d)}</div>${by[d].map(card).join('')}</div>`).join('')

@@ -419,6 +419,7 @@ td.nedostupne { color: #c0392b; font-size: 11.5px; font-style: italic; }
   <div class="no-results" id="no-results" style="display:none">Žádné výsledky pro tento filtr.</div>
 </div>
 
+<script src="nw-hledej.js"></script>
 <script>
 const DATA = [
   // SMĚSI — naturální
@@ -628,7 +629,7 @@ function filter(){
 
   const filtered = DATA.filter(r => {
     const matchTab = activeTab === 'vše' || r.l === activeTab;
-    const matchQ = !q || r.n.toLowerCase().includes(q) || r.c.toLowerCase().includes(q) || r.k.toLowerCase().includes(q);
+    const matchQ = nwHledej(q, r.n, r.c, r.k);
     return matchTab && matchQ;
   });
 

@@ -91,6 +91,7 @@ body{margin:0;font-family:"Source Sans 3",system-ui,sans-serif;background:var(--
 
 <div class="main" id="list"></div>
 
+<script src="nw-hledej.js"></script>
 <script src="/darky-data.js"></script>
 <script src="/suroviny-nazvy.js"></script>
 <script>
@@ -179,7 +180,7 @@ function render(filtered){
 
 function filter(){
   const q=document.getElementById('search').value.trim().toLowerCase();
-  render(q ? DATA.filter(x=>x.nazev.toLowerCase().includes(q)||x.kod.toLowerCase().includes(q)) : DATA);
+  render(q ? DATA.filter(x=>nwHledej(q, x.nazev, x.kod)) : DATA);
 }
 
 document.getElementById('search').addEventListener('input',filter);
