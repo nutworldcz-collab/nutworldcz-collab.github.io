@@ -546,6 +546,9 @@ function renderEmails(e) {
 // ── 🟦 Microsoft: one row = one Outlook e-mail (info@, jan.vlcek@…), loaded by microsoft_emaily.py; done → OS.ms (2026-12-01) ──
 const MS_TEMA = {objednavka:'📦 Objednávka', reklamace:'📸 Reklamace', storno:'↩️ Storno', platba:'💳 Platba', faktura:'🧾 Faktura', b2b:'💼 Firmy', dotaz:'❓ Dotaz', provoz:'⚙️ Provoz'};
 const MS_ZN = {bez_odpovedi_48h:'⏰ >48 h bez odpovědi', opakovane:'🔁 urguje', foto:'📸 fotky', hrozba:'⚠️ hrozí stornem', b2b:'💼 B2B'};
+// Outlook link is derived from the Graph id (keeps the NWData record under its size limit); same rule as microsoft_emaily.owa_link
+const msLink = m => m.odkaz || (m.id && !String(m.id).startsWith('x_')
+  ? 'https://outlook.office365.com/owa/?ItemID=' + encodeURIComponent(m.id.replace(/-/g, '/').replace(/_/g, '+')) + '&exvsurl=1&viewmodel=ReadMessageItem' : '');
 function renderMS() {
   const all = (MS.emaily || []).slice(), ms = OS.ms || (OS.ms = {});
   const open = all.filter(m => !ms[m.id]);
@@ -566,7 +569,7 @@ function renderMS() {
       ${m.krok ? `<div style="color:#83502e">➜ ${esc(m.krok)}</div>` : ''}
       <div class="muted">${esc(m.schranka)} · ${esc(when(m.prijato))}${m.odpovezeno ? ' · odpovězeno' : ' · bez odpovědi'}${(m.znacky || []).map(z => ' · ' + esc(MS_ZN[z] || z)).join('')}${m.email && m.od ? ' · ' + esc(m.email) : ''}</div></span>
     <span style="display:flex;flex-direction:column;gap:4px;margin-left:8px">
-      ${m.odkaz ? `<a class="pill" href="${esc(m.odkaz)}" target="_blank" rel="noopener" style="text-decoration:none">✉️ Outlook</a>` : ''}
+      ${msLink(m) ? `<a class="pill" href="${esc(msLink(m))}" target="_blank" rel="noopener" style="text-decoration:none">✉️ Outlook</a>` : ''}
       <button class="pill" onclick="msDone('${esc(m.id)}')">${ms[m.id] ? '↩ Vrátit' : '✓ Hotovo'}</button></span></div>`;
   $('ms').innerHTML = (L.length ? L.map(row).join('') : '<span class="ok">✓ Tady nic nečeká.</span>')
     + `<p class="muted" style="margin:6px 0 0">Nahráno: ${esc((MS.vygenerovano || '').replace('T', ' ').slice(0, 16))} · Hotovo se ukládá pro telefon i počítač.</p>`;
