@@ -67,7 +67,7 @@
     } catch (e) { const el = document.getElementById('err'); el.textContent = '⚠️ ' + e.message + ' — zkouším znovu'; el.style.display = 'block'; }
   }
   tick(); setInterval(tick, 10000); load(); setInterval(load, 60000);
-  try { navigator.wakeLock && navigator.wakeLock.request('screen'); } catch (e) {}
+  try { navigator.wakeLock && navigator.wakeLock.request('screen').catch(() => {}); } catch (e) {}
 </script>
 </body>
 </html>

@@ -195,7 +195,8 @@
     if ($('#nv-qr')) $('#nv-qr').onclick = () => open('navod-qr.html?kod=' + encodeURIComponent(n.kod));
   }
   async function drawNavodUpravit(kod) {
-    kod = decodeURIComponent(kod || ''); title('✏️ Návod'); wait();
+    kod = decodeURIComponent(kod || ''); if (!kod) return go('navody');   // no code -> list of guides, not a 400
+    title('✏️ Návod'); wait();
     let n; try { n = await api('navod/' + encodeURIComponent(kod)); } catch (e) { return err(e); }
     const K = n.kroky.length ? n.kroky.map(k => ({...k})) : [{text: '', foto: ''}];
     const draw = () => {

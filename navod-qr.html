@@ -32,6 +32,9 @@
 <script>
   const kod = new URLSearchParams(location.search).get('kod') || '';
   document.getElementById('k').textContent = kod;
+  // opened without a guide code (tile in the menu): say where to pick one instead of an empty sheet + server 400
+  if (!kod) { document.getElementById('n').textContent = 'Vyber návod'; document.getElementById('q').remove();
+    document.querySelector('.how').textContent = 'QR se tiskne u konkrétního návodu: aplikace → 🎥 Návody → návod → 🖨 QR na stůl.'; throw 0; }
   document.getElementById('q').src = '/api/appka/navod-qr.svg?kod=' + encodeURIComponent(kod);
   fetch('/api/appka/navod/' + encodeURIComponent(kod), {credentials: 'same-origin'}).then(r => r.json()).then(j => { document.getElementById('n').textContent = j.nazev || kod; })
     .catch(() => { document.getElementById('n').textContent = kod; });
