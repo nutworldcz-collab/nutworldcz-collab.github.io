@@ -1402,10 +1402,11 @@ function pauseMins(rec) { return (rec && rec.pauzy || []).reduce((a, p) => a + (
 function recMins(rec) { const m = calcMins(rec.from, rec.to); return m === null ? null : Math.max(0, m - pauseMins(rec)); }
 // break allowance by hours at work (Jan 2026-11-27): under 4 h none, from 4 h 15, from 8 h 30, from 12 h 60 min
 function pauseAllowance(rec) { const p = calcMins(rec.from, rec.to) || 0; return p >= 720 ? 60 : p >= 480 ? 30 : p >= 240 ? 15 : 0; }
+const POL_PROC = {zakazano: 'poloha zakázaná v telefonu', nedostupna: 'zařízení polohu nezná', cas: 'poloha se nestihla zjistit', nepodporuje: 'zařízení polohu neumí'};
 function verifyBadge(rec) {           // 📍 = QR + position at the site, ⚠️ = without QR / outside the zone, ✍️ = written by hand
   const o = rec.overeni || {}, b = x => !x ? '' : x.ok ? '📍' : '⚠️';
-  const t = [o.prichod && `příchod: ${o.prichod.qr ? 'QR ✓' : 'bez QR'}${o.prichod.m != null ? ', ' + o.prichod.m + ' m' : ', poloha ?'}`,
-             o.odchod && `odchod: ${o.odchod.qr ? 'QR ✓' : 'bez QR'}${o.odchod.m != null ? ', ' + o.odchod.m + ' m' : ', poloha ?'}`,
+  const t = [o.prichod && `příchod: ${o.prichod.qr ? 'QR ✓' : 'bez QR'}${o.prichod.m != null ? ', ' + o.prichod.m + ' m' : ', bez polohy' + (POL_PROC[o.prichod.chyba] ? ' (' + POL_PROC[o.prichod.chyba] + ')' : '')}`,
+             o.odchod && `odchod: ${o.odchod.qr ? 'QR ✓' : 'bez QR'}${o.odchod.m != null ? ', ' + o.odchod.m + ' m' : ', bez polohy' + (POL_PROC[o.odchod.chyba] ? ' (' + POL_PROC[o.odchod.chyba] + ')' : '')}`,
              rec.rucne && `ručně upraveno ${rec.rucne.replace('T', ' ')}`, pauseMins(rec) && `pauzy ${pauseMins(rec)} min (${(rec.pauzy || []).length}×)`].filter(Boolean).join(' · ');
   const over = pauseMins(rec) > pauseAllowance(rec);
   const pzBad = (rec.pauzy || []).filter(p => (p.ov_od && !p.ov_od.ok) || (p.ov_do && !p.ov_do.ok) || (!p.ov_od && !p.ov_do)).length;

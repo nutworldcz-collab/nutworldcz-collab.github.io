@@ -1208,11 +1208,24 @@ let PICH = null, PICH_QR = null, PICH_NAHLED = null, PICH_T = null;
 // QR scanned by the phone camera outside the app opens …/aplikace.html#/pich?qr=… -> keep it for the next clock-in
 (() => { const m = location.hash.match(/[?&]qr=([\w-]+)/); if (m) { PICH_QR = m[1]; history.replaceState(null, '', '#/pich'); } })();
 
+// position for the píchačka: GPS first, then the network position (Wi-Fi) — scanners / tablets without GPS (Jan 2026-12-02);
+// a failure carries its reason (poloha_chyba) so the record and the toast say what to switch on
+function getPos() {
+  const one = (hi, ms, age) => new Promise(ok => navigator.geolocation.getCurrentPosition(
+    p => ok({lat: p.coords.latitude, lng: p.coords.longitude, acc: Math.round(p.coords.accuracy)}),
+    e => ok({chyba: e.code === 1 ? 'zakazano' : e.code === 3 ? 'cas' : 'nedostupna'}), {enableHighAccuracy: hi, timeout: ms, maximumAge: age}));
+  if (!navigator.geolocation || !window.isSecureContext) return Promise.resolve({poloha_chyba: 'nepodporuje'});
+  return one(true, 10000, 0).then(r => r.lat != null || r.chyba === 'zakazano' ? r : one(false, 10000, 120000))
+    .then(r => r.lat != null ? r : {poloha_chyba: r.chyba});
+}
+const POLOHA_PROC = {zakazano: 'Poloha je pro aplikaci zakázaná — povol ji v nastavení prohlížeče / telefonu (Poloha → Povolit pro nastroje.nutworld.cz).',
+  nedostupna: 'Zařízení polohu nezná — zapni v nastavení Polohu (a Wi-Fi).', cas: 'Poloha se nestihla zjistit — zkus to znovu u okna.',
+  nepodporuje: 'Tohle zařízení / prohlížeč polohu neumí.'};
+
 // camera scanner (jsQR, self-hosted) + position at the same time; resolves {qr, lat, lng, acc} or null (cancel)
 function scanQR(title) {
   return new Promise(resolve => {
-    const pos = new Promise(ok => { if (!navigator.geolocation) return ok(null);
-      navigator.geolocation.getCurrentPosition(p => ok({lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy}), () => ok(null), {enableHighAccuracy: true, timeout: 15000, maximumAge: 0}); });
+    const pos = getPos();
     const s = document.createElement('div'); s.className = 'sheet';
     s.innerHTML = `<div class="in" style="text-align:center"><b style="font-size:17px">${esc(title)}</b>
       <div class="s" style="margin:4px 0 8px">Namiř telefon na QR kód u šatny</div>
@@ -1296,11 +1309,11 @@ async function drawPich() {
   const msg = (t, bad) => $('#p-m').innerHTML = `<span class="${bad ? 'err' : ''}">${esc(t)}</span>`;
   const send = async (body, el) => { if (el) el.disabled = true; try { const r = await pApi(body); const o = (r.zaznam && r.zaznam.overeni) || {}, lp = ((r.zaznam && r.zaznam.pauzy) || []).slice(-1)[0] || {};
       const v = body.akce === 'pauza' ? lp.ov_od : body.akce === 'konec_pauzy' ? lp.ov_do : o[body.akce === 'prisel' ? 'prichod' : 'odchod'];
-      if (v && !v.ok) toast({title: '⚠️ Zapsáno s označením', body: !v.qr ? 'Bez QR kódu.' : v.m == null ? 'Poloha se nepodařila zjistit.' : `Telefon byl ${v.m} m od provozovny.`});
+      if (v && !v.ok) toast({title: '⚠️ Zapsáno s označením', body: !v.qr ? 'Bez QR kódu.' : v.m == null ? 'Bez polohy. ' + (POLOHA_PROC[v.chyba] || 'Poloha se nepodařila zjistit.') : `Telefon byl ${v.m} m od provozovny.`});
       drawPich(); } catch (e) { msg(e.message, true); if (el) el.disabled = false; } };
   const clock = async (akce, el, extra) => {
     let r;
-    if (PICH_QR) { const p = await new Promise(ok => navigator.geolocation ? navigator.geolocation.getCurrentPosition(x => ok({lat: x.coords.latitude, lng: x.coords.longitude, acc: x.coords.accuracy}), () => ok({}), {enableHighAccuracy: true, timeout: 15000}) : ok({}));
+    if (PICH_QR) { msg('📍 Zjišťuji polohu…'); const p = await getPos();
       r = {qr: PICH_QR, ...p}; PICH_QR = null; }
     else r = await scanQR({prisel: '✅ Příchod', odchod: '👋 Odchod', pauza: extra && extra.typ === 'koureni' ? '🚬 Začátek kouření' : '☕ Začátek pauzy', konec_pauzy: '↩️ Konec pauzy'}[akce]);
     if (!r) return;
