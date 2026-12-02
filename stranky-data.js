@@ -682,6 +682,16 @@ window.NW_STRANKY = [
   "barva": "brown"
  },
  {
+  "soubor": "podminky-aplikace.html",
+  "skupina": "lide",
+  "ikona": "✍️",
+  "nazev": "Podmínky používání aplikace",
+  "popis": "Podmínky pro zaměstnance a brigádníky — povinný souhlas po přihlášení (spolu s GDPR informací) — NÁVRH ke schválení",
+  "stitek": "návrh",
+  "barva": "brown",
+  "v": "gdpr-zamestnanci.html"
+ },
+ {
   "soubor": "podpisove-rady.html",
   "skupina": "lide",
   "ikona": "📋",
