@@ -1,3 +1,6 @@
+// nw-hledej-fallback: the host page may not load nw-hledej.js
+if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  window.nwHledej = (q, ...p) => { const w = (Array.isArray(q) ? q : [q]).flatMap(x => f(x).split(/[\s,;]+/).filter(Boolean)), h = p.map(f).join(' '); return w.every(x => h.includes(x)); }; }
 // Warehouse screens of the staff app (Jan 2026-11-30): 📋 inventura mobilem · 📦 dochází obal · 💔 odpis s fotkou.
 // Registers APPKA.routes.inventura / .dochazi / .odpis (aplikace.html#/inventura …), server nw_sklad.py → sklad_appka.py.
 // SCHOVANÉ: until Jan says OK only admin sees it (window.NW_SKLAD_APPKA_VSEM = true opens it to everyone with the role).
@@ -222,7 +225,7 @@
       box().querySelectorAll('[data-z]').forEach(c => c.onclick = () => { zona = c.dataset.z; draw(); });
       const kresli = () => {
         const q = $('#do-q').value.trim().toLowerCase();
-        const L = r.obaly.filter(o => !q || (o.nazev + ' ' + o.kod).toLowerCase().includes(q));
+        const L = r.obaly.filter(o => nwHledej(q, o.nazev, o.kod));
         $('#do-l').innerHTML = L.map(o => `<div class="it" data-k="${esc(o.kod)}"><b>${esc(o.nazev)}</b> ${ote.has(o.kod) ? '<span class="ch on" style="padding:3px 9px">⏳ už nahlášeno</span>' : ''}
           <div class="s">${esc(o.kod)} · na dílně ${fmt(o.na_dilne, 0)} ks${o.min ? ` · minimum ${fmt(o.min, 0)}` : ''}${o.cil ? ` · doplnit do ${fmt(o.cil, 0)}` : ''}${o.na_dilne < (o.min || 0) ? ' · <b style="color:#b91c1c">pod minimem</b>' : ''}</div></div>`).join('') || '<div class="s">Nic.</div>';
         $('#do-l').querySelectorAll('[data-k]').forEach(el => el.onclick = () => vyber(r.obaly.find(o => o.kod === el.dataset.k), ote.has(el.dataset.k)));

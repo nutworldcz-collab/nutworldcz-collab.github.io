@@ -368,6 +368,7 @@ body{font-family:'Source Sans 3',Arial,sans-serif;background:#e8ddd4;color:#2a1a
 .obal-vyroba-l span{background:#f1e6da;border-radius:5px;padding:2px 7px;color:#2a1a0e}
 .obal-vyroba-w{margin-top:4px;color:#83502e;font-size:11px}
 </style>
+<script src="nw-hledej.js"></script>
 <script src="normy-data.js"></script>
 </head>
 <body>
@@ -773,11 +774,7 @@ function visible(){
   return parsedCards.filter(c=>{
     if(!activeLists.has('ALL')&&!activeLists.has(c.idList)) return false;
     if(!q) return true;
-    if(c.firma.toLowerCase().includes(q)) return true;
-    return c.produkty.some(p=>
-      p.nazev.toLowerCase().includes(q)||
-      p.slozeni.some(s=>s.nazev.toLowerCase().includes(q)||s.kod.toLowerCase().includes(q))
-    );
+    return nwHledej(q, c.firma, c.produkty.map(p=>p.nazev+' '+p.slozeni.map(s=>s.nazev+' '+s.kod).join(' ')).join(' '));
   });
 }
 // Pro Výrobu: filtruj jen podle listu (search se aplikuje na ingredience níže)
@@ -1450,7 +1447,7 @@ function renderVyroba(cards){
   const q=document.getElementById('search').value.toLowerCase().trim();
   const sorted=[...ingMap.entries()]
     .sort((a,b)=>a[1].nazev.localeCompare(b[1].nazev,'cs'))
-    .filter(([,ing])=>!q||ing.nazev.toLowerCase().includes(q)||(ing.kod&&ing.kod.toLowerCase().includes(q)));
+    .filter(([,ing])=>nwHledej(q, ing.nazev, ing.kod));
   // Tlačítko "Skrýt hotové"
   const hideDoneBtn=document.createElement('button');
   hideDoneBtn.className='btn-hide-done'+(localStorage.getItem('vyroba_hide_done')==='1'?' active':'');
@@ -1623,7 +1620,7 @@ function renderVyroba(cards){
   });
 
   smesMap.forEach((usages,smesName)=>{
-    if(q&&!smesName.toLowerCase().includes(q)&&!usages.some(u=>u.firma.toLowerCase().includes(q))) return;
+    if(!nwHledej(q, smesName, usages.map(u=>u.firma).join(' '))) return;
     grid.insertBefore(buildSmesCard(smesName,usages),grid.firstChild);
   });
   mc.innerHTML=''; mc.appendChild(grid);

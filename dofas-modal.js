@@ -1,3 +1,6 @@
+// nw-hledej-fallback: the host page may not load nw-hledej.js
+if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v)).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  window.nwHledej = (q, ...p) => { const w = (Array.isArray(q) ? q : [q]).flatMap(x => f(x).split(/[\s,;]+/).filter(Boolean)), h = p.map(f).join(' '); return w.every(x => h.includes(x)); }; }
 /* dofas-modal.js — „🥜 Dofas“ window (raw materials → packing room) for objednavky.html and other pages.
    NWDofas.open({polozky: {kod: ks}, titulek, typ}) → server /api/sklad/dofas computes kg − what lies on the packing room;
    „📤 Odeslat skladníkovi“ → /api/sklad/dofas/pozadavek (with the worker number from the 🪪 card) → skladník's queue
@@ -197,7 +200,7 @@
       <p class="nwdf-muted" style="margin-top:8px">⚖ Zbylo = převážíš, co opravdu zbylo; rozdíl se odepíše jako ztráta (s tvým jménem). ↩ = celé pytle zpátky do skladu surovin (regál vyber). Šarže a DMT zůstávají u každého pytle.</p>`;
     const filtr = () => { const q = (b.querySelector('#nwdl-q').value || '').trim().toLowerCase(); S.q = q;
       b.querySelectorAll('#nwdl-box tbody[data-druh]').forEach(tb => { let n = 0;
-        tb.querySelectorAll('tr[data-t]').forEach(tr => { const ok = !q || tr.dataset.t.includes(q) || tr.textContent.toLowerCase().includes(q); tr.hidden = !ok; n += ok; });
+        tb.querySelectorAll('tr[data-t]').forEach(tr => { const ok = nwHledej(q, tr.dataset.t, tr.textContent); tr.hidden = !ok; n += ok; });
         tb.hidden = !n; }); };
     b.querySelector('#nwdl-q').addEventListener('input', filtr); filtr();
     if (matchMedia('(min-width: 700px)').matches) b.querySelector('#nwdl-q').focus();
@@ -255,7 +258,7 @@
     const sar = o => `${o.sarze ? 'šarže <b>' + esc(o.sarze) + '</b>' : '<span style="color:#b91c1c">bez šarže</span>'}${o.dmt ? ' · DMT ' + fdate(o.dmt) : ''}`;
     const kresli = () => {
       const q = b.querySelector('#nwa-q').value.trim().toLowerCase(), t = b.querySelector('#nwa-t').value;
-      const Z = S.data.filter(x => (!t || x.druh === t) && (!q || JSON.stringify(x).toLowerCase().includes(q)));
+      const Z = S.data.filter(x => (!t || x.druh === t) && nwHledej(q, x));
       b.querySelector('#nwa-out').innerHTML = `<p class="nwdf-muted">${Z.length} záznamů</p>` + (Z.map(x => {
         const hl = `<div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline"><b style="font-family:'Exo 2'">${TYP_A[x.druh] || x.druh} ${esc(x.cislo)}</b>
           <span class="nwdf-muted">${ft(x.cas)} · ${esc(x.kdo)}</span>`;

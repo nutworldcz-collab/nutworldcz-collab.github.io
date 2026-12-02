@@ -347,6 +347,7 @@ table.pt input.inp-cena{width:100px;text-align:right}
 
 </div>
 
+<script src="nw-hledej.js"></script>
 <script src="trello-proxy.js"></script>
 <script src="/partneri-data.js"></script>
 <script src="/nw-data.js"></script>
@@ -371,7 +372,7 @@ function firmaAC(inp) {
   firmaACIdx = -1;
   if (!q || q.length < 2) { drop.classList.remove('open'); return; }
   firmaACHits = firmaGetAll().filter(r =>
-    (r[2]||'').toLowerCase().includes(q) || (r[3]||'').includes(q)
+    nwHledej(q, r[2], r[3])
   ).slice(0, 12);
   if (!firmaACHits.length) { drop.classList.remove('open'); return; }
   drop.innerHTML = firmaACHits.map((r, i) =>
@@ -902,9 +903,9 @@ function buildAC(id) {
     dropKod.classList.remove('open');
     if (q.length < 2) { dropNazev.classList.remove('open'); return; }
     const words = q.split(/\s+/);
-    const m = PRODUKTY.filter(p => words.every(w => p.nazev.toLowerCase().includes(w))).slice(0, 8);
+    const m = PRODUKTY.filter(p => nwHledej(words, p.nazev)).slice(0, 8);
     const mD = typeof DARKY_DATA !== 'undefined'
-      ? Object.entries(DARKY_DATA).filter(([, d]) => words.every(w => d.nazev.toLowerCase().includes(w))).slice(0, 4).map(([k, d]) => ({...d, kod: k, _isDarek: true}))
+      ? Object.entries(DARKY_DATA).filter(([, d]) => nwHledej(words, d.nazev)).slice(0, 4).map(([k, d]) => ({...d, kod: k, _isDarek: true}))
       : [];
     showDrop(dropNazev, [...m, ...mD], q, false);
   });
@@ -1030,7 +1031,7 @@ function buildSlozeniAC(cid, idx) {
     const ql = q.toLowerCase();
     const m = /^\d/.test(q)
       ? (() => { const qk=q.replace(/\/.*$/,''); return PRODUKTY.filter(p=>String(p.kod).startsWith(qk)).sort((a,b)=>{const ka=String(a.kod),kb=String(b.kod);if(ka===qk&&kb!==qk)return -1;if(kb===qk&&ka!==qk)return 1;return ka.length-kb.length}).slice(0,10); })()
-      : PRODUKTY.filter(p => ql.split(/\s+/).every(w => p.nazev.toLowerCase().includes(w))).slice(0, 10);
+      : PRODUKTY.filter(p => nwHledej(ql, p.nazev, p.kod)).slice(0, 10);
     renderDrop(m, /^\d/.test(q) ? '' : ql);
   });
 
@@ -1649,7 +1650,7 @@ async function sabSave() {
 function renderSablony() {
   sabCount();
   const q = (document.getElementById('sab-search').value || '').toLowerCase();
-  const list = _sab.filter(t => !q || (t.nazev + ' ' + (t.popis || '') + ' ' + (t.produkty || []).map(p => p.nazev).join(' ')).toLowerCase().includes(q));
+  const list = _sab.filter(t => nwHledej(q, t.nazev, t.popis, (t.produkty || []).map(p => p.nazev).join(' ')));
   const el = document.getElementById('sab-list');
   if (!list.length) { el.innerHTML = `<div style="text-align:center;color:#bbb;padding:60px 0;font-size:14px">${_sab.length ? '🔍 Žádné výsledky.' : '🧩 Zatím žádné šablony. Vyplň produkty v nabídce a klikni „💾 Uložit produkty jako šablonu“.'}</div>`; return; }
   const fd = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.getDate() + '. ' + (d.getMonth() + 1) + '. ' + d.getFullYear(); };
@@ -1706,7 +1707,7 @@ function renderArchiv() {
   updateArchivCount();
 
   let list = entries;
-  if (q)    list = list.filter(e => (e.firma||'').toLowerCase().includes(q) || (e.cislo||'').toLowerCase().includes(q) || (e.ico||'').includes(q));
+  if (q)    list = list.filter(e => nwHledej(q, e.firma, e.cislo, e.ico));
   if (repF) list = list.filter(e => (e.repName || '—') === repF);
 
   const el = document.getElementById('archiv-list');

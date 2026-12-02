@@ -289,6 +289,7 @@
   </div>
 
 </div>
+<script src="nw-hledej.js"></script>
 <script src="doprava-ceniky.js"></script>
 <script>
 // ── CZ Přepravné (pásma) ──────────────────────────────────────────────
@@ -470,7 +471,7 @@ document.getElementById('cityClear').addEventListener('click',()=>{cityResult.st
 citySearch.addEventListener('input',()=>{
   const q=citySearch.value.trim().toLowerCase();cityDropdown.innerHTML='';
   if(q.length<1){cityDropdown.style.display='none';return;}
-  const m=CITIES.filter(c=>c.name.toLowerCase().includes(q)).slice(0,8);
+  const m=CITIES.filter(c=>nwHledej(q, c.name)).slice(0,8);
   if(!m.length){cityDropdown.style.display='none';return;}
   m.forEach(c=>cityDropdown.appendChild(buildCityItem(c)));cityDropdown.style.display='block';
 });

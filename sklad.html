@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sklad — Nutworld</title>
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="nw-hledej.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -380,7 +381,7 @@ details summary { cursor: pointer; }
     const q = $('q-prehled').value.trim().toLowerCase(), f = $('f-prehled').value, hot = filtrSklad === 'HOTOVE';
     let rows = P.filter(p => p.sklad === filtrSklad && (p.mn !== 0 || p.rezervace));
     if (KOD_PRESNE && q === KOD_PRESNE.toLowerCase()) rows = rows.filter(p => p.kod.toLowerCase() === q);   // from objednavky.html 📦 badge
-    else if (q) rows = rows.filter(p => (p.kod + ' ' + p.nazev + ' ' + p.sarze.map(s => s.sarze + ' ' + s.jednotka + ' ' + s.misto).join(' ')).toLowerCase().includes(q));
+    else if (q) rows = rows.filter(p => nwHledej(q, p.kod, p.nazev, p.sarze.map(s => s.sarze + ' ' + s.jednotka + ' ' + s.misto).join(' ')));
     if (f === 'dmt') rows = rows.filter(p => p.dmt && (new Date(p.dmt) - dnes) / 864e5 < 90);
     if (f === 'minus') rows = rows.filter(p => p.mn < 0);
     if (f === 'rez') rows = rows.filter(p => p.rezervace);
@@ -912,7 +913,7 @@ details summary { cursor: pointer; }
   function kresliInv() {
     const s = $('in-sklad').value || 'SUROVINY', q = $('in-q').value.trim().toLowerCase();
     let L = (DATA?.polozky || []).filter(p => p.sklad === s && p.mn !== 0);
-    if (q) L = L.filter(p => (p.kod + ' ' + p.nazev).toLowerCase().includes(q));
+    if (q) L = L.filter(p => nwHledej(q, p.kod, p.nazev));
     $('tb-in').innerHTML = L.slice(0, 400).map(p => `<tr><td><span class="kod">${esc(p.kod)}</span></td><td>${esc(p.nazev)}</td><td class="num">${fmt(p.mn)} ${esc(p.mj)}</td>
       <td class="num"><input data-k="${esc(p.kod)}" type="number" step="any" style="width:110px;border:1.5px solid var(--border);border-radius:6px;padding:5px"></td></tr>`).join('');
   }
@@ -964,7 +965,7 @@ details summary { cursor: pointer; }
   function kresliBal() {
     if (!KM) return;
     const q = $('km-bal-q').value.trim().toLowerCase(), jen = $('km-bal-jen').checked, ro = KM.upravy ? '' : 'disabled';
-    const B = KM.baleni.filter(b => (!jen || b.kg == null) && (!q || (b.kod + ' ' + b.nazev).toLowerCase().includes(q)));
+    const B = KM.baleni.filter(b => (!jen || b.kg == null) && nwHledej(q, b.kod, b.nazev));
     $('km-bal-info').textContent = `známé ${KM.baleni.filter(b => b.kg != null).length} / ${KM.baleni.length}`;
     $('tb-km-bal').innerHTML = B.map(b => `<tr><td><span class="kod">${esc(b.kod)}</span> ${esc(b.nazev)}</td>
       <td><input data-bal="${esc(b.kod)}" type="number" step="any" min="0" value="${/^ručně/.test(b.zdroj) ? esc(b.kg) : ''}" placeholder="${b.kg != null ? esc(b.kg) : b.navrh ? 'návrh ' + b.navrh : '❔'}" ${ro}

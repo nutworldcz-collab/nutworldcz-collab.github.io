@@ -273,6 +273,7 @@ select.typ-select { border: 1.5px solid #c8976a; border-radius: 6px; padding: 7p
 
 </div><!-- /page -->
 
+<script src="nw-hledej.js"></script>
 <script>
 function b64decode(str) {
   const bytes = Uint8Array.from(atob(str.replace(/\n/g,'')), c => c.charCodeAt(0));
@@ -418,7 +419,7 @@ function showKalkAc(inp) {
   const matches = [];
   prijmyData.forEach(d => {
     (d.items || []).forEach(i => {
-      if ((i.nazev||'').toLowerCase().includes(q) || (i.nw_kod||'').toLowerCase().includes(q)) {
+      if (nwHledej(q, i.nazev, i.nw_kod, i.sarze)) {
         if (i.dmt) matches.push({ nazev: i.nazev, nw_kod: i.nw_kod, sarze: i.sarze, dmt: i.dmt, dod: d.dodavatel, datum: d.datum });
       }
     });
@@ -542,7 +543,7 @@ function renderPrehled() {
     prijmyData.forEach(d => {
       (d.items || []).forEach(i => {
         if (!i.dmt) return;
-        if (q && ![(i.nazev||''), (i.sarze||''), (d.dodavatel||''), (i.nw_kod||'')].join(' ').toLowerCase().includes(q)) return;
+        if (!nwHledej(q, i.nazev, i.sarze, d.dodavatel, i.nw_kod)) return;
         items.push({ typ: 'prijem', nazev: i.nazev, sarze: i.sarze, dmt: i.dmt, ref: d.dodavatel, datum: d.datum });
       });
     });
@@ -552,7 +553,7 @@ function renderPrehled() {
       const dmt = r.dmt_vyrobku || (r.lot_zaznamy?.[0]?.dmt);
       const nazev = r.nazev || r.sv_nazev;
       if (!dmt) return;
-      if (q && ![nazev||'', r.sarze_vyrobku||'', r.pro_koho||''].join(' ').toLowerCase().includes(q)) return;
+      if (!nwHledej(q, nazev, r.sarze_vyrobku, r.pro_koho)) return;
       items.push({ typ: 'vyroba', nazev, sarze: r.sarze_vyrobku || (r.lot_zaznamy?.[0]?.sarze) || '', dmt, ref: r.pro_koho || '', datum: r.datum });
       // also show individual lot entries for surovina typ
       if (r.typ === 'surovina' && r.lot_zaznamy?.length > 1) {

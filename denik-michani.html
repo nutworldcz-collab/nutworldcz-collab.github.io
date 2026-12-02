@@ -718,6 +718,7 @@ body.mode-surovina .section-dmt { display: none; }
 
 </div><!-- /page -->
 
+<script src="nw-hledej.js"></script>
 <script src="trello-proxy.js"></script>
 <script src="produkty-data.js"></script>
 <script>
@@ -779,7 +780,7 @@ body.mode-surovina .section-dmt { display: none; }
     const results = PRODUCTS.filter(p =>
       field === 'kod'
         ? p.kod.toLowerCase().startsWith(q)
-        : (p.nazev.toLowerCase().includes(q) || (p.druh||'').toLowerCase().includes(q))
+        : nwHledej(q, p.nazev, p.druh, p.kod)
     ).slice(0, 10);
     if (!results.length) return;
     _acDrop = document.createElement('div');
@@ -1328,12 +1329,7 @@ ${pozn || '—'}`;
     _drawerResults = [];
     archivData.forEach(d => {
       (d.items || []).forEach(i => {
-        const match = !ql ||
-          (i.nazev||'').toLowerCase().includes(ql) ||
-          (i.sarze||'').toLowerCase().includes(ql) ||
-          (d.dodavatel||'').toLowerCase().includes(ql) ||
-          (i.nw_kod||'').toLowerCase().includes(ql) ||
-          (i.kod||'').toLowerCase().includes(ql);
+        const match = nwHledej(ql, i.nazev, i.sarze, d.dodavatel, i.nw_kod, i.kod, i.k2_kod);
         if (match) _drawerResults.push({ item: i, dodavatel: d.dodavatel, datum: d.datum });
       });
     });

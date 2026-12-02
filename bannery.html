@@ -218,6 +218,7 @@ textarea{min-height:64px;resize:vertical}
     <div class="bd" id="m-bd"></div>
     <div class="ft"><button class="btn ghost" id="m-ne" type="button">Zrušit</button><button class="btn danger" id="m-ano" type="button">Smazat natrvalo</button></div></div>
 </div>
+<script src="nw-hledej.js"></script>
 <script src="/partneri-data.js"></script>
 <script src="/nw-data.js"></script>
 <script src="/partneri-sync.js"></script>
@@ -425,7 +426,7 @@ async function nacti(){
 function vykresli(){
   const qq = $('#q').value.toLowerCase().trim(), ft = $('#f-tema').value, fj = $('#f-jazyk').value, fs = $('#f-stav').value;
   const hl = location.hash.slice(1);
-  const rows = DATA.filter(r => (!qq || JSON.stringify(r).toLowerCase().includes(qq)) && (!ft || r.tema===ft) &&
+  const rows = DATA.filter(r => nwHledej(qq, r) && (!ft || r.tema===ft) &&
     (!fj || r.jazyky.includes(fj)) && (!fs || (fs==='rozprac' ? ['ceka','bezi'].includes(r.stav) : fs==='chyba' ? r.stav==='chyba' : r.stav==='hotovo' && r.schvaleni===fs)));
   $('#list').innerHTML = rows.length ? rows.map(r => karta(r, r.id===hl)).join('') : '<div class="msg info">Zatím tu nic není.</div>';
   const el = hl && document.getElementById('b-'+hl); if (el) el.scrollIntoView({block:'center'});

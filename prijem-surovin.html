@@ -265,6 +265,7 @@ td.td-del { width: 32px; }
 
 </div><!-- /page -->
 
+<script src="nw-hledej.js"></script>
 <script src="trello-proxy.js"></script>
 <script src="produkty-data.js"></script>
 <script>
@@ -295,7 +296,7 @@ td.td-del { width: 32px; }
     const results = PRODUCTS.filter(p =>
       field === 'kod'
         ? p.kod.toLowerCase().startsWith(q)
-        : (p.nazev.toLowerCase().includes(q) || (p.druh||'').toLowerCase().includes(q))
+        : nwHledej(q, p.nazev, p.druh, p.kod)
     ).slice(0, 10);
     if (!results.length) return;
     _acDrop = document.createElement('div');
