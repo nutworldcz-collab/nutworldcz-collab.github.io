@@ -1392,7 +1392,17 @@ async function pichAdmin() {
     <div class="s">${s.poloha ? `📍 Poloha provozovny nastavena ${esc(String(s.poloha.kdy).replace('T', ' '))} (přesnost ±${s.poloha.acc} m) · zóna ${s.zona_m} m` : '📍 Poloha provozovny zatím není — postav se k místu QR u šatny a klepni níže.'}</div>
     <button class="big b-h" id="pa-pol">📍 Jsem u QR u šatny — uložit polohu</button>
     <button class="big b-z" id="pa-qr">🖨 QR kód k vytištění</button>
-    <button class="big b-l" id="pa-new">🔄 Nový QR (starý přestane platit)</button><div id="pa-m" class="s"></div></div>`;
+    <button class="big b-l" id="pa-new">🔄 Nový QR (starý přestane platit)</button><div id="pa-m" class="s"></div></div>
+    <div class="card" id="pa-vstup"></div>`;
+  fetch('/api/nastenky/vstup', {credentials: 'same-origin', cache: 'no-store'}).then(r => r.json()).then(v => {
+    const c = $('#pa-vstup'); if (!c) return;
+    c.innerHTML = `<b>✍️ Povinný souhlas po přihlášení</b><div class="s" style="margin:4px 0 6px">Podmínky používání aplikace + Informace o zpracování osobních údajů. ${v.spusteno ? '<b style="color:#2d7a2d">Spuštěno pro všechny.</b>' : 'Zatím jen náhled pro tebe.'}</div>
+      <button class="big ${v.spusteno ? 'b-l' : 'b-h'}" id="pa-vs">${v.spusteno ? '⏸ Vypnout pro všechny' : '🚀 Spustit pro všechny'}</button>`;
+    $('#pa-vs').onclick = async () => {
+      if (!confirm(v.spusteno ? 'Vypnout povinný souhlas?' : 'Spustit? Každému se po otevření aplikace ukáže „Než začneš“ a bez potvrzení nebude pokračovat.')) return;
+      await fetch('/api/nastenky/vstup/spustit', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({spustit: !v.spusteno})});
+      pichAdmin(); };
+  }).catch(() => {});
   $('#pa-pol').onclick = () => { $('#pa-m').textContent = 'Zjišťuji polohu… (venku nebo u okna je přesnější)';
     navigator.geolocation.getCurrentPosition(async p => { try { await adm({akce: 'poloha', lat: p.coords.latitude, lng: p.coords.longitude, acc: p.coords.accuracy}); pichAdmin(); } catch (e) { $('#pa-m').textContent = e.message; } },
       () => $('#pa-m').textContent = 'Poloha nejde zjistit — povol ji aplikaci v nastavení telefonu.', {enableHighAccuracy: true, timeout: 20000, maximumAge: 0}); };
@@ -1402,6 +1412,55 @@ async function pichAdmin() {
       <div style="width:70%;margin:20px auto">${svg.replace('<svg', '<svg style="width:100%;height:auto"')}</div><p style="font-size:18px;color:#7a6656">Nutworld · nefotit a nesdílet</p><script>setTimeout(()=>print(),400)<\/script></body>`); w.document.close(); };
   $('#pa-qr').onclick = () => s.qr_svg ? print(s.qr_svg) : alert('QR se nepodařilo vytvořit.');
   $('#pa-new').onclick = async () => { if (!confirm('Vytvořit nový QR? Starý vytištěný přestane platit a budeš muset vytisknout nový.')) return; s = await adm({akce: 'novy_qr'}); print(s.qr_svg); };
+}
+
+// ── ✍️ mandatory consent after login (Jan 2026-12-02): terms of use + GDPR information, confirmed with proof
+// (time, IP, device, SHA-256 of the exact text, server side). A new version of a text = asked again. Offline = no gate.
+// Until Jan launches it (Píchačka → Nastavení), only Jan sees it as a preview.
+async function vstupBrana() {
+  let j; try { const r = await fetch('/api/nastenky/vstup', {credentials: 'same-origin', cache: 'no-store'}); if (!r.ok) return; j = await r.json(); } catch (e) { return; }
+  if (!j.chybi || !j.chybi.length || $('#vstup')) return;
+  const TXT = {souhlas: d => `Přečetl(a) jsem a <b>souhlasím</b> s dokumentem ${esc(d.nazev)}`,
+    vedomi: d => `Přečetl(a) jsem a <b>beru na vědomí</b> ${esc(d.nazev)}`};
+  const el = document.createElement('div'); el.id = 'vstup';
+  el.style.cssText = 'position:fixed;inset:0;z-index:9000;background:#faf6f1;overflow:auto;padding:calc(18px + env(safe-area-inset-top)) 16px calc(24px + var(--sb))';
+  el.innerHTML = `<div style="max-width:520px;margin:0 auto">
+    ${j.spusteno ? '' : '<div class="card" style="background:#fff1d6;border:2px dashed #f7ab31;font-size:14px">👁 <b>Náhled</b> — zatím to vidíš jen ty. Pro všechny to spustíš v Píchačka → Nastavení.</div>'}
+    <div style="font-size:44px;text-align:center">🐿️</div>
+    <h1 style="font:800 24px 'Exo 2',Arial;color:#5c381f;text-align:center;margin:4px 0 6px">Než začneš</h1>
+    <p class="s" style="text-align:center;margin:0 0 14px">Ahoj ${esc((ME.jmeno || '').split(' ')[0])}! Pro používání aplikace si prosím přečti a potvrď:</p>
+    ${j.chybi.map(d => `<div class="card" data-d="${esc(d.id)}">
+      <b style="font-size:16px">📄 ${esc(d.nazev)}</b>
+      <button class="big b-z" data-cti="${esc(d.id)}" style="margin-top:8px">📖 Přečíst</button>
+      <label style="display:flex;gap:10px;align-items:flex-start;margin-top:10px;opacity:.45" data-l="${esc(d.id)}">
+        <input type="checkbox" data-ch="${esc(d.id)}" disabled style="width:24px;height:24px;flex:none;margin-top:1px">
+        <span>${(TXT[d.typ] || TXT.vedomi)(d)}</span></label></div>`).join('')}
+    <button class="big b-h" id="vs-ok" disabled style="opacity:.5">✅ Potvrdit a pokračovat</button>
+    <div id="vs-m" class="s" style="text-align:center;margin-top:8px">Potvrzení se uloží s datem a časem jako doklad.</div>
+    <button class="big b-l" id="vs-ven" style="margin-top:14px">Odhlásit se</button></div>`;
+  document.body.appendChild(el);
+  const upd = () => { const all = [...el.querySelectorAll('[data-ch]')].every(c => c.checked); const b = $('#vs-ok'); b.disabled = !all; b.style.opacity = all ? 1 : .5; };
+  el.querySelectorAll('[data-cti]').forEach(b => b.onclick = () => {
+    const id = b.dataset.cti, v = document.createElement('div');
+    v.style.cssText = 'position:fixed;inset:0;z-index:9001;background:#fff;display:flex;flex-direction:column';
+    v.innerHTML = `<iframe src="/api/nastenky/pichacky/dokument/${encodeURIComponent(id)}" style="flex:1;border:0;width:100%"></iframe>
+      <div style="padding:10px 14px calc(10px + var(--sb));background:#f1e6da"><button class="big b-h" style="margin:0">✓ Přečteno — zpět</button></div>`;
+    document.body.appendChild(v);
+    v.querySelector('button').onclick = () => { v.remove(); const c = el.querySelector(`[data-ch="${id}"]`); c.disabled = false;
+      el.querySelector(`[data-l="${id}"]`).style.opacity = 1; b.textContent = '📖 Přečíst znovu'; b.className = 'big b-l'; };
+  });
+  el.querySelectorAll('[data-ch]').forEach(c => c.onchange = upd);
+  $('#vs-ven').onclick = () => { location.href = '/_auth/logout'; };
+  $('#vs-ok').onclick = async () => {
+    const b = $('#vs-ok'); b.disabled = true; $('#vs-m').textContent = 'Ukládám…';
+    try {
+      for (const d of j.chybi) {
+        const r = await fetch('/api/nastenky/pichacky/potvrdit', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: d.id})});
+        const x = await r.json().catch(() => ({})); if (!r.ok || x.chyba) throw new Error(x.chyba || 'Nepodařilo se uložit');
+      }
+      el.remove(); toast({title: '✅ Děkujeme', body: 'Potvrzení je uložené. Dokumenty najdeš kdykoli v Píchačce → Dokumenty.'});
+    } catch (e) { $('#vs-m').innerHTML = `<span class="err">${esc(e.message)} — zkus to znovu.</span>`; b.disabled = false; }
+  };
 }
 
 // ── 👷 when I will be at work (company calendar, kind „směna“ — the team sees who comes when) ──
@@ -1479,6 +1538,7 @@ function pichDot(j) { const d = j && j.dny && j.dny[j.dnes] || {}; $('#pichdot')
   document.addEventListener('visibilitychange', checkVer);
   setInterval(checkVer, 10 * 60e3);
   try { await whoami(); } catch (e) { return; }
+  if (ON_SERVER && !NAHLED_ROLE) vstupBrana();
   if (ON_SERVER) { const r = await fetch('/api/tym/stav', {credentials: 'same-origin'}).catch(() => null); TYM_OK = !!(r && r.ok); if (TYM_OK) TYM = await r.json(); }
   if (ON_SERVER) { const j = await ukApi().catch(() => null); UK_OK = !!(j && j.smi); }   // production tasks (hidden until launched)
   const ini = (ME.jmeno || 'NW').split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
