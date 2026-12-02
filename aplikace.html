@@ -390,7 +390,9 @@ function today() { const d = new Date(); return `${DNY[d.getDay()]} ${d.getDate(
 function tiles(list) {
   return `<div class="tiles">${list.map(p => `<button class="tile" data-p="${esc(p.soubor)}"><span class="i">${p.ikona || '📄'}</span><span class="n">${esc(p.nazev)}</span></button>`).join('')}</div>`;
 }
-function bindTiles(root) { root.querySelectorAll('[data-p]').forEach(b => b.onclick = () => openPage(b.dataset.p)); }
+// a sub-page link (chip) sits inside its tile: open only the chip, never let the click fall through to the tile
+// or to href="#" (that jumped back to Domů — Jan 2026-12-02, „Objednat štítek“)
+function bindTiles(root) { root.querySelectorAll('[data-p]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); openPage(b.dataset.p); }); }
 
 function installHint() {
   if (STANDALONE || ls.get('nw_app_hint_off')) return '';
