@@ -991,10 +991,32 @@ function lotOkno(j, nazev) {
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
       <a target="_blank" href="${url('cz')}" style="${LOT_BTN}background:#2d5a1b;color:#fff">🏷 Štítky CZ</a>
       <a target="_blank" href="${url('sk')}" style="${LOT_BTN}background:#83502e;color:#fff">🏷 Štítky SK</a>
-      <button id="lot-x" style="${LOT_BTN}background:#f1e6da;color:#5c381f;border:0;margin-left:auto;cursor:pointer">Zavřít</button></div></div>`;
+      <button id="lot-x" style="${LOT_BTN}background:#f1e6da;color:#5c381f;border:0;margin-left:auto;cursor:pointer">Zavřít</button></div>
+    <div style="margin-top:12px;border-top:1px solid #efe5da;padding-top:10px">
+      <div style="font-weight:700;color:#5c381f">🖨 Vytisknout na Zebru v dárkovně
+        <input id="lot-kusu" type="number" min="1" max="500" value="${Math.max(1, +j.ks || 1)}" style="width:68px;padding:5px;border:1px solid #c8976a;border-radius:8px;color:#2a1a0e;background:#fff;font:700 15px Arial"> ks</div>
+      ${ZEBRY_DK.map(([k, l]) => `<div style="display:flex;gap:6px;align-items:center;margin-top:6px">
+        <span style="flex:1;font-size:13.5px;color:#83502e">${l}${k === zebraPosledni() ? ' <b style="color:#2d5a1b">· naposledy</b>' : ''}</span>
+        <button data-zb="${k}" data-l="cz" style="${LOT_BTN}padding:8px 12px;background:#2d5a1b;color:#fff;border:0;cursor:pointer">CZ</button>
+        <button data-zb="${k}" data-l="sk" style="${LOT_BTN}padding:8px 12px;background:#83502e;color:#fff;border:0;cursor:pointer">SK</button></div>`).join('')}
+      <div id="lot-zb-msg" style="font-size:13px;margin-top:6px"></div></div></div>`;
   document.body.appendChild(box);
-  box.onclick = e => { if (e.target === box || e.target.id === 'lot-x') box.remove(); };
+  box.onclick = async e => {
+    if (e.target === box || e.target.id === 'lot-x') return box.remove();
+    const b = e.target.closest('[data-zb]'); if (!b || b.disabled) return;
+    const msg = box.querySelector('#lot-zb-msg'), kusu = +box.querySelector('#lot-kusu').value || 1;
+    b.disabled = true; msg.style.color = '#83502e'; msg.textContent = '⏳ Připravuji štítek…';
+    try {
+      const r = await apiJ('/api/sklad/stitek_vyrobku/zebra', {doklad: j.doklad, jazyk: b.dataset.l, tiskarna: b.dataset.zb, kusu});
+      try { localStorage.setItem('nw_zebra_dk', b.dataset.zb); } catch (_) {}
+      msg.style.color = '#2d5a1b'; msg.textContent = `✅ ${b.dataset.l.toUpperCase()} ×${r.kusu} odesláno na ${r.tiskarna} — vyjede do pár sekund.`;
+    } catch (err) { msg.style.color = '#b91c1c'; msg.textContent = '⚠️ ' + err.message; }
+    b.disabled = false;
+  };
 }
+// 🖨 Zebras in the dárkovna (2026-12-03): printer key -> label (zebra_pdf.ZEBRY on the server)
+const ZEBRY_DK = [['DK_105x148', 'Dárkovna 3 · 105×148'], ['DK_74x105', 'Dárkovna 1 · 74×105'], ['DK_69x75', 'Dárkovna 2 · 69×75']];
+function zebraPosledni() { try { return localStorage.getItem('nw_zebra_dk') || ''; } catch (_) { return ''; } }
 // 🏷 label of one bag of a gift: product + „1/8 z kód: XY“ (Jan 2026-11-29)
 function sacekBadge(row, code) {
   if (row.querySelector('.lot-badge')) return;
@@ -1220,10 +1242,10 @@ async function dkHotovo1(x) {
   }
   const body = {kod: x.kod, ks, varianty, den: activeDate === 'all' ? '' : activeDate};
   const doBedny = () => {};
-  try { const j = await skPost('/api/sklad/darkovna/hotovo', body); doBedny(j); dkDone(j); return {...j, ks}; }
+  try { const j = await skPost('/api/sklad/darkovna/hotovo', body); doBedny(j); dkDone({...j, ks}); return {...j, ks}; }
   catch (e) {
     if (/chybí/.test(e.message) && confirm(e.message + '\n\nDokončit i tak (balírna sáčky nepředala přes systém)?')) {
-      try { const j = await skPost('/api/sklad/darkovna/hotovo', {...body, i_bez_predani: true}); doBedny(j); dkDone(j); return {...j, ks}; } catch (e2) { alert(e2.message); }
+      try { const j = await skPost('/api/sklad/darkovna/hotovo', {...body, i_bez_predani: true}); doBedny(j); dkDone({...j, ks}); return {...j, ks}; } catch (e2) { alert(e2.message); }
     } else if (!/chybí/.test(e.message)) alert(e.message);
   }
 }
