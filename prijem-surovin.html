@@ -516,6 +516,15 @@ td.td-del { width: 32px; }
 
   const fotky = [];          // {id, url}
   let navrh = null;
+  function hosDmt(sarze) {
+    const dod = (document.getElementById('n-dod')?.value || navrh?.dodavatel || '').toLowerCase();
+    const m = String(sarze || '').toUpperCase().replace(/[\s.\/-]/g, '').match(/^L?(\d{2})(\d{2})(\d{4})$/);
+    if (!dod.includes('hosova') || !m) return '';
+    let d = +m[1], mo = +m[2] + 9, y = +m[3];
+    if (mo > 12) { mo -= 12; y++; }
+    d = Math.min(d, new Date(y, mo, 0).getDate());
+    return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
   const ZDROJ = { tisk: 'z dokladu', rukou: 'psáno rukou', stitek: 'ze štítku', hos: 'HOS: šarže + 9 měs.', chybi: '' };
   const SEKCE = { balirna: '🏭 Balírna', darkovna: '🎁 Dárkovna', expedice: '📦 Expedice' };
 
@@ -653,6 +662,13 @@ td.td-del { width: 32px; }
       d.classList.toggle('chybi', !nz); t.classList.toggle('chybi-pole', !nz);
     } else if (['sarze', 'dmt'].includes(t.dataset.f)) {
       t.classList.toggle('chybi-pole', !t.value); t.classList.remove('nejiste');
+      if (t.dataset.f === 'sarze') {             // HOS: DMT = date in the batch L DDMMYYYY + 9 months (Jan 2026-12-03)
+        const dmt = t.closest('tr')?.querySelector('[data-f="dmt"]'), h = hosDmt(t.value);
+        if (dmt && h && (!dmt.value || dmt.dataset.hos)) {
+          dmt.value = h; dmt.dataset.hos = '1'; dmt.classList.remove('chybi-pole');
+          const z = dmt.parentElement.querySelector('.zdroj'); if (z) z.textContent = ZDROJ.hos;
+        }
+      }
     } else if (t.dataset.f === 'mnozstvi') { t.classList.remove('nejiste'); }
   });
   $('navrh').addEventListener('click', e => {
