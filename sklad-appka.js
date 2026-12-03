@@ -299,8 +299,7 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
   let PRE = '';
   async function drawPytel(id) {
     id = String(id || '').toUpperCase();
-    title('🏷 ' + (id || 'Štítek'));
-    if (skryto()) return pripravuje('🏷 ' + id);
+    title('🏷 ' + (id || 'Štítek'));                  // reading our QR works for everyone (Jan 2026-12-03); actions by role below
     box().innerHTML = css + '<div class="card"><div class="s">Načítám…</div></div>';
     let r; try { r = await api('appka/najdi?q=' + encodeURIComponent(id)); }
     catch (e) { box().innerHTML = css + `<div class="card"><div class="h">${esc(id)}</div><div class="s">${esc(e.message)}</div></div>`; return; }
@@ -310,15 +309,17 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
       <div class="s">📍 ${esc(r.misto || '—')}</div>
       ${r.polozky.map(p => `<div class="it" style="cursor:default"><b>${esc(p.nazev)}</b> <span class="s">${esc(p.kod)} · ${esc(SKL[p.sklad] || p.sklad)}</span>
         <div class="s">${p.sarze ? 'šarže ' + esc(p.sarze) : 'bez šarže'}${p.dmt ? ' · DMT ' + fd(p.dmt) : ''}</div></div>`).join('')}
-      <div class="row2" style="margin-top:8px"><button class="big b-h" id="py-ul">📍 Uložit na místo</button></div>
-      <div class="row2" style="margin-top:8px"><button class="big b-l" id="py-od">💔 Odepsat</button><button class="big b-z" id="py-sk">🧺 Dofasy</button></div></div>`;
-    $('#py-ul').onclick = () => { if (!UL.includes(r.jednotka)) UL.push(r.jednotka); location.hash = '#/ulozit'; };
-    $('#py-od').onclick = () => { PRE = r.jednotka; location.hash = '#/odpis'; };
-    $('#py-sk').onclick = () => { location.href = '/dofasy.html'; };
+      ${smiUlozit() && !skryto() ? '<div class="row2" style="margin-top:8px"><button class="big b-h" id="py-ul">📍 Uložit na místo</button></div>' : ''}
+      ${!skryto() || smiDofasy() ? `<div class="row2" style="margin-top:8px">${!skryto() ? '<button class="big b-l" id="py-od">💔 Odepsat</button>' : ''}${smiDofasy() ? '<button class="big b-z" id="py-sk">🧺 Dofasy</button>' : ''}</div>` : ''}</div>`;
+    const on = (sel, f) => { const b = $(sel); if (b) b.onclick = f; };
+    on('#py-ul', () => { if (!UL.includes(r.jednotka)) UL.push(r.jednotka); location.hash = '#/ulozit'; });
+    on('#py-od', () => { PRE = r.jednotka; location.hash = '#/odpis'; });
+    on('#py-sk', () => { location.href = '/dofasy.html'; });
   }
 
   // ───────────── 📍 ULOŽIT NA MÍSTO — after goods-in: label on each sack, then scan sacks + scan the shelf (Jan 2026-12-03)
   let UL = [], MISTA_C = null;
+  const smiDofasy = () => ['admin', 'vedeni'].includes(role());       // Jan 2026-12-03: dofasy jen vedení
   const smiUlozit = () => ['admin', 'plny', 'vedeni', 'sklad', 'balirna_vedouci', 'darkovna_vedouci', 'doprava'].includes(role());
   async function drawUlozit() {
     title('📍 Uložit na místo');
@@ -381,9 +382,18 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
 
   const reg = () => {
     if (!window.APPKA) return false;
-    const routes = {inventura: drawInventura, dochazi: drawDochazi, odpis: drawOdpis, pytel: drawPytel, stavobj: drawStav, ulozit: drawUlozit};
+    // 📷 Načíst QR — everyone: our label on a sack / crate -> what it is, lot, DMT, place (Jan 2026-12-03)
+    const drawQr = () => { title('📷 Načíst QR'); box().innerHTML = css + `<div class="card"><div class="h">Načti náš štítek na pytli / bedně</div>
+      <div class="row2" style="margin-top:6px"><button class="big b-h" id="qr-go">📷 Spustit kameru</button></div>
+      <div class="row2"><input type="text" id="qr-q" placeholder="nebo napiš P000123" autocomplete="off" enterkeyhint="go"></div></div>`;
+      const otevri = j => { location.hash = '#/pytel/' + j; };
+      $('#qr-go').onclick = () => camScan(otevri);
+      $('#qr-q').onkeydown = e => { const m = e.key === 'Enter' && e.target.value.toUpperCase().match(/[BP]\d{6}/); if (m) { e.preventDefault(); otevri(m[0]); } };
+      camScan(otevri); };
+    const routes = {inventura: drawInventura, dochazi: drawDochazi, odpis: drawOdpis, pytel: drawPytel, stavobj: drawStav, ulozit: drawUlozit, qr: drawQr};
     if (window.APPKA.add) window.APPKA.add({routes,
-      more: it => (smiStav() ? it('stavobj', '🔎', 'Stav objednávky', 'číslo objednávky → na co čeká, co dál') : '') +
+      more: it => it('qr', '📷', 'Načíst QR', 'štítek na pytli / bedně → co to je, šarže, DMT, kde leží') +
+        (smiStav() ? it('stavobj', '🔎', 'Stav objednávky', 'číslo objednávky → na co čeká, co dál') : '') +
         (smiUlozit() && !skryto() ? it('ulozit', '📍', 'Uložit na místo', 'pípni pytle z příjmu → pípni regál') : ''),
       home: b => (smiStav() ? b('stavobj', '🔎 Stav objednávky') : '') + (smiUlozit() && !skryto() ? b('ulozit', '📍 Uložit na místo') : '')});
     else Object.assign(window.APPKA.routes, routes);
