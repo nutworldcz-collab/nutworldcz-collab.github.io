@@ -198,9 +198,11 @@ details summary { cursor: pointer; }
   <div class="panel" id="p-vychystat" hidden>
     <div id="vy-seznam">
       <div class="row"><div class="f"><label>Objednávka</label><input id="vy-q" class="scan" placeholder="pípni číslo objednávky"></div>
-        <div class="f"><label>Zobrazit</label><select id="vy-f"><option value="pripravene">zaplacené / dobírka</option><option value="vse">všechny otevřené</option><option value="hotove">vychystané</option></select></div>
+        <div class="f"><label>Zobrazit</label><select id="vy-f"><option value="komplet">✅ lze vychystat celé</option><option value="ceka">⏳ čeká na výrobu / dárkovnu</option><option value="pripravene">zaplacené / dobírka (vše)</option><option value="vse">všechny otevřené</option><option value="hotove">vychystané</option></select></div>
         <span class="muted" id="vy-cas"></span></div>
-      <div class="row" id="vy-vlna-row"><button class="btn lite" id="vy-20">☑ Vybrat 20 nejstarších zaplacených</button>
+      <div id="vy-souhrn"></div>
+      <div id="vy-chybi"></div>
+      <div class="row" id="vy-vlna-row"><button class="btn lite" id="vy-20">☑ Vybrat 20 nejstarších kompletních</button>
         <button class="btn amber" id="vy-vlna" disabled>🌊 Hromadně vychystat vybrané (0)</button>
         <span class="muted">Hromadně = jedna cesta regály pro víc objednávek, každá do své přihrádky / přepravky.</span></div>
       <div id="vy-list"></div>
@@ -575,22 +577,45 @@ details summary { cursor: pointer; }
   };
 
   // ---------- VYCHYSTAT
-  let OBJ = [], AKT = null, VL = null;
+  let OBJ = [], AKT = null, VL = null, PRIP = {}, CHV = [];
+  const KDE = { balirna: '🏭 balírna', darkovna: '🎁 dárkovna', nevime: '❔ bez receptu' };
+  const pripChip = o => { if (o.vychystano) return ''; const p = PRIP[o.klic]; if (!p) return '';
+    if (p.stav === 'komplet') return '<span class="chip green">✅ komplet — lze vychystat</span>';
+    const kde = [...new Set(p.chybi.map(x => x.kde))].map(k => KDE[k] || k).join(' + ');
+    return `<span class="chip amb" title="${esc(p.chybi.map(x => x.kod + ' ×' + x.ks).join(', '))}">⏳ ${p.pol_ok}/${p.pol} pol. · čeká na ${kde}</span>`; };
+  function kresliChybi() {
+    $('vy-chybi').innerHTML = CHV.length ? `<div class="msg err" id="chybi"><b>❌ Při vychystání chybělo (${CHV.length})</b> — systém říká, že je to skladem, v regálu to není. Najdi / dovyrob / odepiš a označ:
+      ${CHV.map(z => `<div class="row" style="margin-top:6px;align-items:center"><span><b>${esc(z.nazev || z.kod)}</b> <span class="kod">${esc(z.kod)}</span> ×${fmt(z.ks, 0)}${z.misto ? ' · 📍 ' + esc(z.misto) : ''} · ${esc(z.kdo)} ${esc((z.cas || '').slice(5, 16).replace('T', ' '))}${z.objednavky.length ? ' · obj. ' + z.objednavky.map(esc).join(', ') : ''}${z.pozn ? ' · <i>' + esc(z.pozn) + '</i>' : ''}</span>
+        <select data-chv="${esc(z.id)}"><option value="">vyřešit…</option><option value="nalezeno">nalezeno jinde</option><option value="dovyrobeno">dovyrobeno</option><option value="odepsano">odepsáno (inventura)</option><option value="jine">jinak</option></select></div>`).join('')}</div>` : '';
+  }
+  $('vy-chybi').addEventListener('change', async e => { const sel = e.target.closest('[data-chv]'); if (!sel || !sel.value) return;
+    try { await post('vychystani/vyreseno', { id: sel.dataset.chv, jak: sel.value }); LOAD.vychystat(); } catch (er) { alert(er.message); sel.value = ''; } });
+  async function hlasChybi(kod, ks, obj, misto) {
+    const n = prompt(`❌ Kolik kusů ${kod} v regálu chybí?`, ks); if (n === null) return false;
+    const pozn = prompt('Poznámka (nepovinné — např. „bedna prázdná“):', '') ?? '';
+    try { await post('vychystani/chybi', { kod, ks: +String(n).replace(',', '.'), objednavky: obj, misto, pozn }); beep(true); return true; }
+    catch (e) { alert(e.message); return false; }
+  }
   const VYB = new Set();
   LOAD.vychystat = async () => {
     $('vy-list').innerHTML = '<p class="muted">Načítám objednávky…</p>';
-    try { const d = await get('objednavky'); OBJ = d.objednavky; $('vy-cas').textContent = d.cas ? 'Stav z e-shopu: ' + new Date(d.cas).toLocaleString('cs-CZ') : 'Objednávky se poprvé načítají…'; }
+    try { const d = await get('objednavky'); OBJ = d.objednavky; PRIP = d.pripravenost || {}; CHV = d.chybi_vych || []; $('vy-cas').textContent = d.cas ? 'Stav z e-shopu: ' + new Date(d.cas).toLocaleString('cs-CZ') : 'Objednávky se poprvé načítají…'; }
     catch (e) { msg('vy-list', 'err', esc(e.message)); return; }
     kresliObj();
   };
   function kresliObj() {
     const f = $('vy-f').value, q = $('vy-q').value.trim();
-    let L = OBJ.filter(o => f === 'hotove' ? o.vychystano : !o.vychystano && (f === 'vse' || o.zaplaceno || o.dobirka));
+    const ok = o => (PRIP[o.klic] || {}).stav === 'komplet';
+    let L = OBJ.filter(o => f === 'hotove' ? o.vychystano : !o.vychystano && (f === 'vse' || (f === 'komplet' ? ok(o) && (o.zaplaceno || o.dobirka) : f === 'ceka' ? !ok(o) : o.zaplaceno || o.dobirka)));
+    const otv = OBJ.filter(o => !o.vychystano && (o.zaplaceno || o.dobirka)), nk = otv.filter(ok).length, nc = otv.length - nk;
+    const nb = otv.filter(o => !ok(o) && (PRIP[o.klic]?.chybi || []).some(x => x.kde === 'balirna')).length, nd = otv.filter(o => !ok(o) && (PRIP[o.klic]?.chybi || []).some(x => x.kde === 'darkovna')).length;
+    $('vy-souhrn').innerHTML = `<div class="row" style="gap:8px;margin:4px 0 8px"><span class="chip green" style="font-size:15px">✅ lze vychystat celé: <b>${nk}</b></span><span class="chip amb" style="font-size:15px">⏳ čeká: <b>${nc}</b> (balírna ${nb} · dárkovna ${nd})</span><span class="muted">zaplacené / dobírka · nejstarší mají zboží přednost</span></div>`;
+    kresliChybi();
     if (q) L = L.filter(o => o.cislo.includes(q));
     $('vy-list').innerHTML = L.slice(0, 200).map(o => {
       const ks = Object.values(o.polozky).reduce((a, b) => a + b, 0);
       return `<div class="ord" data-k="${esc(o.klic)}"><div>${o.vychystano ? '' : `<input type="checkbox" class="vy-ch" data-k="${esc(o.klic)}" ${VYB.has(o.klic) ? 'checked' : ''} style="width:20px;height:20px;vertical-align:middle;margin-right:6px">`}<b style="font-size:16px">${esc(o.cislo)}</b> <span class="chip">${o.zeme}</span>
-        ${o.zaplaceno ? '<span class="chip green">zaplaceno</span>' : o.dobirka ? '<span class="chip amb">dobírka</span>' : '<span class="chip red">nezaplaceno</span>'}
+        ${o.zaplaceno ? '<span class="chip green">zaplaceno</span>' : o.dobirka ? '<span class="chip amb">dobírka</span>' : '<span class="chip red">nezaplaceno</span>'} ${pripChip(o)}
         <div class="muted">${esc(o.vytvoreno.replace('T', ' '))} · ${esc(o.doprava)} · ${esc(o.stav)}</div></div>
         <div style="text-align:right"><b>${Object.keys(o.polozky).length}</b> pol. / ${fmt(ks, 0)} ks${o.vychystano ? '<br><span class="chip green">✓ ' + esc(o.vychystano.doklad) + '</span>' + (o.vychystano.zabaleno ? ' <span class="chip green">📮 zabaleno</span>' : '') : ''}</div></div>`;
     }).join('') || '<p class="muted">Žádné objednávky.</p>';
@@ -604,12 +629,12 @@ details summary { cursor: pointer; }
     const d = e.target.closest('.ord'); if (d) otevriObj(OBJ.find(o => o.klic === d.dataset.k));
   });
   $('vy-20').onclick = () => {
-    VYB.clear(); OBJ.filter(o => !o.vychystano && (o.zaplaceno || o.dobirka)).slice(0, 20).forEach(o => VYB.add(o.klic)); $('vy-f').value = 'pripravene'; kresliObj();
+    VYB.clear(); OBJ.filter(o => !o.vychystano && (o.zaplaceno || o.dobirka) && (PRIP[o.klic] || {}).stav === 'komplet').slice(0, 20).forEach(o => VYB.add(o.klic)); $('vy-f').value = 'komplet'; kresliObj();
   };
   $('vy-vlna').onclick = otevriVlnu;
   async function otevriObj(o) {
     let nv; try { nv = await get('vychystat?obj=' + encodeURIComponent(o.klic)); } catch (e) { msg('vy-list', 'err', esc(e.message)); return; }
-    AKT = { o, nv: nv.radky, mam: Object.fromEntries(Object.keys(o.polozky).map(k => [k, 0])) };
+    VL = null; AKT = { o, nv: nv.radky, mam: Object.fromEntries(Object.keys(o.polozky).map(k => [k, 0])) };
     $('vy-seznam').hidden = true; $('vy-detail').hidden = false; kresliPick();
   }
   function kresliPick() {
@@ -627,7 +652,7 @@ details summary { cursor: pointer; }
         const kdeHtml = w.map(x => x.chybi ? '<span class="chip red">není vyrobeno</span>' : `${mTag(x.misto)} ${jTag(x.jednotka)}${x.mimo ? ' <span class="chip amb">není v exp. skladu</span>' : ''} <span class="muted">${fmt(x.ks, 0)}×</span>${x.dmt ? ` <span class="${dmtCls(x.dmt)}" title="šarže ${esc(x.sarze || '')}">DMT ${fdate(x.dmt)}</span>` : ''}`).join('<br>');
         return `<tr data-k="${esc(k)}" class="${AKT.mam[k] >= q ? 'hotovo' : ''}"><td>${kdeHtml}</td><td><span class="kod">${esc(k)}</span></td><td>${esc(o.nazvy?.[k] || k)}</td>
         <td class="num big">${fmt(q, 0)}</td><td class="num big ${AKT.mam[k] >= q ? 'plus' : ''}">${AKT.mam[k]}</td>
-        <td style="white-space:nowrap"><button class="btn lite" data-d="-1">−</button> <button class="btn lite" data-d="1">+</button></td></tr>`; }).join('') + '</tbody></table></div>';
+        <td style="white-space:nowrap"><button class="btn lite" data-d="-1">−</button> <button class="btn lite" data-d="1">+</button>${AKT.mam[k] < q ? ` <button class="btn lite" data-chy="${esc(k)}" title="V regálu není">❌ Chybí</button>` : ''}</td></tr>`; }).join('') + '</tbody></table></div>';
     const s = $('pk-scan'); if (matchMedia('(min-width: 700px)').matches) s.focus();
     s.addEventListener('keydown', e => {
       if (e.key !== 'Enter') return; e.preventDefault();
@@ -640,7 +665,15 @@ details summary { cursor: pointer; }
     $('pk-zpet').onclick = () => { $('vy-detail').hidden = true; $('vy-seznam').hidden = false; kresliObj(); };
     $('pk-ulozit').onclick = ulozVydej;
   }
-  $('vy-detail').addEventListener('click', e => {
+  $('vy-detail').addEventListener('click', async e => {
+    const c = e.target.closest('button[data-chy]');
+    if (c) { const k = c.dataset.chy;
+      if (VL) { const miss = potrebaVlny(k) - mamVlny(k), x = VL.nv.find(y => y.kod === k && !y.chybi);
+        if (await hlasChybi(k, miss, VL.slot.filter(s => (s.o.polozky[k] || 0) > (s.mam[k] || 0)).map(s => s.o.cislo), x ? x.misto : ''))
+          { VL.posl = `<div class="msg warn">❌ ${esc(k)} nahlášeno jako chybějící — vedoucí ví. Ulož vlnu bez toho; dotčené objednávky zůstanou nevychystané.</div>`; kresliVlnu(); } }
+      else { const x = AKT.nv.find(y => y.kod === k && !y.chybi);
+        if (await hlasChybi(k, AKT.o.polozky[k] - AKT.mam[k], [AKT.o.cislo], x ? x.misto : '')) $('pk-msg').innerHTML = `<div class="msg warn">❌ ${esc(k)} nahlášeno — vedoucí ví. Objednávku zatím neukládej, nebo ulož jen napípané.</div>`; }
+      return; }
     const b = e.target.closest('button[data-d]'); if (!b) return;
     const k = b.closest('tr').dataset.k; AKT.mam[k] = Math.max(0, Math.min(AKT.o.polozky[k], AKT.mam[k] + +b.dataset.d)); kresliPick();
   });
@@ -680,7 +713,7 @@ details summary { cursor: pointer; }
       ${VL.chybi.length ? '<div class="msg err">⚠️ ' + VL.chybi.map(esc).join('<br>⚠️ ') + '</div>' : ''}
       <div class="tbl"><table class="pick"><thead><tr><th>Kde</th><th>Kód</th><th>Výrobek</th><th class="num">Celkem</th><th class="num">Napípáno</th><th>Do přihrádek</th></tr></thead><tbody>` +
       kody.map(k => `<tr class="${mamVlny(k) >= potrebaVlny(k) ? 'hotovo' : ''}"><td>${kde(k)}</td><td><span class="kod">${esc(k)}</span></td><td>${esc(nazev(k))}</td>
-        <td class="num big">${fmt(potrebaVlny(k), 0)}</td><td class="num big">${mamVlny(k)}</td><td>${rozd(k)}</td></tr>`).join('') + `</tbody></table></div>
+        <td class="num big">${fmt(potrebaVlny(k), 0)}</td><td class="num big">${mamVlny(k)}</td><td>${rozd(k)}${mamVlny(k) < potrebaVlny(k) ? ` <button class="btn lite" data-chy="${esc(k)}">❌ Chybí</button>` : ''}</td></tr>`).join('') + `</tbody></table></div>
       <h2>Přihrádky</h2><div class="tiles">` + VL.slot.map(s => { const pk = Object.entries(s.o.polozky), ok = pk.every(([k, q]) => (s.mam[k] || 0) >= q);
         return `<div class="tile ${ok ? 'on' : ''}" style="cursor:default"><div class="n">P${s.n}</div><div class="t">${esc(s.o.cislo)} ${s.o.zeme}</div>
         <div class="s">${pk.reduce((a, [k]) => a + (s.mam[k] || 0), 0)}/${fmt(pk.reduce((a, [, q]) => a + q, 0), 0)} ks${ok ? ' ✓' : ''}</div></div>`; }).join('') +
@@ -1014,6 +1047,7 @@ details summary { cursor: pointer; }
   if (QP.get('kod')) { filtrSklad = 'HOTOVE'; KOD_PRESNE = QP.get('kod'); $('q-prehled').value = KOD_PRESNE; }
   nactiPrehled();
   if (/^#dofas/.test(location.hash)) otevri('dofas');
+  if (/^#(chybi|vychystat)/.test(location.hash)) otevri('vychystat');
   window.addEventListener('hashchange', () => { const h = location.hash.match(/dofas=(DF\d+)/); if (h) { otevri('dofas'); otevriDf(h[1]); } });
 })();
 </script>
