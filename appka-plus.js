@@ -286,7 +286,8 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
   }
 
   // sklad-appka.js (documents-e5): inventura / odpis / dochází obal — tiles only for Jan until NW_SKLAD_APPKA_VSEM
-  const sk = () => !!(A.routes && A.routes.inventura) && (A.role() === 'admin' || window.NW_SKLAD_APPKA_VSEM === true);
+  // Jan 2026-12-03: the skladník tries it out in December (trial data) -> role sklad sees it too
+  const sk = () => !!(A.routes && A.routes.inventura) && (A.role() === 'admin' || A.role() === 'sklad' || window.NW_SKLAD_APPKA_VSEM === true);
 
   A.add({
     prep,
