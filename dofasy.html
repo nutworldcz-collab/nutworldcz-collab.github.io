@@ -133,9 +133,9 @@ input[type=number] { font-size: 18px; padding: 8px; width: 110px; border: 2px so
     const dnes = new Date().toISOString().slice(0, 10);
     const otev = Q.filter(p => p.stav === 'ceka' || p.stav === 'castecne').reverse();     // oldest first
     const A = otev.filter(p => !p.bere), B = otev.filter(p => p.bere),
-          C = Q.filter(p => p.stav === 'vydano' && ((p.vydal || {}).cas || p.cas).slice(0, 10) === dnes);
+          C = Q.filter(p => (p.stav === 'vydano' || p.stav === 'nelze') && ((p.vydal || {}).cas || p.cas).slice(0, 10) === dnes);
     const karta = p => `<div class="card${p.bere && p.bere.kdo === JA ? ' moje' : ''}" data-id="${esc(p.id)}">
-        <div class="t">${esc(p.id)} <span class="chip">${TYP(p)}</span> ${p.stav === 'castecne' ? '<span class="chip amb">částečně</span>' : ''}</div>
+        <div class="t">${esc(p.id)} <span class="chip">${TYP(p)}</span> ${p.stav === 'castecne' ? '<span class="chip amb">částečně</span>' : ''}${Object.keys(p.chybi || {}).length ? `<span class="chip red">🚫 ${Object.keys(p.chybi).length} není skladem</span>` : ''}</div>
         <div class="big">${kdo(p)} → ${esc(ZONY[p.kam] || p.kam)}</div>
         <div class="s">${p.typ === 'obaly' ? '' : `<b>${fmt(sumKg(p.stav === 'vydano' ? p.vydano_kg : p.zbyva), 1)} kg</b> · ${Object.keys(p.stav === 'vydano' ? p.vydano_kg : p.zbyva).length} surovin · `}${ft(p.cas)}${p.titulek ? ' · ' + esc(p.titulek) : ''}</div>
         ${p.pozn ? `<div class="s"><i>${esc(p.pozn)}</i></div>` : ''}
@@ -180,13 +180,15 @@ input[type=number] { font-size: 18px; padding: 8px; width: 110px; border: 2px so
         <input id="d-scan" class="scanin" placeholder="…nebo čtečkou / ručně: P000045 + Enter" autocomplete="off" autocapitalize="characters">
         <input id="d-foto" type="file" accept="image/*" capture="environment" hidden>` : ''}
       ${Object.entries(p.chce || {}).map(([k, kg]) => {
-        const r = R.find(x => x.kod === k), zb = (p.zbyva || {})[k] || 0, hotovo = !(zb > 1e-6);
+        const r = R.find(x => x.kod === k), zb = (p.zbyva || {})[k] || 0, ne = (p.chybi || {})[k], hotovo = !ne && !(zb > 1e-6);
         const moje = (r ? r.pytle : []).concat(Object.values(EXTRA).filter(x => x.kod === k && !(r && r.pytle.some(y => y.jednotka === x.jednotka))));
         const tick = moje.filter(x => TICK.has(x.jednotka)).reduce((a, x) => a + x.kg, 0);
         return `<div class="sur${hotovo ? ' done' : ''}"><div class="h"><span class="kod">${esc(k)}</span> <b>${esc((p.nazvy || {})[k] || '')}</b>
-          <span class="kg">${hotovo ? '✓ vydáno' : `${fmt(zb)} kg${tick ? ` <span class="chip green">✅ ${fmt(tick)} kg</span>` : ''}`}</span></div>
+          <span class="kg">${ne ? `<span class="chip red">🚫 není skladem</span>` : hotovo ? '✓ vydáno' : `${fmt(zb)} kg${tick ? ` <span class="chip green">✅ ${fmt(tick)} kg</span>` : ''}`}</span></div>
           ${(p.vydano_kg || {})[k] ? `<div class="muted">už vydáno ${fmt(p.vydano_kg[k])} kg z ${fmt(kg)}</div>` : ''}
-          ${ot && !hotovo ? (moje.length ? `<div class="pytle">${moje.map(pytelHtml).join('')}</div>` : '') + (r && r.chybi ? `<div class="msg err" style="margin:8px 0 0">Ve skladu chybí ${fmt(r.chybi)} kg</div>` : '') : ''}</div>`;
+          ${ne ? `<div class="muted">nahlásil(a) ${esc(ne.kdo)} ${ft(ne.cas)} · ${fmt(ne.kg)} kg nevydáno${ne.pozn ? ' · <i>' + esc(ne.pozn) + '</i>' : ''} — ví o tom ${esc(p.zadal)} i nákup</div>` : ''}
+          ${ot && !hotovo && !ne ? (moje.length ? `<div class="pytle">${moje.map(pytelHtml).join('')}</div>` : '') + (r && r.chybi ? `<div class="msg err" style="margin:8px 0 0">Ve skladu chybí ${fmt(r.chybi)} kg</div>` : '')
+            + `<button class="btn lite" data-chybi="${esc(k)}" style="margin-top:8px">🚫 Není skladem</button>` : ''}</div>`;
       }).join('')}
       ${Object.keys(p.chce_obaly || {}).length ? `<div class="sur"><div class="h"><b>📦 Obaly</b></div>${Object.entries(p.chce_obaly).map(([k, n]) => {
         const zb = (p.zbyva_obaly || {})[k] || 0, o = (p.radky_obaly || []).find(x => x.kod === k);
@@ -212,7 +214,19 @@ input[type=number] { font-size: 18px; padding: 8px; width: 110px; border: 2px so
     }
     $('d-x').onclick = zavri;
   }
-  $('det').addEventListener('click', e => { const t = e.target.closest('.pytel[data-j]'); if (!t || !otevreny()) return;
+  $('det').addEventListener('click', async e => {
+    const ch = e.target.closest('[data-chybi]');
+    if (ch && otevreny()) {
+      const k = ch.dataset.chybi, naz = (DET.nazvy || {})[k] || k;
+      const pozn = prompt(`🚫 ${naz} — ve skladu není?\nBalírna i nákup dostanou upozornění. Poznámka (nepovinné, např. „pytel prázdný“, „dorazí zítra“):`, '');
+      if (pozn === null) return;
+      try { const r = await post('dofas/chybi', { id: DET.id, kod: k, pozn }); beep(true); const id = DET.id;
+        if (r.pozadavek.stav === 'vydano' || r.pozadavek.stav === 'nelze') { zavri(); $('top').innerHTML = `<div class="msg ok">Dofas ${esc(id)} uzavřen — co není skladem, je nahlášené.</div>`; }
+        else otevri(id, `<div class="msg ok">🚫 ${esc(naz)} nahlášeno jako „není skladem“. Zbytek dofasu dál čeká.</div>`);
+      } catch (er) { beep(false); kresli(`<div class="msg err">${esc(er.message)}</div>`); }
+      return;
+    }
+    const t = e.target.closest('.pytel[data-j]'); if (!t || !otevreny()) return;
     const j = t.dataset.j; TICK.has(j) ? TICK.delete(j) : TICK.add(j); beep(true); uloz(); kresli(); });
   function zavri() { DET = null; $('det').hidden = true; document.body.style.overflow = ''; document.body.classList.remove('det-open'); $('bar') && $('bar').remove(); history.replaceState(null, '', location.pathname); board(); }
   let UT;
