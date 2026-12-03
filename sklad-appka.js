@@ -59,11 +59,12 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
   }
 
   // 📷 live camera QR (like the phone camera: many frames/s, centre crop in full resolution) -> onCode('P000123')
-  function camScan(onCode) {
+  function camScan(onCode, match, nadpis) {
+    match = match || (t => { const m = t.toUpperCase().match(/[BP]\d{6}/); return m && m[0]; });
     const s = document.createElement('div');
     s.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:16px';
     s.innerHTML = `<div style="background:#fff;border-radius:16px;padding:14px;width:100%;max-width:420px;text-align:center;color:#3a2a1c">
-      <b>📷 Namiř na náš štítek</b>
+      <b>${nadpis || '📷 Namiř na náš štítek'}</b>
       <div style="position:relative;border-radius:12px;overflow:hidden;background:#222;aspect-ratio:1/1;margin-top:8px">
         <video playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
         <div style="position:absolute;inset:22%;border:3px solid #f7ab31;border-radius:12px"></div></div>
@@ -85,8 +86,8 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
           const k = [0.5, 0.75, 1][n++ % 3], cw = m * k, sx = (W - cw) / 2, sy = (H - cw) / 2, sz = Math.min(640, cw);
           cv.width = cv.height = Math.round(sz); cx.drawImage(v, sx, sy, cw, cw, 0, 0, cv.width, cv.height);
           const r = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, {inversionAttempts: 'dontInvert'});
-          const mm = r && r.data && r.data.toUpperCase().match(/[BP]\d{6}/);
-          if (mm) { if (navigator.vibrate) navigator.vibrate(60); stop(); onCode(mm[0]); return; }
+          const mm = r && r.data && match(r.data);
+          if (mm) { if (navigator.vibrate) navigator.vibrate(60); stop(); onCode(mm); return; }
         }
         raf = requestAnimationFrame(tick); };
       tick();
@@ -309,9 +310,57 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
       <div class="s">📍 ${esc(r.misto || '—')}</div>
       ${r.polozky.map(p => `<div class="it" style="cursor:default"><b>${esc(p.nazev)}</b> <span class="s">${esc(p.kod)} · ${esc(SKL[p.sklad] || p.sklad)}</span>
         <div class="s">${p.sarze ? 'šarže ' + esc(p.sarze) : 'bez šarže'}${p.dmt ? ' · DMT ' + fd(p.dmt) : ''}</div></div>`).join('')}
+      <div class="row2" style="margin-top:8px"><button class="big b-h" id="py-ul">📍 Uložit na místo</button></div>
       <div class="row2" style="margin-top:8px"><button class="big b-l" id="py-od">💔 Odepsat</button><button class="big b-z" id="py-sk">🧺 Dofasy</button></div></div>`;
+    $('#py-ul').onclick = () => { if (!UL.includes(r.jednotka)) UL.push(r.jednotka); location.hash = '#/ulozit'; };
     $('#py-od').onclick = () => { PRE = r.jednotka; location.hash = '#/odpis'; };
     $('#py-sk').onclick = () => { location.href = '/dofasy.html'; };
+  }
+
+  // ───────────── 📍 ULOŽIT NA MÍSTO — after goods-in: label on each sack, then scan sacks + scan the shelf (Jan 2026-12-03)
+  let UL = [], MISTA_C = null;
+  const smiUlozit = () => ['admin', 'plny', 'vedeni', 'sklad', 'balirna_vedouci', 'darkovna_vedouci', 'doprava'].includes(role());
+  async function drawUlozit() {
+    title('📍 Uložit na místo');
+    if (skryto()) return pripravuje('📍 Uložit na místo');
+    if (!MISTA_C) { try { MISTA_C = (await api('mista')).mista || []; } catch (e) { MISTA_C = []; } }
+    const info = {};
+    const kresli = async () => {
+      box().innerHTML = css + `<div class="card"><div class="h">1. Pípni pytle / bedny</div>
+        <div class="s">Kolik chceš — kamera se po každém pytli otevře znovu, ukonči tlačítkem Zavřít.</div>
+        <div class="row2" style="margin-top:6px"><button class="big b-h" id="ul-cam">📷 Pípnout pytel</button></div>
+        <div class="row2"><input type="text" id="ul-q" placeholder="nebo napiš P000123" autocomplete="off" enterkeyhint="done"></div>
+        <div id="ul-list">${UL.length ? UL.map(j => `<div class="it" style="cursor:default;display:flex;justify-content:space-between;gap:8px"><span><b>${esc(j)}</b> <span class="s" data-inf="${esc(j)}">${esc(info[j] || '…')}</span></span><button class="big b-l" data-del="${esc(j)}" style="flex:0 0 44px;padding:4px">✕</button></div>`).join('') : '<div class="s" style="margin-top:6px">Zatím nic.</div>'}</div></div>
+        <div class="card"><div class="h">2. Pípni místo (regál)</div>
+        <div class="row2" style="margin-top:6px"><button class="big b-z" id="ul-mcam" ${UL.length ? '' : 'disabled'}>📷 Pípnout regál</button></div>
+        <div class="row2"><select id="ul-sel" ${UL.length ? '' : 'disabled'}><option value="">…nebo vyber místo</option>${MISTA_C.map(m => `<option value="${esc(m.kod)}">${esc(m.kod)} · ${esc(m.nazev || '')}</option>`).join('')}</select></div>
+        <div id="ul-out"></div></div>`;
+      const pridej = j => { j = String(j || '').toUpperCase().match(/[BP]\d{6}/); if (!j) return false; j = j[0];
+        if (!UL.includes(j)) UL.push(j); return true; };
+      $('#ul-cam').onclick = () => { const dal = () => camScan(j => { pridej(j); kresli().then(dal); }, null, `📷 Pytel ${UL.length + 1} — namiř na štítek`); dal(); };
+      $('#ul-q').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); if (pridej(e.target.value)) kresli(); } };
+      box().querySelectorAll('[data-del]').forEach(b => b.onclick = () => { UL = UL.filter(x => x !== b.dataset.del); kresli(); });
+      const uloz = async kod => {
+        kod = String(kod || '').trim().toUpperCase();
+        if (!kod || !UL.length) return;
+        if (!MISTA_C.some(m => m.kod === kod)) { $('#ul-out').innerHTML = `<div class="s" style="color:#b91c1c">„${esc(kod)}“ není místo ve skladu.</div>`; return; }
+        try {
+          const r = await api('premistit', {jednotky: UL, misto: kod});
+          if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+          const n = UL.length; UL = [];
+          await kresli();
+          $('#ul-out').innerHTML = `<div class="s" style="color:#3f6b25;font-weight:700;margin-top:8px">✓ ${n} ${n === 1 ? 'pytel' : n < 5 ? 'pytle' : 'pytlů'} → 📍 ${esc(kod)}${r.doklad ? ' (doklad ' + esc(r.doklad.cislo) + ')' : ' — už tam ležely'}</div>`;
+        } catch (e) { $('#ul-out').innerHTML = `<div class="s" style="color:#b91c1c">${esc(e.message)}</div>`; }
+      };
+      $('#ul-mcam').onclick = () => camScan(uloz, t => { const k = t.trim().toUpperCase(); return MISTA_C.some(m => m.kod === k) ? k : null; }, '📷 Namiř na štítek regálu');
+      $('#ul-sel').onchange = e => uloz(e.target.value);
+      for (const j of UL) if (!info[j]) {        // show what each sack is (name + where it lies now)
+        api('appka/najdi?q=' + encodeURIComponent(j)).then(r => {
+          info[j] = (r.polozky || []).map(p => `${p.kod} ${p.nazev}`).join(', ') + (r.misto ? ` · teď 📍 ${r.misto}` : '');
+        }).catch(e => { info[j] = '⚠️ ' + e.message; }).then(() => { const el = box().querySelector(`[data-inf="${j}"]`); if (el) el.textContent = info[j]; });
+      }
+    };
+    await kresli();
   }
 
   // ───────────── 🔎 STAV OBJEDNÁVKY — quick field in the app, the page itself is stav-objednavky.html (opens inside the app)
@@ -332,10 +381,11 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
 
   const reg = () => {
     if (!window.APPKA) return false;
-    const routes = {inventura: drawInventura, dochazi: drawDochazi, odpis: drawOdpis, pytel: drawPytel, stavobj: drawStav};
+    const routes = {inventura: drawInventura, dochazi: drawDochazi, odpis: drawOdpis, pytel: drawPytel, stavobj: drawStav, ulozit: drawUlozit};
     if (window.APPKA.add) window.APPKA.add({routes,
-      more: it => smiStav() ? it('stavobj', '🔎', 'Stav objednávky', 'číslo objednávky → na co čeká, co dál') : '',
-      home: b => smiStav() ? b('stavobj', '🔎 Stav objednávky') : ''});
+      more: it => (smiStav() ? it('stavobj', '🔎', 'Stav objednávky', 'číslo objednávky → na co čeká, co dál') : '') +
+        (smiUlozit() && !skryto() ? it('ulozit', '📍', 'Uložit na místo', 'pípni pytle z příjmu → pípni regál') : ''),
+      home: b => (smiStav() ? b('stavobj', '🔎 Stav objednávky') : '') + (smiUlozit() && !skryto() ? b('ulozit', '📍 Uložit na místo') : '')});
     else Object.assign(window.APPKA.routes, routes);
     return true;
   };

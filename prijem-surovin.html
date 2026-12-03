@@ -485,7 +485,7 @@ td.td-del { width: 32px; }
         const j = await r.json();
         if (!r.ok) throw new Error(j.chyba || r.status);
         msgs.push('✓ Archiv uložen');
-        if (j.sklad) msgs.push(skladMsg(j.sklad));
+        if (j.sklad) msgs.push(window.skladMsg ? window.skladMsg(j.sklad, j.id) : '✓ Sklad');
       } catch(e) {
         msgs.push(`✗ Archiv: ${e.message}`);
         alert('❌ Archiv se neuložil:\n\n' + e.message);
@@ -502,13 +502,33 @@ td.td-del { width: 32px; }
 /* ── Příjem fotkou: photo -> nw_prijem.py reads it -> warehouse checks -> archive (server) + Trello card ── */
 (function () {
   // goods-in -> sacks in the warehouse + our QR label on each (Jan 2026-12-03)
-  function skladMsg(k) {
+  // labels are printed only on the skladník's button (Jan 2026-12-03: no 225 labels nobody wanted)
+  function skladMsg(k, eid) {
     if (!k || k.chyba) return '✗ Sklad: ' + esc((k || {}).chyba || 'nenaskladněno');
     if (!k.pytlu) return '✓ Sklad: nic k naskladnění (jen obaly)';
     const t = k.tisk || {};
     return `✓ Sklad: ${k.pytlu} ${k.pytlu === 1 ? 'pytel' : k.pytlu < 5 ? 'pytle' : 'pytlů'} (${esc(k.doklad || '')})` +
-      (t.stitku ? ` · 🖨 ${t.stitku} štítků → ${esc(t.tiskarna || 'tiskárna')} — nalep na každý pytel` : t.chyba ? ' · ✗ tisk štítků: ' + esc(t.chyba) : '');
+      (t.stitku ? ` · 🖨 ${t.stitku} štítků → ${esc(t.tiskarna || 'tiskárna')} — nalep na každý pytel` : t.chyba ? ' · ✗ tisk štítků: ' + esc(t.chyba) :
+       eid ? ` <button type="button" class="btn-stitky" data-stitky="${esc(eid)}" data-n="${k.pytlu}" style="margin-left:6px;padding:6px 12px;border-radius:8px;border:none;background:#83502e;color:#fff;font-weight:700;cursor:pointer">🖨 Vytisknout štítky na pytle (${k.pytlu} ks)</button>` : '');
   }
+  window.skladMsg = skladMsg;
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-stitky]');
+    if (!b) return;
+    if (+b.dataset.n > 30 && !confirm(`Vytisknout ${b.dataset.n} štítků na skladové tiskárně?`)) return;
+    b.disabled = true; b.textContent = '⏳ Posílám…';
+    try {
+      const r = await fetch('/api/prijem/stitky', { method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: b.dataset.stitky }) });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.chyba || r.status);
+      const t = (j.sklad || {}).tisk || {};
+      if (!t.stitku) throw new Error(t.chyba || (j.sklad || {}).chyba || 'tisk se nepodařil');
+      b.textContent = `✓ ${t.stitku} štítků → ${t.tiskarna || 'tiskárna'} — nalep na každý pytel, pak 📍 Uložit na místo v aplikaci`;
+      b.style.background = '#6fa044';
+      b.disabled = false; b.dataset.n = t.stitku;           // can be pressed again (crumpled label)
+    } catch (err) { b.disabled = false; b.textContent = '✗ ' + err.message + ' — zkusit znovu'; b.style.background = '#da1668'; }
+  });
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const NA_SERVERU = !location.hostname.endsWith('github.io');
@@ -712,7 +732,7 @@ td.td-del { width: 32px; }
         if ((o.obchodnici || []).length) msgs.push('✓ Obchodník: ' + o.obchodnici.map(esc).join(', '));
         (o.chyby || []).forEach(c => msgs.push('✗ ' + esc(c)));
       }
-      if (o.sklad) msgs.push(skladMsg(o.sklad));
+      if (o.sklad) msgs.push(skladMsg(o.sklad, j.id));
       if (j.pozor) msgs.push(`⚠️ ${j.pozor}× cena jiná než v K2 — jde do schválení cen`);
       st.className = msgs.some(m => m.startsWith('✗')) ? 'status error' : 'status success';
       st.innerHTML = msgs.join(' &nbsp;|&nbsp; ') + ' &nbsp; <a href="/archiv-prijmu.html" style="color:var(--ok);font-weight:700">📂 Archiv →</a>';
