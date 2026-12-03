@@ -485,6 +485,7 @@ td.td-del { width: 32px; }
         const j = await r.json();
         if (!r.ok) throw new Error(j.chyba || r.status);
         msgs.push('✓ Archiv uložen');
+        if (j.sklad) msgs.push(skladMsg(j.sklad));
       } catch(e) {
         msgs.push(`✗ Archiv: ${e.message}`);
         alert('❌ Archiv se neuložil:\n\n' + e.message);
@@ -500,6 +501,14 @@ td.td-del { width: 32px; }
 <script>
 /* ── Příjem fotkou: photo -> nw_prijem.py reads it -> warehouse checks -> archive (server) + Trello card ── */
 (function () {
+  // goods-in -> sacks in the warehouse + our QR label on each (Jan 2026-12-03)
+  function skladMsg(k) {
+    if (!k || k.chyba) return '✗ Sklad: ' + esc((k || {}).chyba || 'nenaskladněno');
+    if (!k.pytlu) return '✓ Sklad: nic k naskladnění (jen obaly)';
+    const t = k.tisk || {};
+    return `✓ Sklad: ${k.pytlu} ${k.pytlu === 1 ? 'pytel' : k.pytlu < 5 ? 'pytle' : 'pytlů'} (${esc(k.doklad || '')})` +
+      (t.stitku ? ` · 🖨 ${t.stitku} štítků → ${esc(t.tiskarna || 'tiskárna')} — nalep na každý pytel` : t.chyba ? ' · ✗ tisk štítků: ' + esc(t.chyba) : '');
+  }
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const NA_SERVERU = !location.hostname.endsWith('github.io');
@@ -687,6 +696,7 @@ td.td-del { width: 32px; }
         if ((o.obchodnici || []).length) msgs.push('✓ Obchodník: ' + o.obchodnici.map(esc).join(', '));
         (o.chyby || []).forEach(c => msgs.push('✗ ' + esc(c)));
       }
+      if (o.sklad) msgs.push(skladMsg(o.sklad));
       if (j.pozor) msgs.push(`⚠️ ${j.pozor}× cena jiná než v K2 — jde do schválení cen`);
       st.className = msgs.some(m => m.startsWith('✗')) ? 'status error' : 'status success';
       st.innerHTML = msgs.join(' &nbsp;|&nbsp; ') + ' &nbsp; <a href="/archiv-prijmu.html" style="color:var(--ok);font-weight:700">📂 Archiv →</a>';
