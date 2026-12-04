@@ -174,6 +174,10 @@ select.find{appearance:auto}
 .rule{padding:9px 0;border-bottom:1px solid var(--li)}.rule:last-child{border-bottom:0}
 .rule summary{cursor:pointer;color:var(--hn);font-size:14px;margin-top:4px}
 .chips{display:flex;flex-wrap:wrap;gap:6px 14px;margin:8px 0;font-size:14px}
+.rh{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:10px 0 14px}
+.rh-b{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:92px;padding:12px 8px;border:2px solid #c8976a;border-radius:14px;
+  background:#fff;color:#5c381f;font:800 16px 'Exo 2','Source Sans 3',Arial,sans-serif;cursor:pointer;box-shadow:0 2px 6px rgba(92,56,31,.08)}
+.rh-b span{font-size:30px;line-height:1}.rh-b:active{transform:scale(.97);background:#f1e6da}
 </style>
 <style>/* the floating "Zeptej se" button covered taps (Jan 2026-11-30) -> in the app it lives in the top bar (🐿️) */
 .nwa-fab{display:none!important}
@@ -400,12 +404,29 @@ function installHint() {
     Jedna ikona, otevře se rovnou bez prohlížeče. <a href="#/instalace">Jak na to →</a></div>`;
 }
 
+// big buttons at the very top of Domů = the role's main jobs (Jan 2026-12-04: skladník: dofas, příjem + archiv, odpis)
+// [page or #route, icon, label]; a page the person can't open is left out, a #route goes to the app screen
+const ROLE_HOME = {
+  sklad: [['dofasy.html|sklad.html#dofas', '🥜', 'Dofas'], ['prijem-surovin.html', '📦', 'Příjem surovin'], ['archiv-prijmu.html', '🗂️', 'Archiv příjmů'],
+          ['#odpis', '💔', 'Odpis'], ['sklad.html', '🏬', 'Sklad'], ['dmt.html', '⏳', 'DMT']],
+};
+function roleHome() {
+  const it = (ROLE_HOME[ME.role] || []).map(([t, ic, n]) => {
+    if (t.startsWith('#')) return window.APPKA && APPKA.routes && APPKA.routes[t.slice(1)] !== undefined || ON_SERVER ? {r: t.slice(1), ic, n} : null;
+    const u = t.split('|').find(x => can(x.split('#')[0]));
+    return u ? {u, ic, n} : null;
+  }).filter(Boolean);
+  if (!it.length) return '';
+  return `<div class="rh">${it.map(x => `<button class="rh-b" ${x.u ? `data-rh="${esc(x.u)}"` : `data-rr="${esc(x.r)}"`}><span>${x.ic}</span>${esc(x.n)}</button>`).join('')}</div>`;
+}
+
 function drawHome() {
   $('#titul').textContent = 'Nutworld';
   const fav = STRANKY.filter(p => p.hlavni && can(p.soubor) && !p.archiv && !p.skryto && !p.v && !navItems().includes(p.soubor)).slice(0, 8);
   $('#domu').innerHTML = `${installHint()}
     <div id="pushhint"></div>
     <div class="hello"><img src="/pwa/ikona-192.png" alt=""><div><div class="g">${esc(greeting())}</div><div class="d">${today()}${ME.role === 'admin' ? ' · <span class="tag t-z">Jednatel</span>' : ''}</div></div></div>
+    ${roleHome()}
     ${ON_SERVER ? '<div id="appka-home"></div>' : ''}
     ${ON_SERVER && ME.role !== 'brigadnik' ? '<div id="chybi"></div>' : ''}
     ${ME.role === 'admin' ? '<div id="jan"></div>' : ''}
@@ -416,6 +437,8 @@ function drawHome() {
     <h2 class="sek">Rychle otevřít</h2>${tiles(fav)}
     <button class="big b-l" onclick="go('vice')">☰ Všechny nástroje</button>`;
   bindTiles($('#domu'));
+  $('#domu').querySelectorAll('[data-rh]').forEach(b => b.onclick = () => openPage(b.dataset.rh));
+  $('#domu').querySelectorAll('[data-rr]').forEach(b => b.onclick = () => go(b.dataset.rr));
   const hx = $('#hint-x'); if (hx) hx.onclick = () => { ls.set('nw_app_hint_off', '1'); drawHome(); };
   if (ON_SERVER) {
     $('#go').onclick = ask;
