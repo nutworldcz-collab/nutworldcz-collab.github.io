@@ -9,6 +9,14 @@
     && !['localhost', '127.0.0.1'].includes(location.hostname);
   const PAGE = (location.pathname.replace(/^\//, '') || 'index.html');
   const IN_FRAME = window.top !== window;
+  // A tool page that ended up on its own in the installed app (session expiry → login → next=page, a link, a notification)
+  // has no menu and no way back (Jan 2026-12-04) → put it back inside the app shell, same page, same #.
+  const STANDALONE = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  if (ON && STANDALONE && !IN_FRAME && PAGE !== 'aplikace.html' && /\.html$/.test(PAGE)) {
+    location.replace(PAGE === 'index.html' ? '/aplikace.html'
+      : '/aplikace.html#/s/' + PAGE + location.search + location.hash);
+    return;
+  }
   // 📟 hardware scanner anywhere (nw-scan.js), also on the home page; the app loads it itself
   if (ON && !IN_FRAME && !window.NWScan && !document.querySelector('script[src*="nw-scan.js"]')) {
     const sc = document.createElement('script'); sc.src = '/nw-scan.js'; sc.defer = true; document.head.appendChild(sc);
