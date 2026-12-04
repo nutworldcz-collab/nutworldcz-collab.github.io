@@ -54,9 +54,9 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
       const draw = q => {
         q = (q || '').toLowerCase();
         const sel = $('#' + id).value;
-        // no query: all active orders; query: search active + this year's finished ones (Firmy 2026, EuroPool - Hotovo)
-        const l = q ? Z.filter(z => nwHledej(q, z.nazev, z.kod)).slice(0, 60)
-                    : Z.filter(z => !/^firmy 20\d\d|europool - hotovo/i.test(z.sloupec || ''));
+        // Jan 2026-12-04: pick by typing only — search active + this year's finished orders (Firmy 2026, EuroPool - Hotovo)
+        const l = q ? Z.filter(z => nwHledej(q, z.nazev, z.kod)).slice(0, 60) : Z.filter(z => z.id === sel);
+        if (!q && !sel) { $('#' + id + '-l').innerHTML = `<div class="s" style="padding:8px">✍️ Napiš název firmy nebo zakázky…</div>`; return; }
         $('#' + id + '-l').innerHTML = l.map(z => `<div class="it" data-id="${esc(z.id)}" style="${z.id === sel ? 'background:#eef6e6' : ''}"><span class="i">${z.id === sel ? '✅' : '📦'}</span><div><div class="n">${esc(z.nazev)}</div><div class="p">${esc(z.sloupec)}${z.termin ? ' · termín ' + fmtD(z.termin) : ''}</div></div></div>`).join('')
           || `<div class="s" style="padding:8px">${Z.length ? 'Nic takového.' : 'Zakázky teď nejdou načíst.'}</div>`;
         $('#' + id + '-l').querySelectorAll('.it').forEach(it => it.onclick = () => {
