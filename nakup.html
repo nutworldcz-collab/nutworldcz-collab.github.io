@@ -126,6 +126,13 @@
     document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => stav(b.dataset.id, b.dataset.st));
     if (HL) { const el = document.getElementById('po-' + HL); if (el) el.scrollIntoView({block: 'center'}); HL = ''; }
   }
+  // e-mails + attachments read automatically from nakup@ / fakturace@ (nakup_posta.py, 2026-12-04)
+  function posta(p) {
+    const pril = a => `<a href="/api/appka/nakup/priloha?f=${encodeURIComponent(a.soubor)}" target="_blank" rel="noopener">📎 ${esc(a.nazev)}</a>`;
+    const em = (p.emaily || []).map(e => `${e.smer === 'odchozi' ? '📤' : '📥'} ${fd(e.datum)} ${esc(e.predmet)}${(e.prilohy || []).length ? ' · ' + e.prilohy.map(pril).join(' ') : ''}`);
+    const fa = (p.faktury || []).map(f => `🧾 faktura ${esc(f.cislo || '')} ${fd(f.datum)}${(f.prilohy || []).length ? ' · ' + f.prilohy.map(pril).join(' ') : ''}${(f.nesedi || []).length ? ' <span class="warn">⚠️ cena nesedí: ' + esc(f.nesedi.join('; ')) + '</span>' : ''}`);
+    return em.length || fa.length ? '<br>' + [...fa, ...em].join('<br>') : '';
+  }
   function card(p) {
     const rows = p.polozky.map(x => {
       const pr = x.prijato ? `${num(x.prijato)} ${esc(x.mj)}${x.prijato_cena ? ` · ${num(x.prijato_cena)} Kč` : ''}${x.cena_nesedi ? ' <span class="warn">⚠️ cena nesedí</span>' : ''}` : (x.rucne_dorucene ? 'ručně' : '—');
@@ -145,7 +152,7 @@
         <span class="s" style="margin-left:auto">${p.datum_objednani ? 'objednáno ' + fd(p.datum_objednani) : 'zatím neobjednáno'}${p.ocekavano ? ' · dodání <b>' + fd(p.ocekavano) + '</b>' : ''}${p.cislo ? ' · č. ' + esc(p.cislo) : ''}</span></div>
       <table><tr><th>Zboží</th><th class="n">Množství</th><th class="n">Cena / j.</th><th class="n">Celkem</th><th class="n">Přijato</th></tr>${rows}</table>
       <div class="s">Celkem <b>${kc(p.celkem)}</b> bez DPH${k.objednavek || k.zakazek ? ` · pokryje ${k.objednavek ? '🛒 ' + k.objednavek + ' objednávek' : ''}${k.objednavek && k.zakazek ? ' a ' : ''}${k.zakazek ? '🏢 ' + k.zakazek + ' zakázek' : ''}, které teď čekají` : ''}
-        ${p.pozn ? '<br>📝 ' + esc(p.pozn) : ''}<br>${esc((p.historie || []).slice(-2).map(h => `${h.kdo} ${fd(h.cas)} ${String(h.cas || '').slice(11, 16)}: ${h.co}`).join(' · '))}</div>
+        ${p.pozn ? '<br>📝 ' + esc(p.pozn) : ''}${posta(p)}<br>${esc((p.historie || []).slice(-2).map(h => `${h.kdo} ${fd(h.cas)} ${String(h.cas || '').slice(11, 16)}: ${h.co}`).join(' · '))}</div>
       <div class="acts">${a.join('')}</div></div>`;
   }
   async function stav(id, st) {
