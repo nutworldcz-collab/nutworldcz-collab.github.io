@@ -119,6 +119,7 @@ details.sec>summary .section-label:before{content:'▸ ';}details.sec[open]>summ
 <div class="header">
   <div class="logo">🐿 Nutworld</div>
   <div class="sub">Interní rozcestník</div>
+  <div id="ja" hidden style="margin-top:8px;font-size:14px">👤 <b id="ja-n"></b> · <a href="/_auth/logout" style="color:inherit;font-weight:700;text-decoration:underline">Odhlásit</a></div>
 </div>
 <div class="search"><span>🐿️</span><input id="q" type="search" placeholder="Zeptej se, zadej úkol, nebo hledej nástroj…" autocomplete="off" enterkeyhint="send"><small id="cnt"></small><button class="go" id="go" type="button">Zeptat se</button></div>
 <div class="tips" id="tips">Zkus: <button>Jaká je cena 89?</button><button>Udělej banner na 89</button><button>Chci nabídku pro Alzu s 89</button><button>Štítek 89/200</button><button>Jaké alergeny má 3061?</button><button>Jak udělám nabídku?</button><button class="poz-btn" id="poz-open" type="button">📝 Napsat, co je potřeba udělat</button></div>
@@ -163,7 +164,7 @@ function render(){
 document.getElementById('q').addEventListener('input',render);
 render();
 // who am I (server only) -> tiles meant for named people (e.g. Pohledávky: Jan + Jana)
-if(location.hostname.startsWith('nastroje')) fetch('/api/asistent/stav',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{ if(j&&j.jmeno){ JA=j.jmeno; ROLE=j.role||''; render(); } }).catch(()=>{});
+if(location.hostname.startsWith('nastroje')) fetch('/api/asistent/stav',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{ if(j&&j.jmeno){ JA=j.jmeno; ROLE=j.role||''; render(); document.getElementById('ja-n').textContent=j.jmeno; document.getElementById('ja').hidden=false; } }).catch(()=>{});
 
 // ── Assistant (nw_asistent.py on the server; GitHub copy = search only) ──
 const ONLINE = location.hostname.startsWith('nastroje');
