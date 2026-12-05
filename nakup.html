@@ -63,6 +63,10 @@
   .nk-bar{padding:6px 4px;border-radius:8px;cursor:pointer}.nk-bar.on,.nk-bar:hover{background:#fff}
   .nk-bl{display:flex;justify-content:space-between;gap:6px;font-size:14px}
   .nk-bt{height:8px;background:#efe2d4;border-radius:99px;margin:3px 0 1px}.nk-bt i{display:block;height:100%;background:var(--zl);border-radius:99px}
+  .dz-pol{margin:6px 0;padding-left:18px;font-size:14px}.dz-pol li{margin:1px 0}
+  .dz-po{border-color:var(--ru);box-shadow:0 0 0 1px var(--ru)}.dz-po .dz-kdy{color:var(--ru)}
+  .dz-brzy{border-color:var(--ze)}.dz-brzy .dz-kdy{color:#36621a}
+  .nk-kpi.dz-alarm{border-color:var(--ru)}.nk-kpi.dz-alarm b{color:var(--ru)}
   @media (max-width:800px){.nk-cols{grid-template-columns:1fr}.nk-kpis{grid-template-columns:1fr 1fr}}
   @media (max-width:700px){.g2,.g4{grid-template-columns:1fr}.row{grid-template-columns:1fr 1fr 1fr;}.row input:first-child{grid-column:1 / -1}}
 </style>
@@ -108,8 +112,8 @@
     if (!r.ok || j.chyba) throw new Error(j.chyba || 'chyba ' + r.status);
     return j;
   };
-  const FILTRY = [['aktivni', 'Plánované + na cestě'], ['planovana', '📝 Plánované'], ['cesta', '📤 Na cestě'], ['po', '⏰ Po termínu'], ['dorucena', '📦 Doručené'], ['zrusena', 'Zrušené'], ['vse', 'Vše']];
-  let D = null, KAT = [], KM = {}, F = 'aktivni', HL = decodeURIComponent(location.hash.slice(1));
+  const FILTRY = [['dorazit', '📦 Co má dorazit'], ['aktivni', 'Plánované + na cestě'], ['planovana', '📝 Plánované'], ['cesta', '📤 Na cestě'], ['po', '⏰ Po termínu'], ['dorucena', '📦 Doručené'], ['zrusena', 'Zrušené'], ['vse', 'Vše']];
+  let D = null, KAT = [], KM = {}, F = 'dorazit', HL = decodeURIComponent(location.hash.slice(1));
   if (HL === 'naklady') { F = 'naklady'; HL = ''; }                 // nakup.html#naklady opens the costs view
 
   async function load() {
@@ -122,7 +126,8 @@
     $('#dl-kat').innerHTML = KAT.map(x => `<option value="${esc(x.nazev)} · ${esc(x.kod)}">${x.mj}${x.dodavatel ? ' · ' + esc(x.dodavatel) : ''}</option>`).join('');
     $('#dl-dod').innerHTML = [...new Set(KAT.map(x => x.dodavatel).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'cs')).map(d => `<option value="${esc(d)}">`).join('');
   }
-  const match = (p, f) => f === 'vse' || (f === 'aktivni' && ['planovana', 'objednana', 'potvrzena', 'castecne'].includes(p.stav))
+  const OPEN = ['objednana', 'potvrzena', 'castecne'];
+  const match = (p, f) => f === 'vse' || (f === 'dorazit' && OPEN.includes(p.stav)) || (f === 'aktivni' && ['planovana', 'objednana', 'potvrzena', 'castecne'].includes(p.stav))
     || (f === 'cesta' && ['objednana', 'potvrzena', 'castecne'].includes(p.stav)) || (f === 'po' && p.po_terminu) || p.stav === f;
 
   function draw() {
@@ -133,6 +138,7 @@
     if (F === 'naklady') return naklady();
     $('#q').placeholder = 'Hledat dodavatele, zboží, číslo…';
     const q = $('#q').value.trim().toLowerCase();
+    if (F === 'dorazit' && !HL) return dorazit(P, q);
     const list = P.filter(p => (HL && p.id === HL) || (match(p, F) && nwHledej(q, [p.id, p.dodavatel, p.cislo, p.polozky.map(x => [x.nazev, x.kod])])));
     const by = {};
     list.forEach(p => (by[p.dodavatel] = by[p.dodavatel] || []).push(p));
@@ -147,6 +153,42 @@
     document.querySelectorAll('[data-ed]').forEach(b => b.onclick = () => form(P.find(p => p.id === b.dataset.ed)));
     document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => stav(b.dataset.id, b.dataset.st));
     if (HL) { const el = document.getElementById('po-' + HL); if (el) el.scrollIntoView({block: 'center'}); HL = ''; }
+  }
+  // what is ordered and should arrive (Jan 2026-12-05: „aby člověk věděl, co je vlastně objednané, když se na něco čeká“)
+  const dny = iso => Math.round((new Date(iso + 'T12:00') - new Date(new Date().toISOString().slice(0, 10) + 'T12:00')) / 864e5);
+  function kdy(p) {
+    if (!p.ocekavano) return ['❔ termín neznámý', 'bez'];
+    const d = dny(p.ocekavano);
+    if (d < 0) return [`⏰ ${-d} ${pl(-d, 'den', 'dny', 'dní')} po termínu`, 'po'];
+    if (d === 0) return ['dnes', 'brzy'];
+    if (d === 1) return ['zítra', 'brzy'];
+    return [`za ${d} ${pl(d, 'den', 'dny', 'dní')}`, d <= 7 ? 'tyden' : 'pozdeji'];
+  }
+  function dorazit(P, q) {
+    const otev = P.filter(p => OPEN.includes(p.stav) && nwHledej(q, [p.id, p.dodavatel, p.cislo, p.pozn, p.polozky.map(x => [x.nazev, x.kod])]));
+    const G = {po: [], brzy: [], tyden: [], pozdeji: [], bez: []};
+    otev.forEach(p => G[kdy(p)[1]].push(p));
+    Object.values(G).forEach(a => a.sort((x, y) => (x.ocekavano || x.datum_objednani || '').localeCompare(y.ocekavano || y.datum_objednani || '')));
+    const pril = a => `<a href="/api/appka/nakup/priloha?f=${encodeURIComponent(a.soubor)}" target="_blank" rel="noopener" title="${esc(a.nazev)}">📎</a>`;
+    const kartka = p => {
+      const [t, g] = kdy(p);
+      const pol = p.polozky.filter(x => !/položky viz e-mail/.test(x.nazev));
+      const zb = pol.map(x => `<li>${esc(x.nazev)} <b>${num(x.mn)} ${esc(x.mj || '')}</b>${x.prijato ? ` <span class="s">· přijato ${num(x.prijato)}</span>` : ''}</li>`);
+      const em = (p.emaily || []).slice(-3).reverse().map(e => `<div class="s">${e.smer === 'odchozi' ? '📤' : '📥'} ${fd(e.datum)} ${esc(e.co || e.predmet || '')} ${(e.prilohy || []).map(pril).join('')}${e.odkaz ? ` <a href="${esc(e.odkaz)}" target="_blank" rel="noopener">✉️</a>` : ''}</div>`).join('');
+      return `<div class="nk-card dz-${g}"><div class="nk-ch"><div><b>${esc(p.dodavatel || '?')}</b><div class="s">${p.cislo ? 'č. ' + esc(p.cislo) + ' · ' : ''}objednáno ${fd(p.datum_objednani) || '?'} · <span class="badge st-${p.stav}">${esc(D.stavy[p.stav] || p.stav)}</span></div></div>
+        <div class="nk-sum dz-kdy">${p.ocekavano ? fd(p.ocekavano) : '—'}<div class="s">${t}</div></div></div>
+        ${zb.length ? `<ul class="dz-pol">${zb.slice(0, 10).join('')}${zb.length > 10 ? `<li class="s">… a dalších ${zb.length - 10}</li>` : ''}</ul>` : '<div class="s" style="margin:6px 0">📧 položky jsou v e-mailu (níže) — automat je zatím nevypsal</div>'}
+        ${p.celkem ? `<div class="s">Celkem ${kc(p.celkem)} bez DPH</div>` : ''}${em}
+        <div class="acts"><button class="b2" data-det="${p.id}">Detail</button><button class="b3" data-st="dorucena" data-id="${p.id}">📦 Dorazilo</button></div></div>`;
+    };
+    const sek = (k, t) => G[k].length ? `<div class="dh" style="margin:14px 2px 6px">${t} (${G[k].length})</div><div class="nk-grid">${G[k].map(kartka).join('')}</div>` : '';
+    const tyden = G.brzy.length + G.tyden.length;
+    const kpi = (t, v, c) => `<div class="nk-kpi${c ? ' ' + c : ''}"><div class="s">${t}</div><b>${v}</b></div>`;
+    $('#list').innerHTML = `<div class="nk-kpis">${kpi('Čeká se na', otev.length + ' ' + pl(otev.length, 'objednávku', 'objednávky', 'objednávek'))}${kpi('⏰ Po termínu', G.po.length, G.po.length ? 'dz-alarm' : '')}${kpi('Dorazí do týdne', tyden)}${kpi('❔ Bez termínu', G.bez.length)}</div>
+      ${sek('po', '⏰ Po termínu — urgovat dodavatele')}${sek('brzy', '📅 Dnes a zítra')}${sek('tyden', '🗓 Tento týden')}${sek('pozdeji', '⏳ Později')}${sek('bez', '❔ Bez termínu')}
+      ${otev.length ? '' : '<div class="empty">Na nic se nečeká. 🎉 Objednávky sem padají samy z pošty nakup@ / fakturace@, z „📦 Doobjednat“ v Chybí nebo ručně.</div>'}`;
+    document.querySelectorAll('[data-det]').forEach(b => b.onclick = () => { HL = b.dataset.det; F = 'vse'; draw(); });
+    document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => stav(b.dataset.id, b.dataset.st));
   }
   // costs from received invoices (nakup.naklady, 2026-12-05; only Jan): totals, filters month/category/search, supplier cards
   let N = null, NM = '', NK = '', NP = 'nutworld';   // NP: Nutworld / Slinta (Jan's other project) counted separately
