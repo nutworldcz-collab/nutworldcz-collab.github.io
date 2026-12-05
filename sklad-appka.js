@@ -314,12 +314,12 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
     const on = (sel, f) => { const b = $(sel); if (b) b.onclick = f; };
     on('#py-ul', () => { if (!UL.includes(r.jednotka)) UL.push(r.jednotka); location.hash = '#/ulozit'; });
     on('#py-od', () => { PRE = r.jednotka; location.hash = '#/odpis'; });
-    on('#py-sk', () => { location.href = '/dofasy.html'; });
+    on('#py-sk', () => { window.openPage ? openPage('dofasy.html') : (location.href = '/dofasy.html'); });   // inside the app shell, never a bare page
   }
 
   // ───────────── 📍 ULOŽIT NA MÍSTO — after goods-in: label on each sack, then scan sacks + scan the shelf (Jan 2026-12-03)
   let UL = [], MISTA_C = null;
-  const smiDofasy = () => ['admin', 'vedeni'].includes(role());       // Jan 2026-12-03: dofasy jen vedení
+  const smiDofasy = () => ['admin', 'vedeni', 'sklad'].includes(role());   // Jan 2026-12-03 vedení, 2026-12-05 + skladník
   const smiUlozit = () => ['admin', 'plny', 'vedeni', 'sklad', 'balirna_vedouci', 'darkovna_vedouci', 'doprava'].includes(role());
   async function drawUlozit() {
     title('📍 Uložit na místo');
