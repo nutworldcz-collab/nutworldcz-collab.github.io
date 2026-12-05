@@ -243,12 +243,22 @@ textarea{min-height:64px;resize:vertical}
 </div>
 <div class="panel">
   <div class="sec">2 · Text</div>
+  <div class="field"><div class="chips">
+    <label class="chip"><input type="radio" name="st-rezim" value="vlastni" checked><span>✍️ Napíšu text</span></label>
+    <label class="chip"><input type="radio" name="st-rezim" value="presne"><span>📋 Vložit přesný text z objednávky</span></label></div></div>
+  <div id="st-presne-box" class="hidden">
+  <div class="field"><label for="st-presny">Text z objednávky</label>
+    <textarea id="st-presny" maxlength="500" rows="7" placeholder="Sem vlož vzkaz zákazníka (Cmd+V) — přesně tak, jak ho napsal."></textarea>
+    <div class="hint">Použije se přesně, jak je: řádky, velká písmena, čárky i podpis. Nic se nepřepisuje ani nepřidává, jen se rozloží do vybraného designu. Emoji se vynechají (tiskárna je neumí). <span id="st-presny-pocet"></span></div></div>
+  </div>
+  <div id="st-vlastni-box">
   <div class="field"><label for="st-nadpis">Hlavní text</label>
     <input type="text" id="st-nadpis" maxlength="120" placeholder="např. Omlouváme se za zpoždění"></div>
   <div class="field"><label for="st-text">Menší text (nepovinné)</label>
     <textarea id="st-text" maxlength="300" placeholder="např. Vaše objednávka je už na cestě. Děkujeme za trpělivost!"></textarea></div>
   <div class="field"><label for="st-podpis">Podpis (nepovinné)</label>
     <input type="text" id="st-podpis" maxlength="80" placeholder="např. Váš tým Nutworld"></div>
+  </div>
   <div class="row3" style="grid-template-columns:1fr 1fr">
     <div class="field"><label for="st-nazev">Název v archivu (nepovinné)</label><input type="text" id="st-nazev" maxlength="120"></div>
     <div class="field"><label for="st-zakazka">Zakázka / objednávka (nepovinné)</label><input type="text" id="st-zakazka" maxlength="80" placeholder="č. objednávky nebo firma"></div></div>
@@ -694,16 +704,26 @@ function stNajdi(id){ return ST_DATA.find(x => x.id === id) || ST_LAST; }
 let ST_LAST = null;
 async function stVytvor(){
   const b = $('#st-vytvor'), e = $('#st-err'); e.classList.add('hidden');
-  const body = {nadpis: $('#st-nadpis').value.trim(), text: $('#st-text').value.trim(), podpis: $('#st-podpis').value.trim(),
+  const presne = stRezim() === 'presne';
+  const body = {nadpis: presne ? $('#st-presny').value : $('#st-nadpis').value.trim(), presne: presne ? 1 : 0,
+    text: presne ? '' : $('#st-text').value.trim(), podpis: presne ? '' : $('#st-podpis').value.trim(),
     rozmer: val('st-rozmer')[0], styl: val('st-styl')[0], tema: $('#st-tema').value, jazyk: val('st-jazyk')[0],
     logo: ST_LOGO, nazev: $('#st-nazev').value.trim(), zakazka: $('#st-zakazka').value.trim()};
-  if (!body.nadpis) { e.textContent = 'Napiš hlavní text.'; e.classList.remove('hidden'); return; }
+  if (!body.nadpis.trim()) { e.textContent = presne ? 'Vlož text z objednávky.' : 'Napiš hlavní text.'; e.classList.remove('hidden'); return; }
   b.disabled = true; b.innerHTML = '<span class="spin"></span>Kreslím…';
   try { const r = await api('/stitky/novy', body); stUkaz(r, true); stNacti(); }
   catch(err) { e.textContent = err.message; e.classList.remove('hidden'); }
   b.disabled = false; b.textContent = '✨ Vytvořit 3 návrhy';
 }
 $('#st-vytvor').onclick = stVytvor;
+function stRezim(v){
+  if (v) { const i = document.querySelector(`input[name=st-rezim][value="${v}"]`); if (i) i.checked = true; }
+  const r = val('st-rezim')[0] || 'vlastni';
+  $('#st-presne-box').classList.toggle('hidden', r !== 'presne'); $('#st-vlastni-box').classList.toggle('hidden', r === 'presne');
+  return r;
+}
+document.querySelectorAll('input[name=st-rezim]').forEach(i => i.onchange = () => stRezim());
+$('#st-presny').oninput = () => { const n = $('#st-presny').value.trim().length; $('#st-presny-pocet').textContent = n ? `(${n}/500 znaků)` : ''; };
 function stUkaz(r, skok){
   ST_LAST = r;
   const box = $('#st-vysledek'); box.classList.remove('hidden');
@@ -751,7 +771,9 @@ $('#st-q').oninput = () => stKresli();
 function stOtevri(id){ const r = ST_DATA.find(x => x.id === id); if (r) stUkaz(r, true); }
 function stZnovu(id){
   const r = ST_DATA.find(x => x.id === id); if (!r) return;
-  $('#st-nadpis').value = r.nadpis || ''; $('#st-text').value = r.text || ''; $('#st-podpis').value = r.podpis || '';
+  stRezim(r.presne ? 'presne' : 'vlastni');
+  if (r.presne) $('#st-presny').value = r.nadpis || '';
+  else { $('#st-nadpis').value = r.nadpis || ''; $('#st-text').value = r.text || ''; $('#st-podpis').value = r.podpis || ''; }
   $('#st-zakazka').value = r.zakazka || ''; $('#st-tema').value = r.tema || '';
   const s = (n, v) => { const i = document.querySelector(`input[name=${n}][value="${v}"]`); if (i) i.checked = true; };
   s('st-rozmer', r.rozmer); s('st-styl', r.styl); s('st-jazyk', r.jazyk || 'cz'); stStylHint();
