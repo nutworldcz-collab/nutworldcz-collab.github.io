@@ -263,7 +263,7 @@ textarea{min-height:64px;resize:vertical}
     <div class="field"><label for="st-nazev">Název v archivu (nepovinné)</label><input type="text" id="st-nazev" maxlength="120"></div>
     <div class="field"><label for="st-zakazka">Zakázka / objednávka (nepovinné)</label><input type="text" id="st-zakazka" maxlength="80" placeholder="č. objednávky nebo firma"></div></div>
   <div id="st-err" class="msg err hidden"></div>
-  <button class="btn" id="st-vytvor" type="button">✨ Vytvořit 3 návrhy</button>
+  <button class="btn" id="st-vytvor" type="button">✨ Vytvořit 6 návrhů</button>
   <span class="hint" style="margin-left:8px" id="st-cas">hotovo za pár vteřin</span>
 </div>
 </div>
@@ -665,7 +665,7 @@ function stNavrhy(r){
   if (ST_SEL.id !== r.id) ST_SEL = {id: r.id, n: 1, kam: stDefKam(r), rozl: ((stRoz(r).rozlozeni || [])[0] || {}).id};
   const v = Date.parse(r.vytvoreno) || 0;
   return `<div class="hint" style="margin-top:6px">Klikni na návrh, který chceš tisknout.</div>
-    <div class="st-navrhy">${[1,2,3].map(n => `<div class="st-n" style="cursor:pointer;${ST_SEL.n===n?'border-color:var(--amb);box-shadow:0 0 0 3px rgba(247,171,49,.35)':''}" onclick="ST_SEL.n=${n};stUkaz(stNajdi('${r.id}'))">
+    <div class="st-navrhy">${Array.from({length: r.navrhu || 3}, (_, i) => i + 1).map(n => `<div class="st-n" style="cursor:pointer;${ST_SEL.n===n?'border-color:var(--amb);box-shadow:0 0 0 3px rgba(247,171,49,.35)':''}" onclick="ST_SEL.n=${n};stUkaz(stNajdi('${r.id}'))">
     <img src="${stF(r.id)}nahled_${n}.png?v=${v}" alt="Návrh ${n}">
     <div style="font:700 13px 'Exo 2',sans-serif;color:var(--bd);margin-top:6px">${ST_SEL.n===n?'✅ ':''}Návrh ${n}</div></div>`).join('')}</div>
     ${stTisk(r)}`;
@@ -713,7 +713,7 @@ async function stVytvor(){
   b.disabled = true; b.innerHTML = '<span class="spin"></span>Kreslím…';
   try { const r = await api('/stitky/novy', body); stUkaz(r, true); stNacti(); }
   catch(err) { e.textContent = err.message; e.classList.remove('hidden'); }
-  b.disabled = false; b.textContent = '✨ Vytvořit 3 návrhy';
+  b.disabled = false; b.textContent = '✨ Vytvořit 6 návrhů';
 }
 $('#st-vytvor').onclick = stVytvor;
 function stRezim(v){
