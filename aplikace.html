@@ -1247,35 +1247,75 @@ const POLOHA_PROC = {zakazano: 'Poloha je pro aplikaci zakázaná — povol ji v
   nedostupna: 'Zařízení polohu nezná — zapni v nastavení Polohu (a Wi-Fi).', cas: 'Poloha se nestihla zjistit — zkus to znovu u okna.',
   nepodporuje: 'Tohle zařízení / prohlížeč polohu neumí.'};
 
-// camera scanner (jsQR, self-hosted) + position at the same time; resolves {qr, lat, lng, acc} or null (cancel)
+// camera scanner (jsQR, self-hosted) + position; resolves {qr, lat, lng, acc} or null (cancel)
+// Android (Jan 2026-12-05: new phone, black camera at clock-in): camera first, location only after it (two permission
+// prompts at once got lost), autoplay, a black/frozen lens → next back camera, 🔄 switch by hand, 📸 photo of the QR as a sure fallback
+const CAM_CHYBA = e => ({NotAllowedError: 'Kamera je pro aplikaci zakázaná. Android: podrž ikonu aplikace → Informace o aplikaci → Oprávnění → Fotoaparát → Povolit (v Chrome: ikonka vlevo od adresy → Oprávnění). Nebo použij 📸 Vyfotit QR.',
+  NotReadableError: 'Kameru drží jiná aplikace (Fotoaparát, videohovor) — zavři ji a zkus znovu, nebo 📸 Vyfotit QR.',
+  NotFoundError: 'Telefon kameru nenašel — použij 📸 Vyfotit QR.', OverconstrainedError: 'Tahle kamera nejde — ťukni 🔄 Jiná kamera nebo 📸 Vyfotit QR.'}[e && e.name]
+  || 'Kamera nejde spustit — ťukni 📸 Vyfotit QR, nebo zapiš bez QR.');
 function scanQR(title) {
   return new Promise(resolve => {
-    const pos = getPos();
+    let posP = null; const pos = () => posP || (posP = getPos());
     const s = document.createElement('div'); s.className = 'sheet';
     s.innerHTML = `<div class="in" style="text-align:center"><b style="font-size:17px">${esc(title)}</b>
       <div class="s" style="margin:4px 0 8px">Namiř telefon na QR kód u šatny</div>
       <div style="position:relative;border-radius:14px;overflow:hidden;background:#222;aspect-ratio:1/1;max-height:52vh;margin:0 auto">
-        <video id="qv" playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
+        <video id="qv" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover"></video>
         <div style="position:absolute;inset:18%;border:3px solid #f7ab31;border-radius:14px"></div></div>
       <div id="qs" class="s" style="margin-top:8px">Spouštím kameru…</div>
+      <div style="display:flex;gap:8px"><button class="big b-l" id="qsw" style="flex:1">🔄 Jiná kamera</button>
+        <label class="big b-h" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">📸 Vyfotit QR<input type="file" id="qph" accept="image/*" capture="environment" hidden></label></div>
       <button class="big b-l" id="qno">Zapsat bez QR (bude označeno)</button><button class="big b-l" id="qx">Zrušit</button></div>`;
     document.body.appendChild(s);
-    let stream = null, done = false, raf = 0;
-    const finish = async qr => { if (done) return; done = true; cancelAnimationFrame(raf); stream && stream.getTracks().forEach(x => x.stop());
-      $('#qs').textContent = 'Zjišťuji polohu…'; const p = await pos; s.remove(); resolve({qr, ...(p || {})}); };
-    $('#qx').onclick = () => { done = true; cancelAnimationFrame(raf); stream && stream.getTracks().forEach(x => x.stop()); s.remove(); resolve(null); };
+    let stream = null, done = false, raf = 0, cams = [], camI = -1, gen = 0;
+    const stop = () => { cancelAnimationFrame(raf); stream && stream.getTracks().forEach(x => x.stop()); stream = null; };
+    const finish = async qr => { if (done) return; done = true; stop();
+      $('#qs').textContent = 'Zjišťuji polohu…'; const p = await pos(); s.remove(); resolve({qr, ...(p || {})}); };
+    $('#qx').onclick = () => { done = true; stop(); s.remove(); resolve(null); };
     $('#qno').onclick = () => finish('');
+    const err = t => { $('#qs').innerHTML = `<span class="err">${esc(t)}</span>`; };
     const load = window.jsQR ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = '/vendor/jsQR-1.4.0.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
-    Promise.all([load, navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}, audio: false})]).then(([, st]) => {
-      stream = st; const v = $('#qv'); v.srcObject = st; v.play(); $('#qs').textContent = 'Hledám QR kód…';
-      const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently: true});
-      const tick = () => { if (done) return;
-        if (v.readyState >= 2) { const w = 480, h = Math.round(w * v.videoHeight / v.videoWidth) || 480; cv.width = w; cv.height = h; cx.drawImage(v, 0, 0, w, h);
-          const r = jsQR(cx.getImageData(0, 0, w, h).data, w, h, {inversionAttempts: 'dontInvert'});
-          if (r && r.data) { const m = r.data.match(/[?&]qr=([\w-]+)/); if (m) return finish(m[1]); $('#qs').textContent = 'Tohle není náš QR kód.'; } }
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently: true});
+    const found = r => { if (!r || !r.data) return false; const m = r.data.match(/[?&]qr=([\w-]+)/); if (m) { finish(m[1]); return true; }
+      $('#qs').textContent = 'Tohle není náš QR kód.'; return false; };
+    // 📸 sure fallback: the phone's own camera app takes a photo, we read the QR from it
+    $('#qph').onchange = async e => { const f = e.target.files && e.target.files[0]; if (!f) return; $('#qs').textContent = 'Čtu QR z fotky…';
+      try { await load; const bmp = await createImageBitmap(f); const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
+        const w = Math.round(bmp.width * k), h = Math.round(bmp.height * k); cv.width = w; cv.height = h; cx.drawImage(bmp, 0, 0, w, h);
+        if (!found(jsQR(cx.getImageData(0, 0, w, h).data, w, h, {inversionAttempts: 'attemptBoth'}))) err('Na fotce QR nenacházím — vyfoť ho zblízka a ostře, ať je celý vidět.'); }
+      catch (x) { err('Fotku se nepodařilo přečíst — zkus to znovu.'); } e.target.value = ''; };
+    const start = async (deviceId) => {
+      const my = ++gen; stop(); $('#qs').textContent = 'Spouštím kameru…';
+      let st;
+      try { st = await navigator.mediaDevices.getUserMedia({video: deviceId ? {deviceId: {exact: deviceId}} : {facingMode: 'environment'}, audio: false}); }
+      catch (e) { pos(); if (deviceId && e.name === 'OverconstrainedError') return start(); return err(CAM_CHYBA(e)); }
+      if (done || my !== gen) { st.getTracks().forEach(x => x.stop()); return; }
+      stream = st; pos();                                   // location prompt only after the camera one
+      const v = $('#qv'); v.srcObject = st; v.play().catch(() => {});
+      if (!cams.length) try { cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+        const cur = st.getVideoTracks()[0] && st.getVideoTracks()[0].getSettings().deviceId; camI = Math.max(0, cams.findIndex(d => d.deviceId === cur)); } catch (e) {}
+      $('#qsw').hidden = cams.length < 2;
+      try { await load; } catch (e) { return err('Čtečka QR se nenačetla — zkontroluj internet, nebo zapiš bez QR.'); }
+      if (done || my !== gen) return;
+      $('#qs').textContent = 'Hledám QR kód…';
+      const t0 = Date.now(); let dark = 0, auto = false;
+      const tick = () => { if (done || my !== gen) return;
+        if (v.readyState >= 2 && v.videoWidth) { const w = 480, h = Math.round(w * v.videoHeight / v.videoWidth) || 480; cv.width = w; cv.height = h; cx.drawImage(v, 0, 0, w, h);
+          const px = cx.getImageData(0, 0, w, h).data;
+          if (found(jsQR(px, w, h, {inversionAttempts: 'dontInvert'}))) return;
+          let sum = 0; for (let i = 0; i < px.length; i += 4 * 97) sum += px[i] + px[i + 1] + px[i + 2];
+          dark = sum / (3 * px.length / (4 * 97)) < 6 ? dark + 1 : 0; }
+        // black for ~3 s (or no picture at all) → this lens is a dud (wide/depth camera on some Androids) → try the next one once
+        if (!auto && Date.now() - t0 > 3000 && (dark > 60 || !v.videoWidth)) { auto = true;
+          if (cams.length > 1) { camI = (camI + 1) % cams.length; return start(cams[camI].deviceId); }
+          v.play().catch(() => {}); $('#qs').innerHTML = 'Obraz je černý? Ťukni na <b>📸 Vyfotit QR</b>.'; }
         raf = requestAnimationFrame(tick); };
       tick();
-    }).catch(() => { $('#qs').innerHTML = '<span class="err">Kamera nejde spustit — povol ji v nastavení telefonu, nebo zapiš bez QR.</span>'; });
+    };
+    $('#qsw').hidden = true;
+    $('#qsw').onclick = () => { if (cams.length > 1) { camI = (camI + 1) % cams.length; start(cams[camI].deviceId); } };
+    load.catch(() => {}); start();
   });
 }
 
