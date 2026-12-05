@@ -282,24 +282,30 @@
           <video playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
           <div style="position:absolute;inset:18%;border:3px solid #f7ab31;border-radius:12px"></div></div>
         <div class="sub" data-st style="margin-top:8px">Spouštím kameru…</div>
-        <div class="akce"><button class="zp" type="button">Zrušit</button></div>`);
+        <div class="akce"><button type="button" data-sw>🔄 Jiná kamera</button><label style="cursor:pointer"><button type="button" onclick="this.nextElementSibling.click()">📸 Vyfotit</button><input type="file" data-ph accept="image/*" capture="environment" hidden></label>
+          <button class="zp" type="button">Zrušit</button></div>`);
       ov.style.zIndex = 10000;
-      let stream = null, done = false, raf = 0;
-      const end = v => { if (done) return; done = true; cancelAnimationFrame(raf); stream && stream.getTracks().forEach(x => x.stop()); ov.remove(); resolve(v); };
+      let cam = null, done = false, raf = 0;
+      const end = v => { if (done) return; done = true; cancelAnimationFrame(raf); cam && cam.stop(); ov.remove(); resolve(v); };
       ov.querySelector('.zp').onclick = () => end(null);
       ov.addEventListener('click', e => { if (e.target === ov) end(null); });
       const st = ov.querySelector('[data-st]'), v = ov.querySelector('video');
       const load = window.jsQR ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = '/vendor/jsQR-1.4.0.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
-      Promise.all([load, navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })]).then(([, s_]) => {
-        stream = s_; v.srcObject = s_; v.play(); st.textContent = 'Hledám QR kód…';
+      ov.querySelector('[data-ph]').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !window.NWKamera) return; st.textContent = 'Čtu kód z fotky…';
+        const t = await NWKamera.zFotky(f).catch(() => ''), m = String(t).match(/(pk[\w-]{8,20})/);
+        if (m) end(m[1]); else st.innerHTML = '<span style="color:#9b1c1c">Na fotce kartičku nenacházím — vyfoť QR zblízka.</span>'; };
+      const kamN = window.NWKamera ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = '/nw-kamera.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+      Promise.all([load, kamN]).then(() => { if (done) return;
+        cam = NWKamera(v, { sw: ov.querySelector('[data-sw]'), onStart: () => { st.textContent = 'Hledám QR kód…'; },
+          stav: (t, e) => { st.innerHTML = e ? '<span style="color:#9b1c1c">' + t.replace(/[<>&]/g, '') + '</span>' : t.replace(/[<>&]/g, ''); } });
         const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
         const tick = () => { if (done) return;
-          if (v.readyState >= 2) { const w = 480, h = Math.round(w * v.videoHeight / v.videoWidth) || 480; cv.width = w; cv.height = h; cx.drawImage(v, 0, 0, w, h);
+          if (v.readyState >= 2 && v.videoWidth) { const w = 480, h = Math.round(w * v.videoHeight / v.videoWidth) || 480; cv.width = w; cv.height = h; cx.drawImage(v, 0, 0, w, h);
             const r = jsQR(cx.getImageData(0, 0, w, h).data, w, h, { inversionAttempts: 'dontInvert' });
             if (r && r.data) { const m = r.data.match(/(pk[\w-]{8,20})/); if (m) return end(m[1]); st.textContent = 'Tohle není kartička pracovníka.'; } }
           raf = requestAnimationFrame(tick); };
         tick();
-      }).catch(() => { st.innerHTML = '<span style="color:#9b1c1c">Kamera nejde spustit — povol ji v prohlížeči, nebo vyber člověka ze seznamu.</span>'; });
+      }).catch(() => { st.innerHTML = '<span style="color:#9b1c1c">Kamera nejde spustit — ťukni 📸 Vyfotit, nebo vyber člověka ze seznamu.</span>'; });
     });
   }
 

@@ -2,6 +2,7 @@
 <html lang="cs">
 <head>
 <meta charset="UTF-8">
+<script src="nw-kamera.js"></script>
 <script>
   // server only — the GitHub copy forwards to the tools server 1:1
   if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
@@ -256,14 +257,24 @@ input[type=number] { font-size: 18px; padding: 8px; width: 110px; border: 2px so
       <div style="position:relative;border-radius:14px;overflow:hidden;background:#222;aspect-ratio:1/1;max-height:55vh;margin:0 auto">
         <video id="qv" playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
         <div style="position:absolute;inset:18%;border:3px solid #f7ab31;border-radius:14px"></div></div>
-      <div id="qs" class="muted" style="margin-top:8px">Spouštím kameru…</div><button class="btn lite" id="qx">Hotovo</button></div>`;
+      <div id="qs" class="muted" style="margin-top:8px">Spouštím kameru…</div>
+      <div style="display:flex;gap:8px"><button class="btn lite" id="qsw" style="flex:1">🔄 Jiná kamera</button>
+        <label class="btn lite" style="flex:1;display:flex;align-items:center;justify-content:center;cursor:pointer">📸 Vyfotit<input type="file" id="qph" accept="image/*" capture="environment" hidden></label></div>
+      <button class="btn lite" id="qx">Hotovo</button></div>`;
     document.body.appendChild(s);
-    let stream = null, done = false, raf = 0, last = '', lastT = 0, n = 0;
-    const stop = () => { done = true; cancelAnimationFrame(raf); stream && stream.getTracks().forEach(x => x.stop()); s.remove(); };
+    let cam = null, done = false, raf = 0, last = '', lastT = 0, n = 0;
+    const stop = () => { done = true; cancelAnimationFrame(raf); cam && cam.stop(); s.remove(); };
     s.querySelector('#qx').onclick = stop;
+    const qs = s.querySelector('#qs');
+    s.querySelector('#qph').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !window.NWKamera) return; qs.textContent = 'Čtu kód z fotky…';
+      const m = String(await NWKamera.zFotky(f).catch(() => '')).toUpperCase().match(/[BP]\d{6}/);
+      if (m) { last = m[0]; lastT = Date.now(); qs.innerHTML = `✅ <b>${esc(m[0])}</b> — další…`; pipni(m[0]); }
+      else qs.innerHTML = '<span style="color:#b91c1c">Na fotce kód nenacházím — vyfoť štítek zblízka a ostře.</span>'; };
     const load = window.jsQR ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = '/vendor/jsQR-1.4.0.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
-    Promise.all([load, navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false })]).then(([, st]) => {
-      stream = st; const v = s.querySelector('#qv'); v.srcObject = st; v.play(); s.querySelector('#qs').textContent = 'Hledám kód… (můžeš pípat víc pytlů za sebou)';
+    const v = s.querySelector('#qv');
+    Promise.all([load, window.NWKamera ? 0 : Promise.reject(new Error('nw-kamera'))]).then(() => { if (done) return;
+      cam = NWKamera(v, { hd: true, sw: s.querySelector('#qsw'), onStart: () => { qs.textContent = 'Hledám kód… (můžeš pípat víc pytlů za sebou)'; },
+        stav: (t, e) => { qs.innerHTML = e ? `<span style="color:#b91c1c">${esc(t)}</span>` : esc(t); } });
       const cv = document.createElement('canvas'), cx = cv.getContext('2d', { willReadFrequently: true });
       const tick = () => { if (done) return;
         if (v.readyState >= 2 && v.videoWidth) {
@@ -275,7 +286,7 @@ input[type=number] { font-size: 18px; padding: 8px; width: 110px; border: 2px so
           if (m && (m[0] !== last || Date.now() - lastT > 3000)) { last = m[0]; lastT = Date.now(); s.querySelector('#qs').innerHTML = `✅ <b>${esc(m[0])}</b> — další…`; pipni(m[0]); } }
         raf = requestAnimationFrame(tick); };
       tick();
-    }).catch(() => { s.querySelector('#qs').innerHTML = '<span style="color:#b91c1c">Kamera nejde spustit — povol ji v prohlížeči, nebo použij čtečku / opiš kód.</span>'; });
+    }).catch(() => { qs.innerHTML = '<span style="color:#b91c1c">Kamera nejde spustit — ťukni 📸 Vyfotit, nebo použij čtečku / opiš kód.</span>'; });
   }
 
   // 📸 supplier label -> AI reads lot / DMT / product -> sacks in stock

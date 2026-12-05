@@ -69,15 +69,22 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
         <video playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
         <div style="position:absolute;inset:22%;border:3px solid #f7ab31;border-radius:12px"></div></div>
       <div class="s" data-st style="margin:8px 0">Spouštím kameru…</div>
+      <div style="display:flex;gap:8px;margin-bottom:8px"><button class="big b-l" data-sw style="flex:1;margin:0">🔄 Jiná kamera</button>
+        <label class="big b-l" style="flex:1;margin:0;display:flex;align-items:center;justify-content:center;cursor:pointer">📸 Vyfotit<input type="file" data-ph accept="image/*" capture="environment" hidden></label></div>
       <button class="big b-h" data-x style="width:100%">Zavřít</button></div>`;
     document.body.appendChild(s);
-    let stream = null, done = false, raf = 0, n = 0;
+    let cam = null, done = false, raf = 0, n = 0;
     const st = s.querySelector('[data-st]'), v = s.querySelector('video');
-    const stop = () => { done = true; cancelAnimationFrame(raf); stream && stream.getTracks().forEach(x => x.stop()); s.remove(); };
+    const stop = () => { done = true; cancelAnimationFrame(raf); cam && cam.stop(); s.remove(); };
     s.querySelector('[data-x]').onclick = stop;
+    s.querySelector('[data-ph]').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return; st.textContent = 'Čtu kód z fotky…';
+      const t = await (window.NWKamera ? NWKamera.zFotky(f) : decode(f)).catch(() => ''), mm = t && match(t);
+      if (mm) { stop(); onCode(mm); } else st.innerHTML = '<span style="color:#b91c1c">Na fotce kód nenacházím — vyfoť ho zblízka a ostře.</span>'; };
     const load = window.jsQR ? Promise.resolve() : new Promise((ok, ko) => { const sc = document.createElement('script'); sc.src = '/vendor/jsQR-1.4.0.js'; sc.onload = ok; sc.onerror = ko; document.head.appendChild(sc); });
-    Promise.all([load, navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment', width: {ideal: 1920}, height: {ideal: 1080}}, audio: false})]).then(([, ms]) => {
-      stream = ms; v.srcObject = ms; v.play(); st.textContent = 'Hledám kód… přibliž štítek do rámečku';
+    const kamN = window.NWKamera ? Promise.resolve() : new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = '/nw-kamera.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+    Promise.all([load, kamN]).then(() => { if (done) return;
+      cam = NWKamera(v, {hd: true, sw: s.querySelector('[data-sw]'), onStart: () => { st.textContent = 'Hledám kód… přibliž štítek do rámečku'; },
+        stav: (t, e) => { st.innerHTML = e ? `<span style="color:#b91c1c">${esc(t)}</span>` : esc(t); }});
       const cv = document.createElement('canvas'), cx = cv.getContext('2d', {willReadFrequently: true});
       const tick = () => { if (done) return;
         if (v.readyState >= 2 && v.videoWidth) {
@@ -91,7 +98,7 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
         }
         raf = requestAnimationFrame(tick); };
       tick();
-    }).catch(() => { st.innerHTML = '<span style="color:#b91c1c">Kamera nejde spustit — povol ji v nastavení, nebo napiš číslo ze štítku (P…).</span>'; });
+    }).catch(() => { st.innerHTML = '<span style="color:#b91c1c">Kamera nejde spustit — ťukni 📸 Vyfotit, nebo napiš číslo ze štítku (P…).</span>'; });
   }
 
   // item picker: type code / name / P…, 📷 our label, 📸 supplier label -> onPick({sklad, kod, nazev, mj, sarze, dmt, jednotka, zdroj})
