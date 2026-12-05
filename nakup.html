@@ -154,12 +154,16 @@
     const docs = N.doklady.filter(r => (!NM || r.obdobi === NM) && nwHledej(q, [r.dodavatel, r.cislo, r.popis, K[r.kategorie]]));
     const row = r => `<div class="s" style="padding:6px 0;border-top:1px solid #eee">${esc(mes(r.obdobi || '?'))} · <b>${esc(r.dodavatel || '?')}</b> ${esc(r.cislo)} — ${esc(r.popis)} · <i>${esc(K[r.kategorie] || r.kategorie)}</i>
       · ${r.bez_dph == null ? '<span class="warn">částka nenačtena</span>' : num(r.bez_dph) + ' ' + esc(r.mena) + ' bez DPH'}${r.druh === 'dobropis' ? ' (dobropis)' : ''}${r.splatnost ? ' · splatnost ' + fd(r.splatnost) : ''}${r.emailu > 1 ? ' · ' + r.emailu + '× v poště' : ''} ${(r.prilohy || []).map(pril).join(' ')}</div>`;
-    const dod = N.dodavatele.slice(0, 15).map(d => `<tr><td>${esc(d.dodavatel)}</td><td class="s">${esc(K[d.kategorie] || '')}</td><td class="n">${d.dokladu}</td><td class="n">${kc(d.celkem)}</td></tr>`).join('');
+    const byD = {};                                   // invoices grouped by supplier (Jan 2026-12-05)
+    docs.forEach(r => (byD[r.dodavatel || '?'] = byD[r.dodavatel || '?'] || []).push(r));
+    const tot = rs => rs.reduce((a, r) => a + (r.bez_dph_kc || 0), 0);
+    const skup = Object.keys(byD).sort((a, b) => tot(byD[b]) - tot(byD[a]) || a.localeCompare(b, 'cs')).map(d => `<div class="dod"><div class="dh">🏢 ${esc(d)}
+      <span class="s">· ${esc(K[byD[d][0].kategorie] || '')} · ${byD[d].length} ${byD[d].length === 1 ? 'faktura' : byD[d].length < 5 ? 'faktury' : 'faktur'} · <b>${kc(tot(byD[d]))}</b> bez DPH${byD[d].some(r => r.bez_dph == null) ? ' + nenačtené částky' : ''}</span></div>${byD[d].map(row).join('')}</div>`).join('');
     $('#list').innerHTML = `<div class="dod"><div class="dh">💰 Náklady z přijatých faktur (nakup@ + fakturace@)</div>
       <div class="s">Každá faktura se počítá jednou (i když přišla víckrát). Zálohové faktury a upomínky se nesčítají. EUR × ${N.eur_kc}. Jen faktury, které přišly do těchto schránek — co chodí jinam, tu není.</div>
       ${tab || '<div class="empty">Zatím žádné přečtené faktury.</div>'}</div>
-      ${dod ? `<div class="dod"><div class="dh">🏢 Největší dodavatelé</div><table><tr><th>Dodavatel</th><th>Druh</th><th class="n">Faktur</th><th class="n">Bez DPH</th></tr>${dod}</table></div>` : ''}
-      <div class="dod"><div class="dh">🧾 Faktury${NM ? ' ' + mes(NM) + ' <a href="#" data-nm="">(všechny)</a>' : ''} (${docs.length})</div>${docs.map(row).join('')}</div>
+      <div class="dh" style="margin:14px 0 4px">🧾 Faktury podle dodavatelů${NM ? ' — ' + mes(NM) + ' <a href="#" data-nm="">(všechny měsíce)</a>' : ''} (${docs.length})</div>
+      ${skup || '<div class="empty">Žádné faktury.</div>'}
       ${N.mimo.length ? `<div class="dod"><div class="dh">Zálohy a upomínky — nesčítají se (${N.mimo.length})</div>${N.mimo.map(row).join('')}</div>` : ''}
       ${N.necteno.length ? `<div class="dod"><div class="dh">⏳ Ještě nepřečtené (${N.necteno.length})</div>${N.necteno.map(f => `<div class="s">${fd(f.datum)} · ${esc(f.dodavatel)} ${esc(f.cislo)} — ${esc(f.predmet)}</div>`).join('')}</div>` : ''}`;
     document.querySelectorAll('[data-nm]').forEach(a => a.onclick = e => { e.preventDefault(); NM = a.dataset.nm; naklady(); });
