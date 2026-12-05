@@ -52,6 +52,18 @@
   .row{display:grid;grid-template-columns:2.6fr .9fr .6fr .9fr auto;gap:6px;align-items:center;margin-bottom:6px}
   .row .x{background:#fde7ee;color:#a10e4c;padding:7px 10px}
   .row .unk{font-size:11px;color:var(--ru)}
+  .nk-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:4px 0 8px}
+  .nk-kpi{background:#fff;border:1.5px solid #e2cdb7;border-radius:12px;padding:10px 12px}.nk-kpi b{font:800 22px 'Exo 2',Arial;color:#5c381f}
+  .nk-cols{display:grid;grid-template-columns:320px 1fr;gap:12px;align-items:start}
+  .nk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+  .nk-card{background:#fff;border:1.5px solid #e2cdb7;border-radius:12px;padding:10px 12px}
+  .nk-card table{margin:6px 0 0;font-size:13px}.nk-card td{padding:4px 4px}
+  .nk-ch{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .nk-sum{text-align:right;font:800 18px 'Exo 2',Arial;color:#5c381f;white-space:nowrap}.nk-sum .s{font:400 12px 'Source Sans 3',Arial}
+  .nk-bar{padding:6px 4px;border-radius:8px;cursor:pointer}.nk-bar.on,.nk-bar:hover{background:#fff}
+  .nk-bl{display:flex;justify-content:space-between;gap:6px;font-size:14px}
+  .nk-bt{height:8px;background:#efe2d4;border-radius:99px;margin:3px 0 1px}.nk-bt i{display:block;height:100%;background:var(--zl);border-radius:99px}
+  @media (max-width:800px){.nk-cols{grid-template-columns:1fr}.nk-kpis{grid-template-columns:1fr 1fr}}
   @media (max-width:700px){.g2,.g4{grid-template-columns:1fr}.row{grid-template-columns:1fr 1fr 1fr;}.row input:first-child{grid-column:1 / -1}}
 </style>
 </head>
@@ -118,6 +130,7 @@
     $('#filtry').insertAdjacentHTML('beforeend', `<button class="chip${F === 'naklady' ? ' on' : ''}" data-f="naklady">💰 Náklady</button>`);
     document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { F = b.dataset.f; draw(); });
     if (F === 'naklady') return naklady();
+    $('#q').placeholder = 'Hledat dodavatele, zboží, číslo…';
     const q = $('#q').value.trim().toLowerCase();
     const list = P.filter(p => (HL && p.id === HL) || (match(p, F) && nwHledej(q, [p.id, p.dodavatel, p.cislo, p.polozky.map(x => [x.nazev, x.kod])])));
     const by = {};
@@ -134,39 +147,65 @@
     document.querySelectorAll('[data-st]').forEach(b => b.onclick = () => stav(b.dataset.id, b.dataset.st));
     if (HL) { const el = document.getElementById('po-' + HL); if (el) el.scrollIntoView({block: 'center'}); HL = ''; }
   }
-  // costs from received invoices, grouped month × category (nakup.naklady, 2026-12-05; only Jan)
-  let N = null, NM = '';
+  // costs from received invoices (nakup.naklady, 2026-12-05; only Jan): totals, filters month/category/search, supplier cards
+  let N = null, NM = '', NK = '';
+  const rok = r => r.bez_dph_kc;                                     // net in CZK (EUR × rate), null = not read
+  const sdph = r => r.s_dph == null ? null : Math.round(r.s_dph * (String(r.mena).toUpperCase() === 'EUR' ? N.eur_kc : 1) * 100) / 100;
+  const S = (rs, f) => rs.reduce((a, r) => a + (f(r) || 0), 0);
+  const mes = m => !m || m === '?' ? 'bez data' : +m.slice(5, 7) + '/' + m.slice(0, 4);
+  const pl = (n, a, b, c) => n === 1 ? a : n > 1 && n < 5 ? b : c;
   async function naklady() {
     if (!N) {
       $('#list').innerHTML = '<div class="empty">Načítám náklady…</div>';
       try { N = await api('/naklady'); } catch (e) { $('#list').innerHTML = '<div class="empty">⚠️ ' + esc(e.message) + '</div>'; return; }
     }
     if (F !== 'naklady') return;
-    const K = N.kategorie, ms = Object.keys(N.mesice).sort().reverse();
-    const mes = m => m === '?' ? 'bez data' : +m.slice(5, 7) + '/' + m.slice(0, 4);
-    const sum = o => Object.values(o).reduce((a, b) => a + b, 0);
-    const kats = Object.keys(K).filter(k => ms.some(m => N.mesice[m][k]));
-    const q = $('#q').value.trim().toLowerCase();
-    const pril = a => `<a href="/api/appka/nakup/priloha?f=${encodeURIComponent(a.soubor)}" target="_blank" rel="noopener">📎</a>`;
-    const tab = ms.length ? `<table><tr><th>Druh nákladu (bez DPH)</th>${ms.map(m => `<th class="n"><a href="#" data-nm="${m}">${mes(m)}</a></th>`).join('')}</tr>
-      ${kats.map(k => `<tr><td>${esc(K[k])}</td>${ms.map(m => `<td class="n">${N.mesice[m][k] ? kc(N.mesice[m][k]) : ''}</td>`).join('')}</tr>`).join('')}
-      <tr><td><b>Celkem</b></td>${ms.map(m => `<td class="n"><b>${kc(sum(N.mesice[m]))}</b></td>`).join('')}</tr></table>` : '';
-    const docs = N.doklady.filter(r => (!NM || r.obdobi === NM) && nwHledej(q, [r.dodavatel, r.cislo, r.popis, K[r.kategorie]]));
-    const row = r => `<div class="s" style="padding:6px 0;border-top:1px solid #eee">${esc(mes(r.obdobi || '?'))} · <b>${esc(r.dodavatel || '?')}</b> ${esc(r.cislo)} — ${esc(r.popis)} · <i>${esc(K[r.kategorie] || r.kategorie)}</i>
-      · ${r.bez_dph == null ? '<span class="warn">částka nenačtena</span>' : num(r.bez_dph) + ' ' + esc(r.mena) + ' bez DPH'}${r.druh === 'dobropis' ? ' (dobropis)' : ''}${r.splatnost ? ' · splatnost ' + fd(r.splatnost) : ''}${r.emailu > 1 ? ' · ' + r.emailu + '× v poště' : ''} ${(r.prilohy || []).map(pril).join(' ')}</div>`;
-    const byD = {};                                   // invoices grouped by supplier (Jan 2026-12-05)
+    $('#q').placeholder = 'Hledat dodavatele, číslo faktury, co se platí, VS…';
+    const K = N.kategorie, q = $('#q').value.trim().toLowerCase();
+    const hled = r => nwHledej(q, [r.dodavatel, r.cislo, r.popis, r.vs, K[r.kategorie]]);
+    const vM = N.doklady.filter(r => (!NM || r.obdobi === NM) && hled(r));          // month + search
+    const docs = vM.filter(r => !NK || r.kategorie === NK);                          // + category
+    const ms = [...new Set(N.doklady.map(r => r.obdobi || '?'))].sort().reverse();
+    const pril = a => `<a href="/api/appka/nakup/priloha?f=${encodeURIComponent(a.soubor)}" target="_blank" rel="noopener" title="${esc(a.nazev)}">📎</a>`;
+    // KPI tiles
+    const dod = [...new Set(docs.map(r => r.dodavatel))];
+    const nen = docs.filter(r => rok(r) == null).length;
+    const kpi = (t, v, s) => `<div class="nk-kpi"><div class="s">${t}</div><b>${v}</b>${s ? `<div class="s">${s}</div>` : ''}</div>`;
+    const tiles = `<div class="nk-kpis">${kpi('Celkem bez DPH', kc(S(docs, rok)), nen ? `+ ${nen} ${pl(nen, 'faktura', 'faktury', 'faktur')} bez částky` : '')}
+      ${kpi('Celkem s DPH', kc(S(docs, sdph)))}${kpi('Faktur', docs.length)}${kpi('Dodavatelů', dod.length)}</div>`;
+    // filters: months, categories
+    const chip = (on, attr, v, t) => `<button class="chip${on ? ' on' : ''}" ${attr}="${esc(v)}">${t}</button>`;
+    const fm = `<div class="tools">${chip(!NM, 'data-nm', '', 'Všechny měsíce')}${ms.map(m => chip(NM === m, 'data-nm', m, mes(m))).join('')}</div>`;
+    const kat = Object.keys(K).map(k => [k, S(vM.filter(r => r.kategorie === k), rok), vM.filter(r => r.kategorie === k).length]).filter(x => x[2]).sort((a, b) => b[1] - a[1]);
+    const fk = `<div class="tools">${chip(!NK, 'data-nk', '', 'Vše')}${kat.map(([k, s]) => chip(NK === k, 'data-nk', k, `${esc(K[k])} · ${kc(s)}`)).join('')}</div>`;
+    // left column: by category (bars) + month × category
+    const max = Math.max(1, ...kat.map(x => x[1]));
+    const bars = kat.map(([k, s, n]) => `<div class="nk-bar${NK === k ? ' on' : ''}" data-nk="${k}"><div class="nk-bl"><span>${esc(K[k])}</span><b>${kc(s)}</b></div>
+      <div class="nk-bt"><i style="width:${Math.max(2, s / max * 100)}%"></i></div><div class="s">${n} ${pl(n, 'faktura', 'faktury', 'faktur')}</div></div>`).join('');
+    const tm = ms.filter(m => !NM || m === NM).slice(0, 6);
+    const kk = kat.map(x => x[0]);
+    const cell = (m, k) => S(N.doklady.filter(r => (r.obdobi || '?') === m && r.kategorie === k && hled(r)), rok);
+    const mt = tm.length ? `<table><tr><th></th>${tm.map(m => `<th class="n">${mes(m)}</th>`).join('')}</tr>${kk.map(k => `<tr><td>${esc(K[k])}</td>${tm.map(m => `<td class="n">${cell(m, k) ? kc(cell(m, k)) : ''}</td>`).join('')}</tr>`).join('')}
+      <tr><td><b>Celkem</b></td>${tm.map(m => `<td class="n"><b>${kc(kk.reduce((a, k) => a + cell(m, k), 0))}</b></td>`).join('')}</tr></table>` : '';
+    // right column: supplier cards with sums
+    const byD = {};
     docs.forEach(r => (byD[r.dodavatel || '?'] = byD[r.dodavatel || '?'] || []).push(r));
-    const tot = rs => rs.reduce((a, r) => a + (r.bez_dph_kc || 0), 0);
-    const skup = Object.keys(byD).sort((a, b) => tot(byD[b]) - tot(byD[a]) || a.localeCompare(b, 'cs')).map(d => `<div class="dod"><div class="dh">🏢 ${esc(d)}
-      <span class="s">· ${esc(K[byD[d][0].kategorie] || '')} · ${byD[d].length} ${byD[d].length === 1 ? 'faktura' : byD[d].length < 5 ? 'faktury' : 'faktur'} · <b>${kc(tot(byD[d]))}</b> bez DPH${byD[d].some(r => r.bez_dph == null) ? ' + nenačtené částky' : ''}</span></div>${byD[d].map(row).join('')}</div>`).join('');
-    $('#list').innerHTML = `<div class="dod"><div class="dh">💰 Náklady z přijatých faktur (nakup@ + fakturace@)</div>
-      <div class="s">Každá faktura se počítá jednou (i když přišla víckrát). Zálohové faktury a upomínky se nesčítají. EUR × ${N.eur_kc}. Jen faktury, které přišly do těchto schránek — co chodí jinam, tu není.</div>
-      ${tab || '<div class="empty">Zatím žádné přečtené faktury.</div>'}</div>
-      <div class="dh" style="margin:14px 0 4px">🧾 Faktury podle dodavatelů${NM ? ' — ' + mes(NM) + ' <a href="#" data-nm="">(všechny měsíce)</a>' : ''} (${docs.length})</div>
-      ${skup || '<div class="empty">Žádné faktury.</div>'}
-      ${N.mimo.length ? `<div class="dod"><div class="dh">Zálohy a upomínky — nesčítají se (${N.mimo.length})</div>${N.mimo.map(row).join('')}</div>` : ''}
-      ${N.necteno.length ? `<div class="dod"><div class="dh">⏳ Ještě nepřečtené (${N.necteno.length})</div>${N.necteno.map(f => `<div class="s">${fd(f.datum)} · ${esc(f.dodavatel)} ${esc(f.cislo)} — ${esc(f.predmet)}</div>`).join('')}</div>` : ''}`;
-    document.querySelectorAll('[data-nm]').forEach(a => a.onclick = e => { e.preventDefault(); NM = a.dataset.nm; naklady(); });
+    const radek = r => `<tr><td class="s">${mes(r.obdobi)}</td><td><b>${esc(r.cislo)}</b><div class="s">${esc(r.popis)}${r.splatnost ? ' · spl. ' + fd(r.splatnost) : ''}${r.druh === 'dobropis' ? ' · dobropis' : ''}${r.emailu > 1 ? ' · ' + r.emailu + '× v poště' : ''}</div></td>
+      <td class="n">${rok(r) == null ? '<span class="warn">?</span>' : num(r.bez_dph) + (String(r.mena).toUpperCase() === 'CZK' ? '' : ' ' + esc(r.mena))}</td><td>${(r.prilohy || []).map(pril).join('')}</td></tr>`;
+    const karty = Object.keys(byD).sort((a, b) => S(byD[b], rok) - S(byD[a], rok)).map(d => { const rs = byD[d]; return `<div class="nk-card">
+      <div class="nk-ch"><div><b>${esc(d)}</b><div class="s">${esc(K[rs[0].kategorie] || '')} · ${rs.length} ${pl(rs.length, 'faktura', 'faktury', 'faktur')}</div></div>
+      <div class="nk-sum">${kc(S(rs, rok))}<div class="s">s DPH ${kc(S(rs, sdph))}</div></div></div>
+      <table>${rs.map(radek).join('')}</table></div>`; }).join('');
+    const mimo = N.mimo.filter(r => (!NM || r.obdobi === NM) && (!NK || r.kategorie === NK) && hled(r));
+    $('#list').innerHTML = `${tiles}${fm}${fk}
+      <div class="nk-cols"><div><div class="dod"><div class="dh">Podle druhu</div>${bars || '<div class="s">—</div>'}</div>
+        ${mt ? `<div class="dod"><div class="dh">Po měsících</div>${mt}</div>` : ''}
+        <div class="s" style="padding:0 4px">Každá faktura se počítá jednou, i když přišla víckrát. Zálohy a upomínky se nesčítají (počítá se až daňový doklad). Částky jen z dokladu (ISDOC / PDF), nic se nedopočítává. EUR × ${N.eur_kc}. Jen faktury z nakup@ a fakturace@.</div></div>
+      <div><div class="nk-grid">${karty || '<div class="empty">Nic nenalezeno.</div>'}</div>
+        ${mimo.length ? `<details class="dod" style="margin-top:12px"><summary class="dh" style="cursor:pointer">Zálohy a upomínky — nesčítají se (${mimo.length})</summary><table>${mimo.map(r => radek(r).replace('<tr>', `<tr><td>${esc(r.dodavatel)}</td>`)).join('')}</table></details>` : ''}
+        ${N.necteno.length ? `<details class="dod"><summary class="dh" style="cursor:pointer">⏳ Ještě nepřečtené (${N.necteno.length})</summary>${N.necteno.map(f => `<div class="s">${fd(f.datum)} · ${esc(f.dodavatel)} ${esc(f.cislo)} — ${esc(f.predmet)}</div>`).join('')}</details>` : ''}</div></div>`;
+    document.querySelectorAll('[data-nm]').forEach(a => a.onclick = () => { NM = a.dataset.nm; naklady(); });
+    document.querySelectorAll('[data-nk]').forEach(a => a.onclick = () => { NK = NK === a.dataset.nk ? '' : a.dataset.nk; naklady(); });
   }
   // e-mails + attachments read automatically from nakup@ / fakturace@ (nakup_posta.py, 2026-12-04)
   function posta(p) {
