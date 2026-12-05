@@ -1005,6 +1005,11 @@ function lotOkno(j, nazev) {
         return row(ok, ' <b style="color:#2d5a1b">✓ velikost pro tento dárek</b>') +
           `<details style="margin-top:6px"><summary style="cursor:pointer;font-size:12.5px;color:#a07850">jiná tiskárna</summary>${ZEBRY_DK.filter(z => z !== ok).map(z => row(z, '')).join('')}</details>`;
       })()}
+      <div style="display:flex;gap:6px;align-items:center;margin-top:8px;padding-top:8px;border-top:1px dashed #efe5da">
+        <span style="flex:1;font-size:13.5px;color:#83502e">📄 Arch Avery 3669 na Ricohu (70×50, 15/arch) · od štítku
+          <input id="lot-start" type="number" min="1" max="15" value="1" title="Načatý arch: číslo prvního volného štítku (řádek po řádku)" style="width:48px;padding:4px;border:1px solid #c8976a;border-radius:8px;color:#2a1a0e;background:#fff;font:700 14px Arial"></span>
+        <button data-zb="ARCH" data-arch="3669" data-l="cz" style="${LOT_BTN}padding:8px 12px;background:#2d5a1b;color:#fff;border:0;cursor:pointer">CZ</button>
+        <button data-zb="ARCH" data-arch="3669" data-l="sk" style="${LOT_BTN}padding:8px 12px;background:#83502e;color:#fff;border:0;cursor:pointer">SK</button></div>
       <div id="lot-zb-msg" style="font-size:13px;margin-top:6px"></div></div></div>`;
   document.body.appendChild(box);
   box.onclick = async e => {
@@ -1013,6 +1018,13 @@ function lotOkno(j, nazev) {
     const msg = box.querySelector('#lot-zb-msg'), kusu = +box.querySelector('#lot-kusu').value || 1;
     b.disabled = true; msg.style.color = '#83502e'; msg.textContent = '⏳ Připravuji štítek…';
     try {
+      if (b.dataset.arch) {                  // 📄 A4 label sheet on the office Ricoh (Jan 2026-12-05)
+        const start = +box.querySelector('#lot-start').value || 1;
+        const r = await apiJ('/api/sklad/stitek_vyrobku/arch', {doklad: j.doklad, jazyk: b.dataset.l, arch: b.dataset.arch, kusu, start});
+        msg.style.color = '#2d5a1b';
+        msg.textContent = `✅ ${b.dataset.l.toUpperCase()} ×${r.kusu} na ${r.archu} ${r.archu === 1 ? 'arch' : 'archy'} Avery ${b.dataset.arch} → ${r.tiskarna}. Vlož archy do podavače.`;
+        b.disabled = false; return;
+      }
       const r = await apiJ('/api/sklad/stitek_vyrobku/zebra', {doklad: j.doklad, jazyk: b.dataset.l, tiskarna: b.dataset.zb, kusu});
       try { localStorage.setItem('nw_zebra_dk', b.dataset.zb); } catch (_) {}
       msg.style.color = '#2d5a1b'; msg.textContent = `✅ ${b.dataset.l.toUpperCase()} ×${r.kusu} odesláno na ${r.tiskarna} — vyjede do pár sekund.`;
