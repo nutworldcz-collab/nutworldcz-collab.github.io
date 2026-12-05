@@ -665,7 +665,7 @@ function stTisk(r){
   const chip = (val, txt, on, dis, title) => `<label class="chip" title="${esc(title||'')}" style="${dis?'opacity:.45':''}"><input type="radio" name="st-kam" value="${val}" ${on?'checked':''} ${dis?'disabled':''} onchange="ST_SEL.kam=this.value;stUkaz(stNajdi('${r.id}'))"><span>${txt}</span></label>`;
   let h = `<div class="sec" style="margin-top:18px">Tisk · návrh ${S.n}</div>
     <div class="field"><label>Kam tisknout</label><div class="chips">
-      ${chip('A4', '🖨 Kancelář – arch A4', S.kam==='A4')}
+      ${chip('A4', '🖨 Kancelář – Ricoh (arch A4)', S.kam==='A4')}
       ${tk.map(t => chip(t.id, `🏷️ ${esc(t.nazev)}`, S.kam===t.id, !t.pasuje, t.pasuje ? '' : `v tiskárně je role ${t.size} mm`)).join('')}
       ${chip('PROFI', '🏭 Profi tiskárna (PDF)', S.kam==='PROFI')}</div>
       <div class="hint">Šedé tiskárny mají jinou roli štítků než tenhle rozměr.</div></div>`;
@@ -673,7 +673,12 @@ function stTisk(r){
     h += `<div class="field"><label>Rozložení na arch</label><div class="chips">${(R.rozlozeni||[]).map(o =>
       `<label class="chip"><input type="radio" name="st-rozl" value="${o.id}" ${S.rozl===o.id?'checked':''} onchange="ST_SEL.rozl=this.value;stUkaz(stNajdi('${r.id}'))"><span>${stMini(o)}${esc(o.nazev)}</span></label>`).join('')}</div>
       <div class="hint">Štítky jsou na sebe bez mezer — jeden řez oddělí dva kusy. Nařež podle značek na okraji papíru.</div></div>
-      <a class="btn" href="${API}/stitky/${r.id}/arch.pdf?navrh=${S.n}&rozl=${encodeURIComponent(S.rozl||'')}">⬇ Stáhnout A4 k tisku</a>`;
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px">
+        <label style="font-weight:700;color:var(--br)">Počet archů <input type="text" id="st-archu" value="1" inputmode="numeric" style="width:70px;margin-left:6px"></label>
+        <label style="font-weight:700;color:var(--br)">Papír z <select id="st-zas" style="width:auto;margin-left:6px">
+          <option value="auto" selected>automaticky</option><option value="tray-1">zásobník 1</option><option value="manual">ruční podavač</option></select></label></div>
+      <button class="btn" type="button" onclick="stRicoh('${r.id}',${S.n},this)">🖨 Vytisknout na Ricohu</button>
+      <a class="btn ghost small" href="${API}/stitky/${r.id}/arch.pdf?navrh=${S.n}&rozl=${encodeURIComponent(S.rozl||'')}" style="margin-left:6px">⬇ jen stáhnout PDF</a>`;
   } else if (S.kam === 'PROFI') {
     h += `<a class="btn" href="${stF(r.id)}tisk_${S.n}.pdf" download="nutworld-${r.rozmer}-navrh${S.n}-tiskarna.pdf">⬇ PDF pro tiskárnu</a>
       <span class="hint" style="margin-left:8px">přesný rozměr + 3 mm spadávka + ořezové značky</span>`;
@@ -710,6 +715,14 @@ function stUkaz(r, skok){
     const j = await api('/stitky').catch(() => null); const x = j && j.stitky.find(s => s.id === r.id);
     if (x) { stUkaz(x); if (x.stav === 'hotovo' || x.stav === 'chyba') stKresli(j.stitky); } }, 8000);
   if (skok) box.scrollIntoView({behavior:'smooth', block:'start'});
+}
+async function stRicoh(id, n, b){
+  const k = parseInt(($('#st-archu') || {}).value, 10);
+  if (!(k > 0 && k <= 50)) { alert('Zadej počet archů 1–50.'); return; }
+  b.disabled = true; b.innerHTML = '<span class="spin"></span>Posílám…';
+  try { const r = await api(`/stitky/${id}/a4`, {navrh: n, rozl: ST_SEL.rozl, kopie: k, zasobnik: $('#st-zas').value});
+    b.textContent = `✅ ${r.kopie} ${r.kopie === 1 ? 'arch' : 'archy'} (${r.kusu} ks) – odesláno na Ricoh`; }
+  catch(err) { alert(err.message); b.disabled = false; b.textContent = '🖨 Vytisknout na Ricohu'; }
 }
 async function stZebra(id, n, b){
   const ks = parseInt(($('#st-ks') || {}).value, 10);
