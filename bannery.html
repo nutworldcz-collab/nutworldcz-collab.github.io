@@ -227,7 +227,7 @@ textarea{min-height:64px;resize:vertical}
 <div class="panel">
   <div class="sec">1 · Rozměr a styl</div>
   <div class="field"><label>Rozměr</label><div class="chips" id="st-rozmer"></div>
-    <div class="hint">90 × 50 = kartička k objednávce (vytiskneš na arch A4) · 69 × 75 a 148 × 105 jdou i rovnou na Zebru v dárkovně.</div></div>
+    <div class="hint">90 × 50 = vždy plná A4 (12 ks) · 148 × 105 = A4 po 4 ks nebo po jednom na tiskárnu v dárkovně · 69 × 75 = vždy tiskárna v dárkovně.</div></div>
   <div class="field"><label>Styl</label><div class="chips" id="st-styl"></div>
     <div class="hint" id="st-styl-hint"></div></div>
   <div class="field"><label for="st-tema">Téma</label><select id="st-tema"></select>
@@ -615,7 +615,7 @@ async function akce(id, a){
 const ST = {rozmery:{'90x50':{nazev:'Kartička 90 × 50 mm',zebra:false},'69x75':{nazev:'Štítek 69 × 75 mm',zebra:true},'148x105':{nazev:'A6 na šířku 148 × 105 mm',zebra:true}},
   styly:{kraft:'Kraft + jedna barva',barevny:'Barevný (brand)',nutworldka:'S NutWorldkou',canva:'S ilustrací z Canvy'},
   temata:{obecne:'Běžné',omluva:'Omluva',dekujeme:'Poděkování',vanoce:'Vánoce',firemni:'Firemní',valentyn:'Valentýn',velikonoce:'Velikonoce',narozeniny:'Narozeniny'}};
-const ST_HINT = {kraft:'Jedna tmavá barva, bílé pozadí — na hnědém papíře je pozadí barva papíru. Nejlevnější tisk, jen tenhle styl jde i na Zebru (tiskne černě).',
+const ST_HINT = {kraft:'Jen černá, bílé pozadí — na hnědém papíře je pozadí barva papíru. Nejjednodušší, nejlíp vychází i na tiskárně v dárkovně.',
   barevny:'Barvy značky (linky, rámečky), pozadí vždy bílé — na hnědém papíře/štítku zůstane barva papíru.',
   nutworldka:'NutWorldka v póze podle tématu (omluva = s přesýpacími hodinami, Vánoce, dárek…).',
   canva:'Canva nakreslí dekorativní ilustraci (bez textu), text a logo doplníme přesně. Trvá 2–5 min a potřebuje volný limit Canvy.'};
@@ -641,18 +641,20 @@ const stF = id => `/bannery-soubory/stitky/${id}/`;
 function stNavrhy(r){
   if (r.stav === 'chyba') return `<div class="msg err">⚠️ ${esc(r.chyba || 'Nepovedlo se')}</div>`;
   if (r.stav !== 'hotovo') return `<div class="msg info"><span class="spin"></span>${esc(r.krok || 'Pracuji…')}</div>`;
-  const z = (ST.rozmery[r.rozmer] || {}).zebra && r.styl === 'kraft';
+  const z = (ST.rozmery[r.rozmer] || {}).zebra, a4 = r.rozmer !== '69x75';   // 69×75 always on the dárkovna Zebra
   const v = Date.parse(r.vytvoreno) || 0;
   return `<div class="st-navrhy">${[1,2,3].map(n => `<div class="st-n">
     <a href="${stF(r.id)}nahled_${n}.png?v=${v}" target="_blank"><img src="${stF(r.id)}nahled_${n}.png?v=${v}" alt="Návrh ${n}"></a>
     <div style="font:700 13px 'Exo 2',sans-serif;color:var(--bd);margin:6px 0">Návrh ${n}</div>
     <div class="acts">
-      <a class="btn small" href="${stF(r.id)}tisk_${n}.pdf" download="nutworld-${r.rozmer}-navrh${n}-tisk.pdf">⬇ PDF do tisku</a>
-      <a class="btn ghost small" href="${stF(r.id)}arch_${n}.pdf" download="nutworld-${r.rozmer}-navrh${n}-arch-A4.pdf">⬇ Arch A4 (${r.na_arch || '?'} ks)</a>
-      ${z ? `<button class="btn dark small" type="button" onclick="stZebra('${r.id}',${n},this)">🖨 Na Zebru</button>` : ''}
+      ${a4 ? `<a class="btn small" href="${stF(r.id)}arch_${n}.pdf" download="nutworld-${r.rozmer}-navrh${n}-A4.pdf">⬇ A4 plná (${r.na_arch || '?'} ks)</a>` : ''}
+      ${z ? `<button class="btn ${a4 ? 'dark' : ''} small" type="button" onclick="stZebra('${r.id}',${n},this)">🖨 Tiskárna dárkovna</button>` : ''}
+      <a class="btn ghost small" href="${stF(r.id)}tisk_${n}.pdf" download="nutworld-${r.rozmer}-navrh${n}-tiskarna.pdf" title="pro tiskárnu (spadávka + ořezové značky)">PDF pro tiskárnu</a>
     </div></div>`).join('')}</div>
-    <div class="hint" style="margin-top:10px">PDF do tisku = přesný rozměr + 3 mm spadávka + ořezové značky (pro tiskárnu). Arch A4 = kolik se vejde, vytiskneš v kanceláři a nařežeš podle značek.
-    ${(ST.rozmery[r.rozmer] || {}).zebra && r.styl !== 'kraft' ? '<br>Na Zebru jde jen styl „Kraft + jedna barva“ (Zebra tiskne černě).' : ''}</div>`;
+    <div class="hint" style="margin-top:10px">${r.rozmer === '90x50' ? 'A4 plná = 12 kartiček na stránku (bez mezer), tiskni na A4 a nařež podle značek na okraji.'
+      : r.rozmer === '148x105' ? 'A4 plná = 4 kusy na stránku (A4 je přesně 4× A6) — tiskni na šířku, rozřízni napůl a napůl. Nebo po jednom na tiskárnu v dárkovně (Dárkovna 3).'
+      : '69 × 75 se tiskne na tiskárně v dárkovně (Dárkovna 2).'}
+      Tiskárna v dárkovně tiskne černě — NutWorldka vyjde v odstínech šedi. „PDF pro tiskárnu“ = profi tiskárna (3 mm spadávka + ořezové značky).</div>`;
 }
 async function stVytvor(){
   const b = $('#st-vytvor'), e = $('#st-err'); e.classList.add('hidden');
@@ -678,11 +680,11 @@ function stUkaz(r){
   box.scrollIntoView({behavior:'smooth', block:'start'});
 }
 async function stZebra(id, n, b){
-  const ks = parseInt(prompt('Kolik štítků vytisknout na Zebře?', '1'), 10);
+  const ks = parseInt(prompt('Kolik kusů vytisknout na tiskárně v dárkovně?', '1'), 10);
   if (!(ks > 0 && ks <= 500)) return;
   b.disabled = true; b.innerHTML = '<span class="spin"></span>Posílám…';
   try { const r = await api(`/stitky/${id}/zebra`, {navrh: n, kusu: ks}); b.textContent = `✅ ${r.kusu}× ${r.tiskarna}`; }
-  catch(err) { alert(err.message); b.disabled = false; b.textContent = '🖨 Na Zebru'; }
+  catch(err) { alert(err.message); b.disabled = false; b.textContent = '🖨 Tiskárna dárkovna'; }
 }
 async function stNacti(){
   try { const j = await api('/stitky'); if (j.rozmery) { ST.rozmery = j.rozmery; } stKresli(j.stitky); }
