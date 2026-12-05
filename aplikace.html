@@ -246,7 +246,7 @@ let ALLOWED = null;          // Set of page files the role may open (null = all)
 const NAV = {
   admin:     [['domu'], ['wolf.html'], ['tym'], ['chat.html'], ['vice']],
   plny:      [['domu'], ['vyroba.html'], ['tym', 'skenovat'], ['chat.html', 'nastenky.html'], ['vice']],
-  vyroba:    [['domu'], ['vyroba.html'], ['nastenky.html'], ['tym', 'skenovat'], ['vice']],
+  vyroba:    [['domu'], ['objednavky.html'], ['vyroba.html'], ['tym', 'skenovat'], ['vice']],   // Jan 2026-12-05: rozklad objednávek first, no boards
   obchod:    [['domu'], ['zakazy.html', 'nastenky.html'], ['nabidky.html'], ['tym', 'chat.html', 'kalkulator.html'], ['vice']],
   marketing: [['domu'], ['chat.html'], ['reklamy.html', 'bannery.html'], ['tym', 'nastenky.html'], ['vice']],
   vedeni:    [['domu'], ['zakazy.html'], ['vyroba.html'], ['tym'], ['vice']],
@@ -259,7 +259,7 @@ const NAV = {
   brigadnik: [['pich'], ['ukoly'], ['smeny'], ['vice']],
 };
 const NAV_LABEL = {domu: ['🏠', 'Domů'], skenovat: ['📷', 'Skenovat'], vice: ['☰', 'Více'],
-  'vyroba.html': ['🏭', 'Výroba'], 'chat.html': ['🛍️', 'Zákazníci'], tym: ['💬', 'Tým'], pich: ['⏱', 'Píchačka'], ukoly: ['📋', 'Úkoly'], smeny: ['👷', 'Kdy přijdu'], 'nastenky.html': ['📌', 'Nástěnky'],
+  'vyroba.html': ['🏭', 'Výroba'], 'chat.html': ['🛍️', 'Zákazníci'], tym: ['💬', 'Tým'], pich: ['⏱', 'Píchačka'], ukoly: ['📋', 'Úkoly'], smeny: ['👷', 'Kdy přijdu'], 'nastenky.html': ['📌', 'Nástěnky'], 'objednavky.html': ['🧾', 'Objednávky'],
   'stitky-kontrola.html': ['🏷️', 'Štítky'], 'stitky.html': ['🏷️', 'Štítky'], 'zakazy.html': ['📋', 'Zakázky'],
   'nabidky.html': ['🧾', 'Nabídky'], 'kalkulator.html': ['🧮', 'Kalkulátor'], 'bannery.html': ['🖼️', 'Bannery'],
   'popupy.html': ['💬', 'Popupy'], 'reklamy.html': ['📈', 'Reklamy'], 'expedice/index.html': ['🚚', 'Expedice'], 'doprava.html': ['🚛', 'Doprava'],
@@ -409,6 +409,8 @@ function installHint() {
 const ROLE_HOME = {
   sklad: [['dofasy.html|sklad.html#dofas', '🥜', 'Dofas'], ['prijem-surovin.html', '📦', 'Příjem surovin'], ['archiv-prijmu.html', '🗂️', 'Archiv příjmů'],
           ['#odpis', '💔', 'Odpis'], ['sklad.html', '🏬', 'Sklad'], ['dmt.html', '⏳', 'DMT']],
+  // Jan 2026-12-05: dělník balírny = výrobní rozklad objednávek (tisky + dofasy jsou v něm), firemní zakázky
+  vyroba: [['objednavky.html', '🧾', 'Rozklad objednávek'], ['vyroba.html', '🏭', 'Firemní zakázky']],
 };
 function roleHome() {
   const it = (ROLE_HOME[ME.role] || []).map(([t, ic, n]) => {
@@ -434,7 +436,7 @@ function drawHome() {
     ${ON_SERVER && ME.role !== 'brigadnik' ? `<h2 class="sek">Zeptej se / zadej úkol</h2>
       <div class="ask"><input id="q" placeholder="${ME.role === 'vyroba' ? 'např. co je v dárku 3061, alergeny v kešu…' : 'např. cena kešu 200 g, co je v dárku 3061…'}" enterkeyhint="send" autocomplete="off"><button id="go">→</button></div>
       <div id="ans"></div>` : ''}
-    <h2 class="sek">Rychle otevřít</h2>${tiles(fav)}
+    ${ROLE_HOME[ME.role] ? '' : `<h2 class="sek">Rychle otevřít</h2>${tiles(fav)}`}
     <button class="big b-l" onclick="go('vice')">☰ Všechny nástroje</button>`;
   bindTiles($('#domu'));
   $('#domu').querySelectorAll('[data-rh]').forEach(b => b.onclick = () => openPage(b.dataset.rh));
