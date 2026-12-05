@@ -98,6 +98,15 @@ textarea{min-height:64px;resize:vertical}
 .copy{border:0;background:none;color:var(--br);font:700 11px 'Source Sans 3',sans-serif;cursor:pointer;padding:2px 4px}
 .metabox{background:#f3f0fb;border:1.5px solid #cfc3ea;border-radius:10px;padding:8px 12px;margin-top:8px;font-size:13px}
 .modal input[type=text]{margin-top:8px}
+.st-navrhy{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:12px}
+@media(max-width:860px){.st-navrhy{grid-template-columns:1fr}}
+.st-n{background:#fdf9f6;border:1.5px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.st-n img{max-width:100%;max-height:260px;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.15);background:#fff}
+.st-n .acts{justify-content:center}
+.st-arch{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--kraft);padding:10px 0}
+.st-arch img{height:62px;border-radius:5px;box-shadow:0 1px 5px rgba(0,0,0,.15)}
+.st-arch .t{flex:1;min-width:0}
+.st-arch b{font-family:'Exo 2',sans-serif;color:var(--bd)}
 </style>
 </head>
 <body>
@@ -105,7 +114,7 @@ textarea{min-height:64px;resize:vertical}
   <small>Marketing · NutWorldka</small>
   <h1>🐿️ Generátor bannerů</h1>
   <p>Zadej téma, rozměry a co má banner sdělit. Canva nakreslí NutWorldku, šablona doplní texty, barvy a logo. Hotové bannery najdeš v archivu i v Canvě (složka „Bannery“).</p>
-  <div class="tabs"><button class="tab on" data-t="novy">Nový banner</button><button class="tab" data-t="archiv">Archiv</button></div>
+  <div class="tabs"><button class="tab on" data-t="novy">Nový banner</button><button class="tab" data-t="archiv">Archiv</button><button class="tab" data-t="stitky">🏷️ Štítky a přání</button></div>
 </div></div>
 
 <div class="wrap">
@@ -211,6 +220,50 @@ textarea{min-height:64px;resize:vertical}
   </div>
   <div id="list"></div>
 </section>
+
+<!-- ============ LABELS / CARDS (Jan 2026-12-05) ============ -->
+<section id="t-stitky" class="hidden">
+<div class="grid">
+<div class="panel">
+  <div class="sec">1 · Rozměr a styl</div>
+  <div class="field"><label>Rozměr</label><div class="chips" id="st-rozmer"></div>
+    <div class="hint">90 × 50 = kartička k objednávce (vytiskneš na arch A4) · 69 × 75 a 148 × 105 jdou i rovnou na Zebru v dárkovně.</div></div>
+  <div class="field"><label>Styl</label><div class="chips" id="st-styl"></div>
+    <div class="hint" id="st-styl-hint"></div></div>
+  <div class="field"><label for="st-tema">Téma</label><select id="st-tema"></select>
+    <div class="hint">„Automaticky“ pozná téma z textu (omluva, poděkování, Vánoce…) — podle něj se vybere i póza NutWorldky.</div></div>
+  <div class="field"><label>Jazyk</label><div class="chips">
+    <label class="chip"><input type="radio" name="st-jazyk" value="cz" checked><span>🇨🇿 CZ</span></label>
+    <label class="chip"><input type="radio" name="st-jazyk" value="sk"><span>🇸🇰 SK</span></label></div>
+    <div class="hint">Texty napiš v jazyce štítku. Jazyk mění jen adresu webu (nutworld.cz / .sk).</div></div>
+  <div class="field"><label>Logo firmy (nepovinné)</label>
+    <label class="btn ghost small" for="st-logo-soubor" style="display:inline-block">🏷️ Nahrát logo</label>
+    <input type="file" id="st-logo-soubor" accept="image/png,image/svg+xml,image/jpeg,image/webp" class="hidden">
+    <span id="st-logo-box"></span></div>
+</div>
+<div class="panel">
+  <div class="sec">2 · Text</div>
+  <div class="field"><label for="st-nadpis">Hlavní text</label>
+    <input type="text" id="st-nadpis" maxlength="120" placeholder="např. Omlouváme se za zpoždění"></div>
+  <div class="field"><label for="st-text">Menší text (nepovinné)</label>
+    <textarea id="st-text" maxlength="300" placeholder="např. Vaše objednávka je už na cestě. Děkujeme za trpělivost!"></textarea></div>
+  <div class="field"><label for="st-podpis">Podpis (nepovinné)</label>
+    <input type="text" id="st-podpis" maxlength="80" placeholder="např. Váš tým Nutworld"></div>
+  <div class="row3" style="grid-template-columns:1fr 1fr">
+    <div class="field"><label for="st-nazev">Název v archivu (nepovinné)</label><input type="text" id="st-nazev" maxlength="120"></div>
+    <div class="field"><label for="st-zakazka">Zakázka / objednávka (nepovinné)</label><input type="text" id="st-zakazka" maxlength="80" placeholder="č. objednávky nebo firma"></div></div>
+  <div id="st-err" class="msg err hidden"></div>
+  <button class="btn" id="st-vytvor" type="button">✨ Vytvořit 3 návrhy</button>
+  <span class="hint" style="margin-left:8px" id="st-cas">hotovo za pár vteřin</span>
+</div>
+</div>
+<div class="panel hidden" id="st-vysledek"></div>
+<div class="panel">
+  <div class="sec">Archiv štítků a přání</div>
+  <input type="text" id="st-q" placeholder="🔍 Hledat (text, zakázka, kdo…)" style="margin-bottom:6px">
+  <div id="st-list"></div>
+</div>
+</section>
 </div>
 
 <div class="modal hidden" id="modal" role="alertdialog" aria-modal="true" aria-labelledby="m-hd">
@@ -255,7 +308,9 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => tab(b.dataset.t
 function tab(t){
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.t===t));
   $('#t-novy').classList.toggle('hidden', t!=='novy'); $('#t-archiv').classList.toggle('hidden', t!=='archiv');
+  $('#t-stitky').classList.toggle('hidden', t!=='stitky');
   if (t==='archiv') nacti();
+  if (t==='stitky') stNacti();
 }
 
 // text inputs per language
@@ -556,9 +611,116 @@ async function akce(id, a){
   if (sp.get('sdeleni')) $('#sdeleni').value = sp.get('sdeleni');
   if (sp.get('kod')) { $('#kod_p').value = sp.get('kod'); setTimeout(() => $('#najdi').click(), 600); } }
 
+// ============ labels / greeting cards (nw_stitky on the server) ============
+const ST = {rozmery:{'90x50':{nazev:'Kartička 90 × 50 mm',zebra:false},'69x75':{nazev:'Štítek 69 × 75 mm',zebra:true},'148x105':{nazev:'A6 na šířku 148 × 105 mm',zebra:true}},
+  styly:{kraft:'Kraft + jedna barva',barevny:'Barevný (brand)',nutworldka:'S NutWorldkou',canva:'S ilustrací z Canvy'},
+  temata:{obecne:'Běžné',omluva:'Omluva',dekujeme:'Poděkování',vanoce:'Vánoce',firemni:'Firemní',valentyn:'Valentýn',velikonoce:'Velikonoce',narozeniny:'Narozeniny'}};
+const ST_HINT = {kraft:'Jedna tmavá barva na hnědý kraftový papír — nejlevnější tisk, sedí k našim obalům. Jen tenhle styl jde i na Zebru (tiskne černě).',
+  barevny:'Barvy značky na bílý papír (vytiskneš na arch A4 nebo v tiskárně).',
+  nutworldka:'NutWorldka v póze podle tématu (omluva = s přesýpacími hodinami, Vánoce, dárek…).',
+  canva:'Canva nakreslí dekorativní ilustraci (bez textu), text a logo doplníme přesně. Trvá 2–5 min a potřebuje volný limit Canvy.'};
+let ST_LOGO = '', ST_DATA = [], stTimer = null;
+function stChips(){
+  $('#st-rozmer').innerHTML = Object.entries(ST.rozmery).map(([k,v],i) => `<label class="chip"><input type="radio" name="st-rozmer" value="${k}" ${i===0?'checked':''}><span>${esc(v.nazev)}</span></label>`).join('');
+  $('#st-styl').innerHTML = Object.entries(ST.styly).map(([k,v],i) => `<label class="chip"><input type="radio" name="st-styl" value="${k}" ${i===0?'checked':''}><span>${esc(v)}</span></label>`).join('');
+  $('#st-tema').innerHTML = '<option value="">Automaticky podle textu</option>' + Object.entries(ST.temata).map(([k,v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+  document.querySelectorAll('input[name=st-styl]').forEach(i => i.onchange = stStylHint); stStylHint();
+}
+function stStylHint(){ const v = val('st-styl')[0]; $('#st-styl-hint').textContent = ST_HINT[v] || '';
+  $('#st-cas').textContent = v === 'canva' ? 'trvá 2–5 minut, výsledek se objeví sám' : 'hotovo za pár vteřin'; }
+stChips();
+$('#st-logo-soubor').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('#st-logo-box').innerHTML = '<span class="spin"></span>';
+  try { const r = await fetch(API + '/nahrat?druh=logo', {method:'POST', headers:{'Content-Type':'application/octet-stream'}, body:f});
+    const j = await r.json(); if (!r.ok) throw new Error(j.chyba || 'Chyba');
+    ST_LOGO = j.id; $('#st-logo-box').innerHTML = `✅ logo nahráno <button class="copy" type="button" onclick="ST_LOGO='';this.parentNode.innerHTML=''">✕ odebrat</button>`;
+  } catch(err) { $('#st-logo-box').textContent = '⚠️ ' + err.message; }
+};
+const stF = id => `/bannery-soubory/stitky/${id}/`;
+function stNavrhy(r){
+  if (r.stav === 'chyba') return `<div class="msg err">⚠️ ${esc(r.chyba || 'Nepovedlo se')}</div>`;
+  if (r.stav !== 'hotovo') return `<div class="msg info"><span class="spin"></span>${esc(r.krok || 'Pracuji…')}</div>`;
+  const z = (ST.rozmery[r.rozmer] || {}).zebra && r.styl === 'kraft';
+  const v = Date.parse(r.vytvoreno) || 0;
+  return `<div class="st-navrhy">${[1,2,3].map(n => `<div class="st-n">
+    <a href="${stF(r.id)}nahled_${n}.png?v=${v}" target="_blank"><img src="${stF(r.id)}nahled_${n}.png?v=${v}" alt="Návrh ${n}"></a>
+    <div style="font:700 13px 'Exo 2',sans-serif;color:var(--bd);margin:6px 0">Návrh ${n}</div>
+    <div class="acts">
+      <a class="btn small" href="${stF(r.id)}tisk_${n}.pdf" download="nutworld-${r.rozmer}-navrh${n}-tisk.pdf">⬇ PDF do tisku</a>
+      <a class="btn ghost small" href="${stF(r.id)}arch_${n}.pdf" download="nutworld-${r.rozmer}-navrh${n}-arch-A4.pdf">⬇ Arch A4 (${r.na_arch || '?'} ks)</a>
+      ${z ? `<button class="btn dark small" type="button" onclick="stZebra('${r.id}',${n},this)">🖨 Na Zebru</button>` : ''}
+    </div></div>`).join('')}</div>
+    <div class="hint" style="margin-top:10px">PDF do tisku = přesný rozměr + 3 mm spadávka + ořezové značky (pro tiskárnu). Arch A4 = kolik se vejde, vytiskneš v kanceláři a nařežeš podle značek.
+    ${(ST.rozmery[r.rozmer] || {}).zebra && r.styl !== 'kraft' ? '<br>Na Zebru jde jen styl „Kraft + jedna barva“ (Zebra tiskne černě).' : ''}</div>`;
+}
+async function stVytvor(){
+  const b = $('#st-vytvor'), e = $('#st-err'); e.classList.add('hidden');
+  const body = {nadpis: $('#st-nadpis').value.trim(), text: $('#st-text').value.trim(), podpis: $('#st-podpis').value.trim(),
+    rozmer: val('st-rozmer')[0], styl: val('st-styl')[0], tema: $('#st-tema').value, jazyk: val('st-jazyk')[0],
+    logo: ST_LOGO, nazev: $('#st-nazev').value.trim(), zakazka: $('#st-zakazka').value.trim()};
+  if (!body.nadpis) { e.textContent = 'Napiš hlavní text.'; e.classList.remove('hidden'); return; }
+  b.disabled = true; b.innerHTML = '<span class="spin"></span>Kreslím…';
+  try { const r = await api('/stitky/novy', body); stUkaz(r); stNacti(); }
+  catch(err) { e.textContent = err.message; e.classList.remove('hidden'); }
+  b.disabled = false; b.textContent = '✨ Vytvořit 3 návrhy';
+}
+$('#st-vytvor').onclick = stVytvor;
+function stUkaz(r){
+  const box = $('#st-vysledek'); box.classList.remove('hidden');
+  box.innerHTML = `<div class="sec">Návrhy · ${esc((ST.rozmery[r.rozmer]||{}).nazev || r.rozmer)} · ${esc(ST.styly[r.styl] || r.styl)}</div>
+    <div style="font:700 16px 'Exo 2',sans-serif;color:var(--bd)">${esc(r.nadpis)}</div>${stNavrhy(r)}`;
+  box.dataset.id = r.id;
+  clearTimeout(stTimer);
+  if (r.stav === 'bezi' || r.stav === 'ceka') stTimer = setTimeout(async () => {
+    const j = await api('/stitky').catch(() => null); const x = j && j.stitky.find(s => s.id === r.id);
+    if (x) { stUkaz(x); if (x.stav === 'hotovo' || x.stav === 'chyba') stKresli(j.stitky); } }, 8000);
+  box.scrollIntoView({behavior:'smooth', block:'start'});
+}
+async function stZebra(id, n, b){
+  const ks = parseInt(prompt('Kolik štítků vytisknout na Zebře?', '1'), 10);
+  if (!(ks > 0 && ks <= 500)) return;
+  b.disabled = true; b.innerHTML = '<span class="spin"></span>Posílám…';
+  try { const r = await api(`/stitky/${id}/zebra`, {navrh: n, kusu: ks}); b.textContent = `✅ ${r.kusu}× ${r.tiskarna}`; }
+  catch(err) { alert(err.message); b.disabled = false; b.textContent = '🖨 Na Zebru'; }
+}
+async function stNacti(){
+  try { const j = await api('/stitky'); if (j.rozmery) { ST.rozmery = j.rozmery; } stKresli(j.stitky); }
+  catch(err) { $('#st-list').innerHTML = `<div class="hint">${esc(err.message)}</div>`; }
+}
+function stKresli(a){
+  ST_DATA = a || ST_DATA;
+  const q = ($('#st-q').value || '').toLowerCase().trim();
+  const list = ST_DATA.filter(r => !q || JSON.stringify(r).toLowerCase().includes(q)).slice(0, 60);
+  $('#st-list').innerHTML = list.length ? list.map(r => `<div class="st-arch">
+    ${r.stav === 'hotovo' ? `<img src="${stF(r.id)}nahled_1.png?v=${Date.parse(r.vytvoreno)||0}" alt="">` : `<span class="badge ${r.stav}">${r.stav === 'chyba' ? 'chyba' : 'pracuji'}</span>`}
+    <div class="t"><b>${esc(r.nazev || r.nadpis)}</b><div class="meta" style="margin:2px 0 0">${esc((ST.rozmery[r.rozmer]||{}).nazev || r.rozmer)} · ${esc(ST.styly[r.styl] || r.styl)}
+      · ${esc(r.autor || '')} · ${new Date(r.vytvoreno).toLocaleString('cs-CZ')}${r.zakazka ? ' · 📦 ' + esc(r.zakazka) : ''}</div></div>
+    <button class="btn ghost small" type="button" onclick="stOtevri('${r.id}')">Otevřít</button>
+    <button class="btn ghost small" type="button" onclick="stZnovu('${r.id}')">🎨 Upravit / jiný rozměr</button></div>`).join('')
+    : '<div class="hint">Zatím žádné štítky.</div>';
+}
+$('#st-q').oninput = () => stKresli();
+function stOtevri(id){ const r = ST_DATA.find(x => x.id === id); if (r) stUkaz(r); }
+function stZnovu(id){
+  const r = ST_DATA.find(x => x.id === id); if (!r) return;
+  $('#st-nadpis').value = r.nadpis || ''; $('#st-text').value = r.text || ''; $('#st-podpis').value = r.podpis || '';
+  $('#st-zakazka').value = r.zakazka || ''; $('#st-tema').value = r.tema || '';
+  const s = (n, v) => { const i = document.querySelector(`input[name=${n}][value="${v}"]`); if (i) i.checked = true; };
+  s('st-rozmer', r.rozmer); s('st-styl', r.styl); s('st-jazyk', r.jazyk || 'cz'); stStylHint();
+  ST_LOGO = r.logo || ''; $('#st-logo-box').textContent = ST_LOGO ? '✅ logo z původního štítku' : '';
+  window.scrollTo({top: 0, behavior: 'smooth'}); $('#st-nadpis').focus();
+}
+// pre-fill: bannery.html?stitek=Omlouváme se za zpoždění&text=…&zakazka=12345&rozmer=90x50 (links from Chybí, zakázky, asistent)
+{ const sp = new URLSearchParams(location.search);
+  if (sp.get('stitek')) { $('#st-nadpis').value = sp.get('stitek'); $('#st-text').value = sp.get('text') || '';
+    $('#st-zakazka').value = sp.get('zakazka') || '';
+    if (sp.get('rozmer')) { const i = document.querySelector(`input[name=st-rozmer][value="${sp.get('rozmer')}"]`); if (i) i.checked = true; }
+    setTimeout(() => tab('stitky'), 0); } }
+
 // start: archive directly when opened from an e-mail link; detect GitHub copy (no API there)
 fetch(API + '/archiv').then(r => { if (!(r.headers.get('content-type')||'').includes('json')) throw 0; return r.json(); })
-  .then(r => { ME = r; DATA = r.bannery; if (location.hash.length > 1) tab('archiv'); })
+  .then(r => { ME = r; DATA = r.bannery; if (location.hash === '#stitky' || new URLSearchParams(location.search).get('stitek')) tab('stitky'); else if (location.hash.length > 1) tab('archiv'); })
   .catch(() => { if (!location.hostname.startsWith('nastroje')) { $('#offline').classList.remove('hidden');
     document.querySelectorAll('.btn').forEach(b => b.disabled = true); } });
 </script>
