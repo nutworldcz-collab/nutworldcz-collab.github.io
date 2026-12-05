@@ -638,24 +638,55 @@ $('#st-logo-soubor').onchange = async e => {
   } catch(err) { $('#st-logo-box').textContent = '⚠️ ' + err.message; }
 };
 const stF = id => `/bannery-soubory/stitky/${id}/`;
+let ST_SEL = {};
+function stDefKam(r){ return r.rozmer === '69x75' ? ((stRoz(r).tiskarny || []).find(t => t.pasuje) || {}).id || 'A4' : 'A4'; }
+function stRoz(r){ return ST.rozmery[r.rozmer] || {}; }
+function stMini(o){   // tiny sheet sketch for a layout
+  const W = o.na_sirku ? 42 : 30, H = o.na_sirku ? 30 : 42, cw = W / (o.id === 'one' ? 2 : o.cols), ch = H / (o.id === 'one' ? 2 : o.rows);
+  let r = '';
+  if (o.id === 'one') r = `<rect x="${W/4}" y="${H/4}" width="${W/2}" height="${H/2}" fill="#f7ab31" stroke="#5c381f" stroke-width=".6"/>`;
+  else for (let i = 0; i < o.cols; i++) for (let j = 0; j < o.rows; j++)
+    r += `<rect x="${i*cw+.4}" y="${j*ch+.4}" width="${cw-.8}" height="${ch-.8}" fill="#f7ab31" stroke="#5c381f" stroke-width=".6"/>`;
+  return `<svg width="${W+2}" height="${H+2}" viewBox="-1 -1 ${W+2} ${H+2}" style="vertical-align:middle;margin-right:6px"><rect x="0" y="0" width="${W}" height="${H}" fill="#fff" stroke="#999" stroke-width=".6"/>${r}</svg>`;
+}
 function stNavrhy(r){
   if (r.stav === 'chyba') return `<div class="msg err">⚠️ ${esc(r.chyba || 'Nepovedlo se')}</div>`;
   if (r.stav !== 'hotovo') return `<div class="msg info"><span class="spin"></span>${esc(r.krok || 'Pracuji…')}</div>`;
-  const z = (ST.rozmery[r.rozmer] || {}).zebra, a4 = r.rozmer !== '69x75';   // 69×75 always on the dárkovna Zebra
+  if (ST_SEL.id !== r.id) ST_SEL = {id: r.id, n: 1, kam: stDefKam(r), rozl: ((stRoz(r).rozlozeni || [])[0] || {}).id};
   const v = Date.parse(r.vytvoreno) || 0;
-  return `<div class="st-navrhy">${[1,2,3].map(n => `<div class="st-n">
-    <a href="${stF(r.id)}nahled_${n}.png?v=${v}" target="_blank"><img src="${stF(r.id)}nahled_${n}.png?v=${v}" alt="Návrh ${n}"></a>
-    <div style="font:700 13px 'Exo 2',sans-serif;color:var(--bd);margin:6px 0">Návrh ${n}</div>
-    <div class="acts">
-      ${a4 ? `<a class="btn small" href="${stF(r.id)}arch_${n}.pdf" download="nutworld-${r.rozmer}-navrh${n}-A4.pdf">⬇ A4 plná (${r.na_arch || '?'} ks)</a>` : ''}
-      ${z ? `<button class="btn ${a4 ? 'dark' : ''} small" type="button" onclick="stZebra('${r.id}',${n},this)">🖨 Tiskárna dárkovna</button>` : ''}
-      <a class="btn ghost small" href="${stF(r.id)}tisk_${n}.pdf" download="nutworld-${r.rozmer}-navrh${n}-tiskarna.pdf" title="pro tiskárnu (spadávka + ořezové značky)">PDF pro tiskárnu</a>
-    </div></div>`).join('')}</div>
-    <div class="hint" style="margin-top:10px">${r.rozmer === '90x50' ? 'A4 plná = 12 kartiček na stránku (bez mezer), tiskni na A4 a nařež podle značek na okraji.'
-      : r.rozmer === '148x105' ? 'A4 plná = 4 kusy na stránku (A4 je přesně 4× A6) — tiskni na šířku, rozřízni napůl a napůl. Nebo po jednom na tiskárnu v dárkovně (Dárkovna 3).'
-      : '69 × 75 se tiskne na tiskárně v dárkovně (Dárkovna 2).'}
-      Tiskárna v dárkovně tiskne černě — NutWorldka vyjde v odstínech šedi. „PDF pro tiskárnu“ = profi tiskárna (3 mm spadávka + ořezové značky).</div>`;
+  return `<div class="hint" style="margin-top:6px">Klikni na návrh, který chceš tisknout.</div>
+    <div class="st-navrhy">${[1,2,3].map(n => `<div class="st-n" style="cursor:pointer;${ST_SEL.n===n?'border-color:var(--amb);box-shadow:0 0 0 3px rgba(247,171,49,.35)':''}" onclick="ST_SEL.n=${n};stUkaz(stNajdi('${r.id}'))">
+    <img src="${stF(r.id)}nahled_${n}.png?v=${v}" alt="Návrh ${n}">
+    <div style="font:700 13px 'Exo 2',sans-serif;color:var(--bd);margin-top:6px">${ST_SEL.n===n?'✅ ':''}Návrh ${n}</div></div>`).join('')}</div>
+    ${stTisk(r)}`;
 }
+function stTisk(r){
+  const R = stRoz(r), S = ST_SEL, tk = R.tiskarny || [];
+  const chip = (val, txt, on, dis, title) => `<label class="chip" title="${esc(title||'')}" style="${dis?'opacity:.45':''}"><input type="radio" name="st-kam" value="${val}" ${on?'checked':''} ${dis?'disabled':''} onchange="ST_SEL.kam=this.value;stUkaz(stNajdi('${r.id}'))"><span>${txt}</span></label>`;
+  let h = `<div class="sec" style="margin-top:18px">Tisk · návrh ${S.n}</div>
+    <div class="field"><label>Kam tisknout</label><div class="chips">
+      ${chip('A4', '🖨 Kancelář – arch A4', S.kam==='A4')}
+      ${tk.map(t => chip(t.id, `🏷️ ${esc(t.nazev)}`, S.kam===t.id, !t.pasuje, t.pasuje ? '' : `v tiskárně je role ${t.size} mm`)).join('')}
+      ${chip('PROFI', '🏭 Profi tiskárna (PDF)', S.kam==='PROFI')}</div>
+      <div class="hint">Šedé tiskárny mají jinou roli štítků než tenhle rozměr.</div></div>`;
+  if (S.kam === 'A4') {
+    h += `<div class="field"><label>Rozložení na arch</label><div class="chips">${(R.rozlozeni||[]).map(o =>
+      `<label class="chip"><input type="radio" name="st-rozl" value="${o.id}" ${S.rozl===o.id?'checked':''} onchange="ST_SEL.rozl=this.value;stUkaz(stNajdi('${r.id}'))"><span>${stMini(o)}${esc(o.nazev)}</span></label>`).join('')}</div>
+      <div class="hint">Štítky jsou na sebe bez mezer — jeden řez oddělí dva kusy. Nařež podle značek na okraji papíru.</div></div>
+      <a class="btn" href="${API}/stitky/${r.id}/arch.pdf?navrh=${S.n}&rozl=${encodeURIComponent(S.rozl||'')}">⬇ Stáhnout A4 k tisku</a>`;
+  } else if (S.kam === 'PROFI') {
+    h += `<a class="btn" href="${stF(r.id)}tisk_${S.n}.pdf" download="nutworld-${r.rozmer}-navrh${S.n}-tiskarna.pdf">⬇ PDF pro tiskárnu</a>
+      <span class="hint" style="margin-left:8px">přesný rozměr + 3 mm spadávka + ořezové značky</span>`;
+  } else {
+    h += `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label style="font-weight:700;color:var(--br)">Počet kusů
+      <input type="text" id="st-ks" value="1" inputmode="numeric" style="width:80px;margin-left:6px"></label>
+      <button class="btn" type="button" onclick="stZebra('${r.id}',${S.n},this)">🖨 Vytisknout v dárkovně</button></div>
+      <div class="hint">Tiskárna v dárkovně tiskne černě — NutWorldka vyjde v odstínech šedi, nejčistší je kraft styl.</div>`;
+  }
+  return `<div style="border-top:1.5px solid var(--kraft);margin-top:14px;padding-top:4px">${h}</div>`;
+}
+function stNajdi(id){ return ST_DATA.find(x => x.id === id) || ST_LAST; }
+let ST_LAST = null;
 async function stVytvor(){
   const b = $('#st-vytvor'), e = $('#st-err'); e.classList.add('hidden');
   const body = {nadpis: $('#st-nadpis').value.trim(), text: $('#st-text').value.trim(), podpis: $('#st-podpis').value.trim(),
@@ -663,12 +694,13 @@ async function stVytvor(){
     logo: ST_LOGO, nazev: $('#st-nazev').value.trim(), zakazka: $('#st-zakazka').value.trim()};
   if (!body.nadpis) { e.textContent = 'Napiš hlavní text.'; e.classList.remove('hidden'); return; }
   b.disabled = true; b.innerHTML = '<span class="spin"></span>Kreslím…';
-  try { const r = await api('/stitky/novy', body); stUkaz(r); stNacti(); }
+  try { const r = await api('/stitky/novy', body); stUkaz(r, true); stNacti(); }
   catch(err) { e.textContent = err.message; e.classList.remove('hidden'); }
   b.disabled = false; b.textContent = '✨ Vytvořit 3 návrhy';
 }
 $('#st-vytvor').onclick = stVytvor;
-function stUkaz(r){
+function stUkaz(r, skok){
+  ST_LAST = r;
   const box = $('#st-vysledek'); box.classList.remove('hidden');
   box.innerHTML = `<div class="sec">Návrhy · ${esc((ST.rozmery[r.rozmer]||{}).nazev || r.rozmer)} · ${esc(ST.styly[r.styl] || r.styl)}</div>
     <div style="font:700 16px 'Exo 2',sans-serif;color:var(--bd)">${esc(r.nadpis)}</div>${stNavrhy(r)}`;
@@ -677,17 +709,17 @@ function stUkaz(r){
   if (r.stav === 'bezi' || r.stav === 'ceka') stTimer = setTimeout(async () => {
     const j = await api('/stitky').catch(() => null); const x = j && j.stitky.find(s => s.id === r.id);
     if (x) { stUkaz(x); if (x.stav === 'hotovo' || x.stav === 'chyba') stKresli(j.stitky); } }, 8000);
-  box.scrollIntoView({behavior:'smooth', block:'start'});
+  if (skok) box.scrollIntoView({behavior:'smooth', block:'start'});
 }
 async function stZebra(id, n, b){
-  const ks = parseInt(prompt('Kolik kusů vytisknout na tiskárně v dárkovně?', '1'), 10);
-  if (!(ks > 0 && ks <= 500)) return;
+  const ks = parseInt(($('#st-ks') || {}).value, 10);
+  if (!(ks > 0 && ks <= 500)) { alert('Zadej počet 1–500.'); return; }
   b.disabled = true; b.innerHTML = '<span class="spin"></span>Posílám…';
-  try { const r = await api(`/stitky/${id}/zebra`, {navrh: n, kusu: ks}); b.textContent = `✅ ${r.kusu}× ${r.tiskarna}`; }
-  catch(err) { alert(err.message); b.disabled = false; b.textContent = '🖨 Tiskárna dárkovna'; }
+  try { const r = await api(`/stitky/${id}/zebra`, {navrh: n, kusu: ks, tiskarna: ST_SEL.kam}); b.textContent = `✅ ${r.kusu}× odesláno – ${r.tiskarna}`; }
+  catch(err) { alert(err.message); b.disabled = false; b.textContent = '🖨 Vytisknout v dárkovně'; }
 }
 async function stNacti(){
-  try { const j = await api('/stitky'); if (j.rozmery) { ST.rozmery = j.rozmery; } stKresli(j.stitky); }
+  try { const j = await api('/stitky'); if (j.rozmery) { ST.rozmery = j.rozmery; if (ST_LAST && !$('#st-vysledek').classList.contains('hidden')) stUkaz(stNajdi(ST_LAST.id)); } stKresli(j.stitky); }
   catch(err) { $('#st-list').innerHTML = `<div class="hint">${esc(err.message)}</div>`; }
 }
 function stKresli(a){
@@ -703,7 +735,7 @@ function stKresli(a){
     : '<div class="hint">Zatím žádné štítky.</div>';
 }
 $('#st-q').oninput = () => stKresli();
-function stOtevri(id){ const r = ST_DATA.find(x => x.id === id); if (r) stUkaz(r); }
+function stOtevri(id){ const r = ST_DATA.find(x => x.id === id); if (r) stUkaz(r, true); }
 function stZnovu(id){
   const r = ST_DATA.find(x => x.id === id); if (!r) return;
   $('#st-nadpis').value = r.nadpis || ''; $('#st-text').value = r.text || ''; $('#st-podpis').value = r.podpis || '';
