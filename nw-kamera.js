@@ -12,7 +12,8 @@
 
   let jsqrP = null;
   const jsqr = () => window.jsQR ? Promise.resolve() : (jsqrP = jsqrP || new Promise((ok, no) => {
-    const sc = document.createElement('script'); sc.src = '/vendor/jsQR-1.4.0.js'; sc.onload = ok; sc.onerror = () => { jsqrP = null; no(new Error('jsQR')); };
+    const sc = document.createElement('script'); sc.src = window.NW_JSQR_SRC || '/vendor/jsQR-1.4.0.js';   // login page (no session yet) → /_auth/js/jsqr.js
+    sc.onload = ok; sc.onerror = () => { jsqrP = null; no(new Error('jsQR')); };
     document.head.appendChild(sc); }));
 
   // v = <video>, opt = {stav(text, isErr), sw: <button> for switching (optional), hd: true = ask 1080p, onStart()}
