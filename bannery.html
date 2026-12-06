@@ -980,6 +980,8 @@ async function vdNacti(){
     const files = (r.soubory || []).map(s => `<div class="f"><video src="${vdF(r.id)}${encodeURIComponent(s.soubor)}?v=${v}" controls preload="metadata" playsinline></video>
       ${s.jazyk.toUpperCase()} · ${s.delka} s · <a href="${vdF(r.id)}${encodeURIComponent(s.soubor)}" download>⬇ stáhnout</a></div>`).join('');
     const acts = VD.admin ? `<div class="acts">${r.stav === 'chyba' ? `<button class="btn small" type="button" onclick="vdZnovu('${r.id}',this)">↻ Zkusit znovu (zaplacené části se použijí)</button>` : ''}
+      ${r.stav === 'hotovo' ? `<button class="btn small" type="button" onclick="vdPopup('${r.id}',this)">📣 ${r.popup ? 'Znovu do popupu' : 'Do popupu na e-shop'}</button>` : ''}
+      ${r.popup ? '<a class="btn ghost small" href="/popupy.html">Otevřít popupy ↗</a>' : ''}
       ${r.stav !== 'bezi' ? `<button class="btn ghost small" type="button" onclick="vdSmazat('${r.id}')">🗑 Smazat</button>` : ''}</div>` : '';
     return `<div class="card${location.hash === '#video-'+r.id ? ' hl' : ''}" id="video-${r.id}"><h3>${esc(r.nazev)}</h3>
       <div class="meta">${esc(T[r.typ] || r.typ)} · ${r.jazyky.map(j => j.toUpperCase()).join(' + ')} · ${esc(r.autor || '')} · ${new Date(r.vytvoreno).toLocaleString('cs-CZ')}
@@ -987,6 +989,12 @@ async function vdNacti(){
       ${stav}<div class="vd-videa">${files}</div>${acts}</div>`; }).join('') : '<div class="hint">Zatím žádná videa.</div>';
   clearTimeout(vdTimer);
   if (VD.videa.some(x => x.stav === 'ceka' || x.stav === 'bezi')) vdTimer = setTimeout(vdNacti, 10000);
+}
+async function vdPopup(id, b){   // small web copy for the e-shop popup (nothing goes live until a popup uses it)
+  b.disabled = true; b.innerHTML = '<span class="spin"></span>Připravuji…';
+  try { const r = await api(`/videa/${id}/popup`, {});
+    b.textContent = `✅ Připraveno (${Object.entries(r.velikost_kb).map(([j,k]) => j.toUpperCase()+' '+k+' kB').join(', ')}) — vyber ho v Popupech`; vdNacti(); }
+  catch(e) { alert(e.message); b.disabled = false; b.textContent = '📣 Do popupu na e-shop'; }
 }
 async function vdZnovu(id, b){ b.disabled = true; try { await api(`/videa/${id}/znovu`, {}); vdNacti(); } catch(e) { alert(e.message); b.disabled = false; } }
 function vdSmazat(id){
