@@ -59,7 +59,9 @@
 .nv-g{color:var(--fg2)}
 .nv-do{display:block;font-size:12px;color:var(--fg2);font-weight:400;margin-top:1px}
 .nv-blok .ing-src-list,.nv-blok .gift-badge,.nv-blok .nh-old,.nv-blok .prod-code-inline{display:none}
-.nv-blok .product-row:not(.nv-open) .sklad-badge,.nv-blok .product-row:not(.nv-open) .vu-chips{display:none}
+.nv-orig{display:none}
+.nv-blok .product-row:not(.nv-open) .vu-chips:not(:has(.vu-chip.bezi,.vu-chip.pauza,.vu-chip.ke_kontrole)){display:none}
+.nv-blok .prod-name .sklad-badge{margin-top:3px}
 .nv-blok .product-row.nv-open{background:var(--bg2)}
 .nv-blok .product-row.nv-open .ing-src-list{display:flex}
 .nv-vic{font-size:20px;color:var(--fg3);padding:0 4px}
@@ -187,8 +189,8 @@
       let h = makeProductRow(x.it, x.q, p.color, gs);
       const src = x.src;
       const kam1 = src.length ? `<span class="nv-do">→ ${src.map(s => `${at(s.name)} <b>${s.qty}×</b>`).join(' · ')}</span>` : '';
-      h = h.replace(`<span class="prod-name">${x.it.name}`, `<span class="prod-name" title="${at(x.it.name)}">${radekNazev(x.it, naz, x.sl)}${kam1}`);
-      return h.replace(/<\/div>\s*$/, '<span class="nv-vic" title="Další: Beru si, úkol, štítek, sklad, dofas">›</span></div>');
+      h = h.replace(`<span class="prod-name">${x.it.name}`, `<span class="prod-name" title="${at(x.it.name)}"><span class="nv-orig">${x.it.name}</span>${radekNazev(x.it, naz, x.sl)}${kam1}`);
+      return h.replace(/<\/div>\s*$/, '<span class="nv-vic" title="Beru si / Zadat úkol">›</span></div>');
     }).join('');
     return `<div class="variant-card nv-blok${NV.open.has(id) ? '' : ' zav'}" data-nv="${at(id)}" data-p="${at(p.parent)}" data-g="${at(b.g)}">
       <div class="variant-header nv-hlava" style="border-left:4px solid ${p.color}">
