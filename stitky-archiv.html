@@ -157,7 +157,8 @@ function renderEntry(e){
         const url = pdfUrl(p.file);
         const label = p.lang === 'cz' ? '📄 PDF CZ' : p.lang === 'sk' ? '📄 PDF SK' : `📄 ${p.lang}`;
         if(url) return `<a href="${url}" download class="pdf-btn">${esc(label)}</a>`
-                     + `<button class="pdf-btn preview" onclick="openPreview(${JSON.stringify(url)},${JSON.stringify(label)})">👁️</button>`;
+                     + `<button class="pdf-btn preview" onclick="openPreview(${JSON.stringify(url)},${JSON.stringify(label)})">👁️</button>`
+                     + (e.size === '70x50' ? `<button class="pdf-btn" title="Vytisknout na arch Avery 3669 na Ricohu v kanceláři" onclick='naArch(${JSON.stringify(p.file)},${JSON.stringify(label.replace('📄 PDF ', ''))},this)'>🖨 Arch 3669</button>` : '');
         return `<span class="pdf-btn na" title="PDF dostupné jen na serveru">${esc(label)}</span>`;
       }).join('')
     : '<span style="font-size:11px;color:var(--muted)">PDF nedostupné</span>';
@@ -213,6 +214,23 @@ function render(){
     listEl.innerHTML = filtered.map(renderEntry).join('');
     listEl.style.display='flex';
   }
+}
+
+// 🖨 archived 70×50 label -> A4 sheet Avery 3669 -> office Ricoh queue (nw_sklad /api/sklad/archiv/arch, Jan 2026-12-06)
+async function naArch(file, lang, btn){
+  const ks = prompt(`Kolik štítků ${lang} vytisknout na arch Avery 3669 (15 na arch)?`, '15');
+  if(!ks) return;
+  const start = prompt('Od kterého štítku na archu začít? (1 = nový arch, u načatého číslo prvního volného, řádek po řádku)', '1');
+  if(!start) return;
+  btn.disabled = true; const t0 = btn.textContent; btn.textContent = '⏳';
+  try {
+    const r = await fetch('/api/sklad/archiv/arch', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({file, arch:'3669', kusu:+ks, start:+start})});
+    const j = await r.json().catch(() => ({}));
+    if(!r.ok || j.chyba) throw new Error(j.chyba || `HTTP ${r.status}`);
+    alert(`✅ ${j.kusu} štítků na ${j.archu} ${j.archu === 1 ? 'arch' : 'archy'} → ${j.tiskarna || 'Ricoh'}.\nVlož archy Avery 3669 do podavače (tiskne se, když je notebook ve firmě).`);
+  } catch(err) { alert('⚠️ ' + err.message); }
+  btn.disabled = false; btn.textContent = t0;
 }
 
 function copyCode(code){
