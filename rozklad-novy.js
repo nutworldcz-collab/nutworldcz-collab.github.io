@@ -11,7 +11,7 @@
   const put = (k, v) => { try { localStorage.setItem('nw_nv_' + k + '|' + me(), JSON.stringify(v)); } catch (e) {} };
   const rep = () => { try { return REPORT; } catch (e) { return null; } };   // `let REPORT` of the page (not on window)
   const at = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-  const NV = window.NV = {on: get('on', false), p: get('p', []), g: get('g', []), misto: get('misto', 'vse'), open: new Set(get('open', [])),
+  const NV = window.NV = {on: get('on', false), p: [], g: [], misto: get('misto', 'vse'), open: new Set(get('open', [])),
                           dilna: null, dofas: {}};
 
   // ── styles (only inside the new view)
@@ -20,49 +20,49 @@
 #view-novy.active{background:#6fa044;border-color:#6fa044;color:#fff}
 .nv-bar{max-width:1400px;margin:8px auto 0;padding:0 16px}
 .nv-mista{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}
-.nv-misto{background:#fff;border:2px solid #e3cdb5;border-radius:12px;padding:9px 12px;cursor:pointer;text-align:left;font:inherit;color:#3e2c1c}
-.nv-misto.on{border-color:#5c381f;box-shadow:0 0 0 3px rgba(92,56,31,.15)}
-.nv-misto b{display:block;font-size:14px}.nv-misto span{font-size:12px;color:#8a6040}.nv-misto span i{font-style:normal;font-weight:800;color:#3e2c1c;font-size:15px}
-.nv-co{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:#fff;border:2px solid #e3cdb5;border-radius:12px;padding:8px 10px}
-.nv-co .l{font-weight:800;color:#5c381f;font-size:13px;margin-right:2px}
-.nv-f{padding:7px 12px;border-radius:18px;background:#f1e6da;font-weight:700;font-size:13px;color:#5c381f;cursor:pointer;border:2px solid transparent;font-family:inherit}
-.nv-f.on{background:#6fa044;color:#fff}.nv-f.g{background:#faf4ee;border-color:#e3cdb5;font-size:12px}.nv-f.g.on{background:#6fa044;border-color:#6fa044}
-.nv-co .pam{font-size:11px;color:#8a6040;margin-left:auto}
+.nv-misto{background:var(--bg3);border:2px solid var(--border);border-radius:12px;padding:9px 12px;cursor:pointer;text-align:left;font:inherit;color:var(--fg)}
+.nv-misto.on{border-color:var(--fg);box-shadow:0 0 0 3px rgba(92,56,31,.15)}
+.nv-misto b{display:block;font-size:14px}.nv-misto span{font-size:12px;color:var(--fg2)}.nv-misto span i{font-style:normal;font-weight:800;color:var(--fg);font-size:15px}
+.nv-co{display:flex;gap:6px;flex-wrap:wrap;align-items:center;background:var(--bg3);border:2px solid var(--border);border-radius:12px;padding:8px 10px}
+.nv-co .l{font-weight:800;color:var(--fg);font-size:13px;margin-right:2px}
+.nv-f{padding:7px 12px;border-radius:18px;background:var(--bg2);font-weight:700;font-size:13px;color:var(--fg);cursor:pointer;border:2px solid transparent;font-family:inherit}
+.nv-f.on{background:#6fa044;color:#fff}.nv-f.g{background:var(--bg);border-color:var(--border);font-size:12px}.nv-f.g.on{background:#6fa044;border-color:#6fa044}
+.nv-co .pam{font-size:11px;color:var(--fg2);margin-left:auto}
 .nv-grid{display:grid;grid-template-columns:1fr;gap:10px;padding:4px 0 8px}
 @media(min-width:1300px){.nv-grid{grid-template-columns:1fr 1fr;align-items:start}}
-.nv-blok{border:1.5px solid #e3cdb5;border-radius:12px;background:#fff}
+.nv-blok{border:1.5px solid var(--border);border-radius:12px;background:var(--bg3)}
 .nv-blok.nv-hotovo{opacity:.65}
-.nv-hlava{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 12px;background:#f1e6da;cursor:pointer;user-select:none}
+.nv-hlava{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 12px;background:var(--bg2);cursor:pointer;user-select:none}
 .nv-blok.zav .nv-hlava{border-bottom:0}
-.nv-nazev{font:800 16px 'Exo 2',sans-serif;color:#5c381f !important}
-.nv-ks{font-size:13px;color:#8a6040}.nv-ks b{color:#3e2c1c;font-size:15px}
+.nv-nazev{font:800 16px 'Exo 2',sans-serif;color:var(--fg) !important}
+.nv-ks{font-size:13px;color:var(--fg2)}.nv-ks b{color:var(--fg);font-size:15px}
 .nv-st{font-size:12px;font-weight:800;background:#fde3ec;color:#b0124f;border-radius:10px;padding:2px 8px}
 .nv-sk{font-size:12px;font-weight:700;border-radius:10px;padding:2px 8px;text-decoration:none;white-space:nowrap}
 .nv-sk.ok{background:#e6f2dc;color:#3f6b22}.nv-sk.malo{background:#fff1d6;color:#8a5a00}
-.nv-pp{margin-left:auto;font-size:12px;font-weight:800;color:#83502e;white-space:nowrap}
+.nv-pp{margin-left:auto;font-size:12px;font-weight:800;color:var(--fg2);white-space:nowrap}
 .nv-blok.nv-hotovo .nv-pp{color:#3f6b22}
-.nv-tog{display:inline-block;transition:.15s;color:#83502e}.nv-blok.zav .nv-tog{transform:rotate(-90deg)}
-.nv-kam{flex-basis:100%;font-size:12.5px;color:#5c381f}
+.nv-tog{display:inline-block;transition:.15s;color:var(--fg2)}.nv-blok.zav .nv-tog{transform:rotate(-90deg)}
+.nv-kam{flex-basis:100%;font-size:12.5px;color:var(--fg)}
 .nv-blok.zav .variant-items{display:none}
 .nv-hledam .nv-blok.zav .variant-items{display:block}
 .nv-blok .product-row{display:flex !important;align-items:center;gap:8px;padding:9px 10px;cursor:pointer}
 .nv-blok .product-row>.ing-name-wrap,.nv-blok .product-row>.prod-name{flex:1}
 .nv-blok .done-check{opacity:1 !important;width:28px;height:28px;border:2.5px solid #c8976a;border-radius:7px;display:flex;align-items:center;justify-content:center;
-  font-size:16px;color:transparent;background:#fff}
+  font-size:16px;color:transparent;background:var(--bg3)}
 .nv-blok .product-row.done .done-check{background:#6fa044;border-color:#6fa044;color:#fff}
 .nv-blok .product-row.nv-cast .done-check{background:#f7ab31;border-color:#f7ab31}
 .nv-blok .qty-badge{font:800 18px 'Exo 2',sans-serif;text-align:right;min-width:46px;flex-shrink:0}
 .nv-blok .ing-name-wrap,.nv-blok .prod-name{min-width:0}
 .nv-blok .prod-name{font-size:14.5px}
 .nv-blok .prod-code{font-size:11px;opacity:.6}
-.nv-typ{font-size:12px;color:#8a6040;font-weight:600}
-.nv-g{color:#83502e}
-.nv-do{display:block;font-size:12px;color:#8a6040;font-weight:400;margin-top:1px}
+.nv-typ{font-size:12px;color:var(--fg2);font-weight:600}
+.nv-g{color:var(--fg2)}
+.nv-do{display:block;font-size:12px;color:var(--fg2);font-weight:400;margin-top:1px}
 .nv-blok .ing-src-list,.nv-blok .gift-badge,.nv-blok .nh-old,.nv-blok .prod-code-inline{display:none}
 .nv-blok .product-row:not(.nv-open) .sklad-badge,.nv-blok .product-row:not(.nv-open) .vu-chips{display:none}
-.nv-blok .product-row.nv-open{background:#fbf6f0}
+.nv-blok .product-row.nv-open{background:var(--bg2)}
 .nv-blok .product-row.nv-open .ing-src-list{display:flex}
-.nv-vic{font-size:20px;color:#c8976a;padding:0 4px}
+.nv-vic{font-size:20px;color:var(--fg3);padding:0 4px}
 .nv-skryt{display:none !important}
 @media(max-width:700px){.nv-mista{grid-template-columns:1fr 1fr}.nv-blok .prod-code{display:none}.nv-blok .product-row{flex-wrap:wrap}}`;
   document.head.appendChild(css);
@@ -74,7 +74,7 @@
   document.getElementById('view-vyroba').after(btn);
   const label = () => { btn.textContent = NV.on ? '🆕 Nový pohled ✓' : '🆕 Nový pohled'; btn.classList.toggle('active', NV.on); };
   label();
-  btn.onclick = () => { NV.on = !NV.on; put('on', NV.on); label(); bar(); setView('druh', document.getElementById('view-druh')); };
+  btn.onclick = () => { NV.on = !NV.on; put('on', NV.on); label(); const v = activeView === 'vyroba' ? 'vyroba' : 'druh'; bar(); setView(v, document.getElementById('view-' + v)); };
 
   // ── helpers
   const gramy = it => { const m = String(it.name || '').match(/(\d+(?:[.,]\d+)?)\s*(kg|g)\b/i); if (!m) return 0;
@@ -139,6 +139,36 @@
     nactiDilnu();
     return grand;
   }
+  const _rpv = window.renderProcessView;
+  window.renderProcessView = function (shopKey) { return NV.on ? nvProces(shopKey) : _rpv(shopKey); };
+  function nvProces(shopKey) {
+    const box = document.getElementById(`${shopKey}-sections`), gs = buildGiftSources(shopKey);
+    const by = {}; PROCESS_GROUPS.forEach(pg => by[pg.label] = {});
+    getAllItems(shopKey).forEach(it => { const pr = classifyProcess(it.name), pd = classifyProductGroup(it.name);
+      (by[pr][pd] = by[pr][pd] || []).push({it, q: it.qty_active, g: pd}); });
+    let grand = 0;
+    box.innerHTML = PROCESS_GROUPS.map(pg => {
+      const sub = Object.entries(by[pg.label] || {}).map(([pn, X]) => ({pn, X, q: X.reduce((a, x) => a + x.q, 0)})).filter(x => x.q > 0).sort((a, b) => b.q - a.q);
+      if (!sub.length) return '';
+      const tot = sub.reduce((a, x) => a + x.q, 0); grand += tot;
+      const P = {parent: pg.label, color: pg.color, emoji: pg.emoji};
+      return `<div class="parent-section nv-sek" data-p="${at(pg.label)}">
+        <div class="parent-header"><div class="parent-stripe" style="background:${pg.color}"></div><span class="parent-emoji">${pg.emoji}</span>
+          <span class="parent-title" style="color:${pg.color}">${pg.label}</span><span class="parent-total" style="color:${pg.color}">${tot}<small>ks</small></span></div>` +
+        sub.map(({pn, X, q}) => {
+          const dr = new Map(); X.forEach(x => { const k = druhKlic(x.it); if (!dr.has(k)) dr.set(k, []); dr.get(k).push(x); });
+          const bloky = [...dr.entries()].map(([k, L]) => ({k, L, q: L.reduce((a, x) => a + x.q, 0), g: pn,
+            st: activeDate === 'all' ? Math.max(...L.map(x => stariDny(x.it))) : 0})).sort((a, b) => b.st - a.st || b.q - a.q);
+          return `<div class="group-block"><div class="group-subheader nv-podsk"><span class="group-sub-title">${at(pn)}</span>
+            <span class="group-sub-total" style="color:${pg.color}">${q}<small>ks</small></span></div>
+            <div class="nv-grid">${bloky.map(b => blok(b, P, gs, shopKey + '|v')).join('')}</div></div>`;
+        }).join('') + '</div>';
+    }).join('');
+    const tEl = document.getElementById(`${shopKey}-total`);
+    if (tEl) tEl.innerHTML = `Celkem položek k výrobě: <strong>${grand} ks</strong>`;
+    nactiDilnu();
+    return grand;
+  }
   function blok(b, p, gs, shop) {
     // a bag for a combined gift = has gifts in darky_kombinovane; a bare code without them is a one-product gift (kelímek 3615)
     b.L.forEach(x => { x.src = slozka(x.it) ? (gs[`${x.it.code}:${gramy(x.it)}`] || []) : []; x.sl = x.src.length > 0; });
@@ -179,7 +209,7 @@
   const _ads = window.applyDoneState;
   window.applyDoneState = function () { _ads.apply(this, arguments); if (NV.on) po(); };
   function po() {
-    if (activeView !== 'druh') { document.querySelectorAll('.nv-skryt').forEach(x => x.classList.remove('nv-skryt')); return; }
+    if (activeView !== 'druh' && activeView !== 'vyroba') { document.querySelectorAll('.nv-skryt').forEach(x => x.classList.remove('nv-skryt')); return; }
     document.querySelectorAll('.nv-blok').forEach(c => {
       const R = [...c.querySelectorAll('.product-row[data-code]')];
       R.forEach(r => r.classList.toggle('nv-cast', !r.classList.contains('done') && /◐/.test(r.title || '')));
@@ -213,6 +243,8 @@
           } else c.querySelectorAll('.product-row.nv-skryt').forEach(r => r.classList.remove('nv-skryt'));
           c.classList.toggle('nv-skryt', !ok || c.classList.contains('nv-prazdny')); vis += ok;
         });
+        sec.querySelectorAll('.nv-podsk').forEach(h => { const gb = h.closest('.group-block');
+          gb.classList.toggle('nv-skryt', ![...gb.querySelectorAll('.nv-blok')].some(c => !c.classList.contains('nv-skryt'))); });
         sec.classList.toggle('nv-skryt', !vis);
       });
       tab.querySelectorAll('details.nh-fold').forEach(d => { d.classList.toggle('nv-skryt', misto === 'doy' || misto === 'sac'); if (misto === 'dar') d.open = true; });
@@ -228,12 +260,26 @@
     const T = {vse: doy + sac + dar, doy, sac, dar};
     el.querySelectorAll('[data-m]').forEach(b => { b.classList.toggle('on', b.dataset.m === NV.misto); b.querySelector('i').textContent = (T[b.dataset.m] || 0).toLocaleString('cs-CZ'); });
   }
+  const VK = () => activeView === 'vyroba' ? '_v' : '';                       // „Co dělám“ separately for Druh and Výroba
+  const nactiCo = () => { NV.p = get('p' + VK(), []); NV.g = get('g' + VK(), []); };
+  function seznamCo() {
+    if (activeView === 'vyroba') {
+      const it = getAllItems(REPORT.cs ? 'cs' : 'cz'), m = new Map();
+      it.forEach(x => { const pr = classifyProcess(x.name), pd = classifyProductGroup(x.name); if (!m.has(pr)) m.set(pr, new Set()); m.get(pr).add(pd); });
+      return PROCESS_GROUPS.filter(pg => m.has(pg.label)).map(pg => ({parent: pg.label, emoji: pg.emoji, groups: [...m.get(pg.label)].map(g => ({group: g, emoji: ''}))}));
+    }
+    const R = (rep() && (REPORT.cs || REPORT.cz)) || {};
+    return (R.rozklad || []).filter(p => p.groups.some(g => g.variants.some(v => v.items.some(it => getQty(it, activeDate) > 0))))
+      .map(p => ({parent: p.parent, emoji: p.emoji, groups: p.groups.filter(g => g.variants.some(v => v.items.some(it => getQty(it, activeDate) > 0))).map(g => ({group: g.group, emoji: g.emoji}))}));
+  }
   function bar() {
     let el = document.getElementById('nv-bar');
+    if (NV.on && activeView !== 'druh' && activeView !== 'vyroba') { if (el) el.remove(); return; }
+    nactiCo();
     if (!NV.on) { if (el) el.remove(); document.querySelectorAll('.nv-skryt').forEach(x => x.classList.remove('nv-skryt')); return; }
     if (!el) { el = document.createElement('div'); el.id = 'nv-bar'; el.className = 'nv-bar'; document.querySelector('.tab-bar').before(el); }
-    const R = (rep() && (REPORT.cs || REPORT.cz)) || {}, P = (R.rozklad || []).filter(p => p.groups.some(g => g.variants.some(v => v.items.some(it => getQty(it, activeDate) > 0))));
-    const gr = NV.p.length ? P.filter(p => NV.p.includes(p.parent)).flatMap(p => p.groups.filter(g => g.variants.some(v => v.items.some(it => getQty(it, activeDate) > 0))).map(g => [p.parent, g.group, g.emoji])) : [];
+    const P = seznamCo();
+    const gr = NV.p.length ? P.filter(p => NV.p.includes(p.parent)).flatMap(p => p.groups.map(g => [p.parent, g.group, g.emoji])) : [];
     el.innerHTML = `<div class="nv-mista" id="nv-mista">
         <button type="button" class="nv-misto" data-m="vse"><b>📋 Vše</b><span><i></i> ks zbývá</span></button>
         <button type="button" class="nv-misto" data-m="doy"><b>⚖️ Navážit a balit</b><span><i></i> ks · doypacky</span></button>
@@ -244,10 +290,10 @@
         ${gr.length ? '<span class="l" style="margin-left:6px">↳ jen:</span>' + gr.map(([pp, g, e]) => `<button type="button" class="nv-f g${NV.g.includes(pp + '|' + g) ? ' on' : ''}" data-g="${at(pp + '|' + g)}">${e || ''} ${at(g)}</button>`).join('') : ''}
         <span class="pam">✓ pamatuje se pro ${at(me().split(' ')[0] || 'tebe')}</span></div>`;
     el.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { NV.misto = b.dataset.m; put('misto', NV.misto); filtr(); mista(); });
-    el.querySelectorAll('[data-vse]').forEach(b => b.onclick = () => { NV.p = []; NV.g = []; put('p', []); put('g', []); bar(); filtr(); });
+    el.querySelectorAll('[data-vse]').forEach(b => b.onclick = () => { NV.p = []; NV.g = []; put('p' + VK(), []); put('g' + VK(), []); bar(); filtr(); });
     el.querySelectorAll('[data-p]').forEach(b => b.onclick = () => { const v = b.dataset.p; NV.p = NV.p.includes(v) ? NV.p.filter(x => x !== v) : [...NV.p, v];
-      NV.g = NV.g.filter(x => NV.p.includes(x.split('|')[0])); put('p', NV.p); put('g', NV.g); bar(); filtr(); });
-    el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const v = b.dataset.g; NV.g = NV.g.includes(v) ? NV.g.filter(x => x !== v) : [...NV.g, v]; put('g', NV.g); bar(); filtr(); });
+      NV.g = NV.g.filter(x => NV.p.includes(x.split('|')[0])); put('p' + VK(), NV.p); put('g' + VK(), NV.g); bar(); filtr(); });
+    el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const v = b.dataset.g; NV.g = NV.g.includes(v) ? NV.g.filter(x => x !== v) : [...NV.g, v]; put('g' + VK(), NV.g); bar(); filtr(); });
     mista();
   }
 
@@ -275,7 +321,7 @@
   window.showTab = function () { const r = _st.apply(this, arguments); if (NV.on) mista(); return r; };
 
   // ── data arrive later (loadData) → draw the bar once there is a report; first paint in the new view
-  const t0 = setInterval(() => { if (rep() && (REPORT.cs || REPORT.cz)) { clearInterval(t0); if (NV.on) { bar(); setView('druh', document.getElementById('view-druh')); } } }, 300);
+  const t0 = setInterval(() => { if (rep() && (REPORT.cs || REPORT.cz)) { clearInterval(t0); if (NV.on) { bar(); setView(activeView === 'vyroba' ? 'vyroba' : 'druh', document.getElementById('view-' + (activeView === 'vyroba' ? 'vyroba' : 'druh'))); } } }, 300);
   const _sv = window.setView;
-  window.setView = function (view, b) { const r = _sv.apply(this, arguments); if (NV.on) { bar(); if (view !== 'druh') { const el = document.getElementById('nv-bar'); if (el) el.classList.add('nv-skryt'); } } return r; };
+  window.setView = function (view, b) { if (NV.on) { activeView = view; bar(); } return _sv.apply(this, arguments); };
 })();
