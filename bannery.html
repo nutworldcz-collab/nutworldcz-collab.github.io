@@ -107,6 +107,11 @@ textarea{min-height:64px;resize:vertical}
 .st-arch img{height:62px;border-radius:5px;box-shadow:0 1px 5px rgba(0,0,0,.15)}
 .st-arch .t{flex:1;min-width:0}
 .st-arch b{font-family:'Exo 2',sans-serif;color:var(--bd)}
+.vd-odhad{background:#fff3dc;border:1.5px solid var(--amb);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:13px}
+.vd-odhad b{font-family:'Exo 2',sans-serif;font-size:16px;color:var(--bd)}
+.vd-videa{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0}
+.vd-videa video{height:360px;max-width:100%;border-radius:10px;background:#000;display:block}
+.vd-videa .f{font-size:12px;color:#8a7360;text-align:center}
 </style>
 </head>
 <body>
@@ -114,7 +119,7 @@ textarea{min-height:64px;resize:vertical}
   <small>Marketing · NutWorldka</small>
   <h1>🐿️ Generátor bannerů</h1>
   <p>Zadej téma, rozměry a co má banner sdělit. Canva nakreslí NutWorldku, šablona doplní texty, barvy a logo. Hotové bannery najdeš v archivu i v Canvě (složka „Bannery“).</p>
-  <div class="tabs"><button class="tab on" data-t="novy">Nový banner</button><button class="tab" data-t="archiv">Archiv</button><button class="tab" data-t="stitky">🏷️ Štítky a přání</button></div>
+  <div class="tabs"><button class="tab on" data-t="novy">Nový banner</button><button class="tab" data-t="archiv">Archiv</button><button class="tab" data-t="stitky">🏷️ Štítky a přání</button><button class="tab" data-t="videa">🎬 Videa</button></div>
 </div></div>
 
 <div class="wrap">
@@ -274,6 +279,76 @@ textarea{min-height:64px;resize:vertical}
   <div id="st-list"></div>
 </div>
 </section>
+
+<!-- ============ VIDEOS (Jan 2026-12-06: Katty voice + Kling, cap 1500 Kč/month, only Jan generates) ============ -->
+<section id="t-videa" class="hidden">
+<div class="msg info" id="vd-jen-jan">Videa s NutWorldkou vytváří jen Jan a marketing (stojí peníze). Hotová videa si tu můžeš přehrát a stáhnout.</div>
+<div id="vd-form" class="hidden">
+<div class="grid">
+<div class="panel">
+  <div class="sec">1 · Produkt a NutWorldka</div>
+  <div class="field"><label for="vd-nazev">Název videa</label>
+    <input type="text" id="vd-nazev" maxlength="120" placeholder="např. 2026-12 Vánoce – Kešu s knírem"></div>
+  <div class="field"><label for="vd-kod">Produkt v tlapkách</label>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="vd-kod" placeholder="kód z e-shopu, např. 4389" style="flex:1;min-width:160px">
+      <button class="btn ghost small" id="vd-najdi" type="button">Najít v e-shopu</button>
+      <label class="btn ghost small" for="vd-soubor" style="display:inline-block">📷 Nahrát fotku</label>
+      <input type="file" id="vd-soubor" accept="image/jpeg,image/png,image/webp" class="hidden"></div>
+    <div class="prod hidden" id="vd-prod"></div>
+    <div class="fotky hidden" id="vd-fotky"></div></div>
+  <div class="field"><label>Póza</label><div class="fotky pozy" id="vd-pozy"></div>
+    <button class="btn ghost small" type="button" id="vd-nahled-btn" style="margin-top:8px">👀 Náhled (zdarma)</button>
+    <div id="vd-nahled" class="hidden" style="margin-top:8px;background:#f1e6da;border-radius:12px;padding:10px;text-align:center"></div></div>
+  <div class="field"><label>Jazyk</label><div class="chips">
+    <label class="chip"><input type="checkbox" name="vd-jazyk" value="cz" checked><span>🇨🇿 CZ</span></label>
+    <label class="chip"><input type="checkbox" name="vd-jazyk" value="sk" checked><span>🇸🇰 SK</span></label></div></div>
+</div>
+<div class="panel">
+  <div class="sec">2 · Co NutWorldka říká a dělá</div>
+  <div class="field"><label>Typ videa</label><div class="chips">
+    <label class="chip"><input type="radio" name="vd-typ" value="mluvi_akce" checked><span>🗣️ Mluví + 🎬 akce</span></label>
+    <label class="chip"><input type="radio" name="vd-typ" value="mluvi"><span>🗣️ Jen mluví</span></label>
+    <label class="chip"><input type="radio" name="vd-typ" value="akce"><span>🎬 Jen akce</span></label></div></div>
+  <div id="vd-mluvi-box">
+    <div class="field"><label for="vd-cz">Co říká 🇨🇿</label>
+      <textarea id="vd-cz" maxlength="400" placeholder="např. Ahoj, já jsem NutWorldka! Tyhle kešu s knírem jsem sama ochutnala – jsou výborné."></textarea>
+      <div class="hint"><span id="vd-cz-n"></span> Hlas Katty. Krátké věty znějí nejlíp, ~14 znaků = 1 s.</div>
+      <button class="btn ghost small" type="button" data-hlas="cz">🔊 Přehrát hlas (zdarma)</button></div>
+    <div class="field" id="vd-sk-box"><label for="vd-sk">Co říká 🇸🇰</label>
+      <textarea id="vd-sk" maxlength="400" placeholder="slovensky"></textarea>
+      <button class="btn ghost small" type="button" id="vd-preloz">🔁 Přeložit z CZ</button>
+      <button class="btn ghost small" type="button" data-hlas="sk">🔊 Přehrát hlas (zdarma)</button></div>
+    <audio id="vd-audio" class="hidden" controls style="width:100%;margin-top:4px"></audio>
+  </div>
+  <div id="vd-akce-box">
+    <div class="field"><label for="vd-akce">Co NutWorldka dělá (akce)</label>
+      <input type="text" id="vd-akce" maxlength="400" placeholder="např. vytáhne ze sáčku oříšek, ukáže ho do kamery, ochutná a mrkne">
+      <div class="hint">Jedna jednoduchá akce. Produkt zůstane skutečný z fotky.</div></div>
+    <div class="row3" style="grid-template-columns:1fr 1fr">
+      <div class="field"><label>Délka akce</label><div class="chips">
+        <label class="chip"><input type="radio" name="vd-akce-s" value="5" checked><span>5 s</span></label>
+        <label class="chip"><input type="radio" name="vd-akce-s" value="10"><span>10 s</span></label></div></div>
+      <div class="field"><label for="vd-napis-cz">Nápis během akce (nepovinné)</label>
+        <input type="text" id="vd-napis-cz" maxlength="80" placeholder="CZ: Ochutnej i ty!">
+        <input type="text" id="vd-napis-sk" maxlength="80" placeholder="SK: Ochutnaj aj ty!" style="margin-top:6px"></div></div>
+  </div>
+  <div class="field"><label>Na konci</label>
+    <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="vd-titulky" checked> Titulky k mluvení</label>
+    <label style="display:flex;gap:6px;align-items:center;font-size:13px;margin-top:4px"><input type="checkbox" id="vd-cena" checked> Závěr s logem, názvem a živou cenou z e-shopu</label>
+    <input type="text" id="vd-nazev-prod" maxlength="80" placeholder="název produktu na závěr (prázdné = z e-shopu)" style="margin-top:6px"></div>
+  <div class="vd-odhad" id="vd-odhad">💰 Odhad ceny se spočítá podle textu…</div>
+  <div id="vd-err" class="msg err hidden"></div>
+  <button class="btn" id="vd-vytvor" type="button">🎬 Vytvořit video</button>
+  <span class="hint" style="margin-left:8px">trvá 5–15 minut, přijde e-mail</span>
+</div>
+</div>
+</div>
+<div class="panel">
+  <div class="sec">Hotová videa</div>
+  <div id="vd-utrata" class="hint" style="margin-bottom:8px"></div>
+  <div id="vd-list"></div>
+</div>
+</section>
 </div>
 
 <div class="modal hidden" id="modal" role="alertdialog" aria-modal="true" aria-labelledby="m-hd">
@@ -318,9 +393,10 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => tab(b.dataset.t
 function tab(t){
   document.querySelectorAll('.tab').forEach(b => b.classList.toggle('on', b.dataset.t===t));
   $('#t-novy').classList.toggle('hidden', t!=='novy'); $('#t-archiv').classList.toggle('hidden', t!=='archiv');
-  $('#t-stitky').classList.toggle('hidden', t!=='stitky');
+  $('#t-stitky').classList.toggle('hidden', t!=='stitky'); $('#t-videa').classList.toggle('hidden', t!=='videa');
   if (t==='archiv') nacti();
   if (t==='stitky') stNacti();
+  if (t==='videa') vdNacti();
 }
 
 // text inputs per language
@@ -360,7 +436,7 @@ function pozyUkaz(){
   const vedle = !s || (document.querySelector('input[name=poza]:checked')||{}).value === '';
   $('#pohled-box').classList.toggle('hidden', !MA_FOTKU || !vedle);
 }
-api('/pozy').then(d => { POZY = d.pozy || []; pozyHtml(); pozyUkaz(); }).catch(() => {});
+api('/pozy').then(d => { POZY = d.pozy || []; pozyHtml(); pozyUkaz(); if (VD.admin) vdPozy(); }).catch(() => {});
 const pozaVal = () => (document.querySelector('input[name=poza]:checked')||{}).value ?? 'auto';
 $('#nahled-btn').onclick = async () => {
   const b = $('#nahled-btn'), box = $('#nahled');
@@ -787,9 +863,145 @@ function stZnovu(id){
     if (sp.get('rozmer')) { const i = document.querySelector(`input[name=st-rozmer][value="${sp.get('rozmer')}"]`); if (i) i.checked = true; }
     setTimeout(() => tab('stitky'), 0); } }
 
+// ================= VIDEOS (nw_videa.py on the server) =================
+let VD = {videa: [], admin: false}, VD_UP = [], VD_ESHOP = [], VD_PROD = null, vdTimer = null, vdOdhadT = null;
+const vdF = id => `/bannery-soubory/videa/${id}/`;
+const vdJaz = () => val('vd-jazyk');
+const vdTyp = () => val('vd-typ')[0] || 'mluvi_akce';
+const vdFoto = () => (document.querySelector('input[name=vd-pfoto]:checked')||{}).value || '';
+const vdPoza = () => (document.querySelector('input[name=vd-poza]:checked')||{}).value || 'auto';
+function vdFotky(){
+  const items = [...VD_UP.map(u => ({v:u.id, src:u.src, t:'nahraná'})), ...VD_ESHOP.map((f,i) => ({v:'eshop:'+f, src:f, t:'e-shop '+(i+1)}))];
+  const cur = vdFoto() || (items[0]||{}).v;
+  $('#vd-fotky').innerHTML = items.map(x => `<label><input type="radio" name="vd-pfoto" value="${esc(x.v)}" ${x.v===cur?'checked':''}><img src="${esc(x.src)}" alt=""><small>${x.t}</small></label>`).join('');
+  $('#vd-fotky').classList.toggle('hidden', !items.length);
+}
+function vdPozy(){
+  const opt = [{id:'auto', nazev:'Automaticky', ikona:'✨'}, ...POZY];
+  $('#vd-pozy').innerHTML = opt.map(p => `<label title="${esc(p.popis||'')}"><input type="radio" name="vd-poza" value="${esc(p.id)}" ${p.id==='auto'?'checked':''}>`
+    + (p.ikona ? `<span class="ikona">${p.ikona}</span>` : `<img src="${API}/pozy/${encodeURIComponent(p.id)}.png" alt="" loading="lazy">`)
+    + `<small>${esc(p.nazev)}</small></label>`).join('');
+}
+function vdUkaz(){
+  const t = vdTyp(), j = vdJaz();
+  $('#vd-mluvi-box').classList.toggle('hidden', t === 'akce');
+  $('#vd-akce-box').classList.toggle('hidden', t === 'mluvi');
+  $('#vd-sk-box').classList.toggle('hidden', !j.includes('sk'));
+  $('#vd-cz').closest('.field').classList.toggle('hidden', !j.includes('cz'));
+  $('#vd-napis-cz').classList.toggle('hidden', !j.includes('cz')); $('#vd-napis-sk').classList.toggle('hidden', !j.includes('sk'));
+  const n = $('#vd-cz').value.trim().length; $('#vd-cz-n').textContent = n ? `${n} znaků ≈ ${Math.max(3, Math.round(n/14+0.8))} s.` : '';
+  clearTimeout(vdOdhadT); vdOdhadT = setTimeout(vdOdhad, 400);
+}
+async function vdOdhad(){
+  if (!VD.admin) return;
+  try { const o = await api('/videa/odhad', {typ: vdTyp(), jazyky: vdJaz(), texty: {cz: $('#vd-cz').value, sk: $('#vd-sk').value}, akce_s: val('vd-akce-s')[0]});
+    $('#vd-odhad').innerHTML = `💰 Odhad: <b>~${o.kc} Kč</b> <span class="hint">(${o.rozpis.map(x => esc(x.co)+' '+x.kc+' Kč').join(' · ')})</span><br>
+      <span class="hint">Tento měsíc utraceno ${Math.round(o.utraceno)} Kč ze stropu ${Math.round(o.strop)} Kč · zbývá ${Math.round(o.zbyva)} Kč.
+      Hlas Katty je v předplatném ElevenLabs. Když AI nevyjde, nový pokus stojí znovu.</span>`
+      + (o.vejde_se ? '' : '<div class="msg err" style="margin:6px 0 0">Tohle video by překročilo měsíční strop.</div>');
+    $('#vd-vytvor').disabled = !o.vejde_se; VD.odhad = o;
+  } catch(e) { $('#vd-odhad').textContent = '💰 ' + e.message; }
+}
+document.querySelectorAll('input[name=vd-typ], input[name=vd-jazyk], input[name=vd-akce-s]').forEach(i => i.onchange = vdUkaz);
+['vd-cz','vd-sk'].forEach(id => $('#'+id).addEventListener('input', vdUkaz));
+$('#vd-najdi').onclick = async () => {
+  const k = $('#vd-kod').value.trim(), box = $('#vd-prod'); if (!k) return;
+  box.classList.remove('hidden'); box.innerHTML = '<span class="spin"></span>hledám v e-shopu…';
+  try { const p = await api('/produkt/' + encodeURIComponent(k)); VD_PROD = p; VD_ESHOP = p.fotky || [];
+    const c = p.ceny || {};
+    box.innerHTML = `<div><b>${esc(p.nazev)}</b> · ${Object.entries(c).map(([j,x]) => j.toUpperCase()+' '+esc(x.txt.cena)).join(' · ')}<br>
+      <span class="hint">Vyber fotku, kterou bude NutWorldka držet (nejlépe produkt stojící, zepředu):</span></div>`;
+    vdFotky();
+  } catch(e) { box.innerHTML = `<span style="color:#8a0e44">${esc(e.message)}</span>`; }
+};
+$('#vd-soubor').onchange = async ev => {
+  const f = ev.target.files[0]; if (!f) return; const box = $('#vd-prod');
+  box.classList.remove('hidden'); box.innerHTML = '<span class="spin"></span>nahrávám fotku…';
+  try { const r = await fetch(API + '/nahrat', {method:'POST', headers:{'Content-Type':'application/octet-stream'}, body:f});
+    const j = await r.json(); if (!r.ok) throw new Error(j.chyba || 'Nahrání selhalo');
+    VD_UP.unshift({id:j.id, src:URL.createObjectURL(f)}); box.innerHTML = '<span class="hint">Fotka nahraná ✓</span>';
+    document.querySelectorAll('input[name=vd-pfoto]').forEach(i => i.checked = false); vdFotky();
+    document.querySelector('input[name=vd-pfoto]').checked = true;
+  } catch(e) { box.innerHTML = `<span style="color:#8a0e44">${esc(e.message)}</span>`; }
+  ev.target.value = '';
+};
+$('#vd-nahled-btn').onclick = async () => {
+  const b = $('#vd-nahled-btn'), box = $('#vd-nahled');
+  b.disabled = true; b.innerHTML = '<span class="spin"></span>Skládám náhled…';
+  try { const r = await api('/nahled', {produkt_kod: $('#vd-kod').value.trim(), produkt_foto: vdFoto(), poza: vdPoza()});
+    box.innerHTML = `<img src="${r.obrazek}" alt="" style="max-height:360px;max-width:100%"><div class="hint">Póza: ${esc(r.nazev)} · ve videu bude na kraft pozadí, AI ještě dorovná okraje produktu</div>`;
+  } catch(e) { box.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+  box.classList.remove('hidden'); b.disabled = false; b.textContent = '👀 Náhled (zdarma)';
+};
+document.querySelectorAll('[data-hlas]').forEach(b => b.onclick = async () => {
+  const j = b.dataset.hlas, t = $('#vd-'+j).value.trim(); if (!t) return;
+  const old = b.textContent; b.disabled = true; b.innerHTML = '<span class="spin"></span>Katty čte…';
+  try { const r = await api('/videa/hlas', {text: t}); const a = $('#vd-audio'); a.src = r.mp3; a.classList.remove('hidden'); a.play(); }
+  catch(e) { alert(e.message); }
+  b.disabled = false; b.textContent = old;
+});
+$('#vd-preloz').onclick = async () => {
+  const t = $('#vd-cz').value.trim(); if (!t) return; const b = $('#vd-preloz'); b.disabled = true; b.innerHTML = '<span class="spin"></span>Překládám…';
+  try { const r = await api('/videa/preklad', {text: t}); $('#vd-sk').value = r.text; vdUkaz(); } catch(e) { alert(e.message); }
+  b.disabled = false; b.textContent = '🔁 Přeložit z CZ';
+};
+function vdData(){
+  return {nazev: $('#vd-nazev').value, typ: vdTyp(), jazyky: vdJaz(), texty: {cz: $('#vd-cz').value, sk: $('#vd-sk').value},
+    akce: $('#vd-akce').value, akce_s: val('vd-akce-s')[0], napis: {cz: $('#vd-napis-cz').value, sk: $('#vd-napis-sk').value},
+    produkt_kod: $('#vd-kod').value.trim(), produkt_foto: vdFoto(), poza: vdPoza(), titulky: $('#vd-titulky').checked,
+    cena: $('#vd-cena').checked, nazev_produktu: $('#vd-nazev-prod').value};
+}
+$('#vd-vytvor').onclick = () => {   // paid -> confirm with the price first
+  const e = $('#vd-err'); e.classList.add('hidden');
+  const d = vdData(), o = VD.odhad || {};
+  $('#m-hd').textContent = '🎬 Vytvořit video?'; $('#m-hd').style.cssText = 'background:#fff8e8;border-color:#f7ab31;color:#5c381f';
+  $('#m-bd').innerHTML = `<b>${esc(d.nazev || '(bez názvu)')}</b> · ${d.jazyky.map(j => j.toUpperCase()).join(' + ')}<br>
+    Stojí to z kreditu fal.ai zhruba <b>${o.kc ?? '?'} Kč</b> (po tomhle zbude z měsíčního stropu ~${Math.round((o.zbyva||0) - (o.kc||0))} Kč).
+    <br><span class="hint">Hotové za 5–15 minut, přijde e-mail.</span>`;
+  $('#m-ano').textContent = 'Ano, vytvořit'; $('#m-ano').className = 'btn';
+  $('#modal').classList.remove('hidden'); $('#m-ne').onclick = zavri;
+  $('#m-ano').onclick = async () => {
+    $('#m-ano').disabled = true; $('#m-ano').innerHTML = '<span class="spin"></span>Zakládám…';
+    try { await api('/videa/novy', d); zavri(); vdNacti(); $('#vd-list').scrollIntoView({behavior:'smooth'}); }
+    catch(err) { zavri(); e.textContent = err.message; e.classList.remove('hidden'); }
+    $('#m-ano').disabled = false;
+  };
+};
+async function vdNacti(){
+  try { VD = {...VD, ...(await api('/videa'))}; } catch(e) { $('#vd-list').innerHTML = `<div class="hint">${esc(e.message)}</div>`; return; }
+  $('#vd-form').classList.toggle('hidden', !VD.admin); $('#vd-jen-jan').classList.toggle('hidden', VD.admin);
+  if (VD.admin && !$('#vd-pozy').children.length) { vdPozy(); vdUkaz(); }
+  if (VD.naklady) $('#vd-utrata').textContent = `Tento měsíc utraceno ${Math.round(VD.naklady.utraceno)} Kč ze stropu ${Math.round(VD.naklady.strop)} Kč (kurz ${VD.naklady.kurz.toFixed(2)} Kč/$).`;
+  const T = VD.typy || {};
+  $('#vd-list').innerHTML = VD.videa.length ? VD.videa.map(r => {
+    const v = Date.parse(r.zmeneno || r.vytvoreno) || 0;
+    const stav = r.stav === 'hotovo' ? '' : r.stav === 'chyba'
+      ? `<div class="msg err">⚠️ ${esc(r.chyba || 'Nepovedlo se')}</div>` : `<div class="msg info"><span class="spin"></span>${esc(r.krok || 'Ve frontě')}</div>`;
+    const files = (r.soubory || []).map(s => `<div class="f"><video src="${vdF(r.id)}${encodeURIComponent(s.soubor)}?v=${v}" controls preload="metadata" playsinline></video>
+      ${s.jazyk.toUpperCase()} · ${s.delka} s · <a href="${vdF(r.id)}${encodeURIComponent(s.soubor)}" download>⬇ stáhnout</a></div>`).join('');
+    const acts = VD.admin ? `<div class="acts">${r.stav === 'chyba' ? `<button class="btn small" type="button" onclick="vdZnovu('${r.id}',this)">↻ Zkusit znovu (zaplacené části se použijí)</button>` : ''}
+      ${r.stav !== 'bezi' ? `<button class="btn ghost small" type="button" onclick="vdSmazat('${r.id}')">🗑 Smazat</button>` : ''}</div>` : '';
+    return `<div class="card${location.hash === '#video-'+r.id ? ' hl' : ''}" id="video-${r.id}"><h3>${esc(r.nazev)}</h3>
+      <div class="meta">${esc(T[r.typ] || r.typ)} · ${r.jazyky.map(j => j.toUpperCase()).join(' + ')} · ${esc(r.autor || '')} · ${new Date(r.vytvoreno).toLocaleString('cs-CZ')}
+      ${r.cena_kc != null ? ' · stálo ' + Math.round(r.cena_kc) + ' Kč' : r.odhad_kc ? ' · odhad ' + r.odhad_kc + ' Kč' : ''}</div>
+      ${stav}<div class="vd-videa">${files}</div>${acts}</div>`; }).join('') : '<div class="hint">Zatím žádná videa.</div>';
+  clearTimeout(vdTimer);
+  if (VD.videa.some(x => x.stav === 'ceka' || x.stav === 'bezi')) vdTimer = setTimeout(vdNacti, 10000);
+}
+async function vdZnovu(id, b){ b.disabled = true; try { await api(`/videa/${id}/znovu`, {}); vdNacti(); } catch(e) { alert(e.message); b.disabled = false; } }
+function vdSmazat(id){
+  const r = VD.videa.find(x => x.id === id); if (!r) return;
+  $('#m-bd').innerHTML = `Video <b>${esc(r.nazev)}</b> (${(r.soubory||[]).length} souborů) se smaže ze serveru. Tohle nejde vrátit — za nové video se platí znovu.`;
+  $('#m-hd').textContent = '⚠️ Smazat video?';
+  $('#modal').classList.remove('hidden'); $('#m-ne').focus(); $('#m-ne').onclick = zavri;
+  $('#m-ano').onclick = async () => { $('#m-ano').disabled = true;
+    try { await api(`/videa/${id}/smazat`, {}); zavri(); vdNacti(); } catch(e) { $('#m-bd').innerHTML = `<span style="color:#8a0e44">${esc(e.message)}</span>`; }
+    $('#m-ano').disabled = false; };
+}
+
 // start: archive directly when opened from an e-mail link; detect GitHub copy (no API there)
 fetch(API + '/archiv').then(r => { if (!(r.headers.get('content-type')||'').includes('json')) throw 0; return r.json(); })
-  .then(r => { ME = r; DATA = r.bannery; if (location.hash === '#stitky' || new URLSearchParams(location.search).get('stitek')) tab('stitky'); else if (location.hash.length > 1) tab('archiv'); })
+  .then(r => { ME = r; DATA = r.bannery; if (location.hash.startsWith('#video')) tab('videa'); else if (location.hash === '#stitky' || new URLSearchParams(location.search).get('stitek')) tab('stitky'); else if (location.hash.length > 1) tab('archiv'); })
   .catch(() => { if (!location.hostname.startsWith('nastroje')) { $('#offline').classList.remove('hidden');
     document.querySelectorAll('.btn').forEach(b => b.disabled = true); } });
 </script>
