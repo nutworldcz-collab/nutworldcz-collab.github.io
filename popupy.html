@@ -235,6 +235,10 @@ dialog::backdrop{background:rgba(40,20,5,.45)}
     </div>
     <div class="hint">Mává · dárek · omluva · Vánoce · Velikonoce · Valentýn · sleva · newsletter · firemní dárky. Vlastní obrázek nejlépe PNG s průhledným pozadím; další pózy dokreslí Claude v Canvě.</div>
    </div>
+   <div class="field"><label for="f_video">🎬 Video s NutWorldkou (místo obrázku)</label>
+    <select id="f_video"><option value="">— bez videa —</option></select>
+    <div class="hint">Video vytvoříš v Bannery → 🎬 Videa → „📣 Do popupu“. Na webu se načte až ve chvíli, kdy popup vyskočí (web nezpomalí), spustí se potichu a zvuk si zákazník zapne ťuknutím. Hodí se typ „slide“ (roh) nebo „modal“.</div>
+   </div>
    <div class="field"><label for="f_barva">Barvy</label>
     <select id="f_barva"><option value="orechy">Ořechy (hnědá + zlatá)</option><option value="darky">Dárky (zlatá)</option><option value="ovoce">Ovoce (vínová + růžová)</option><option value="seminka">Semínka (zelená)</option><option value="vanoce">Vánoce (červená + zlatá)</option></select>
    </div>
@@ -400,7 +404,7 @@ function blank() {
   return {id: '', nazev: 'Nový popup', stav: 'off', od: '', do: '', priorita: 2, typ: 'modal', shops: ['cz', 'sk'], stranky: ['vse'], zarizeni: ['desktop', 'mobile'],
     url_obsahuje: '', url_vyloucit: '', spoustec: 'time', hodnota: 5, komu: 'all', frekvence: 'navsteva', po_zavreni_dni: 7, po_akci_dni: 9999,
     barva: 'orechy', obrazek: 'ahoj', akce: 'info', url: '', url2: '', kod: '', odpocet: '', leadhub_list: '',
-    dny: [], cas_od: '', cas_do: '', zdroj: [], max_zobrazeni: 0, klik: '',
+    dny: [], cas_od: '', cas_do: '', zdroj: [], max_zobrazeni: 0, klik: '', video: '',
     texty: {cz: {lab: '', h: 'Nadpis popupu', t: '', zv: '', podpis: '', btn: 'Rozumím', sec: '', dik: '', otazka: ''}, sk: {lab: '', h: '', t: '', zv: '', podpis: '', btn: '', sec: '', dik: '', otazka: ''}}};
 }
 function openEd(id) {
@@ -433,6 +437,9 @@ function fill() {
   $('upTile').hidden = !uploadVal;
   if (uploadVal) { $('upTile').querySelector('input').value = uploadVal; $('upImg').src = NWPopup.imgUrl(uploadVal); }
   if (cur.obrazek) setRadio('obrazek', cur.obrazek); else $('imgNone').checked = true;
+  $('f_video').innerHTML = '<option value="">— bez videa —</option>' + VIDEA.map(v => `<option value="${esc(v.video)}">${esc(v.nazev)} (${v.jazyky.map(j => j.toUpperCase()).join('+')})</option>`).join('')
+    + (cur.video && !VIDEA.some(v => v.video === cur.video) ? `<option value="${esc(cur.video)}">${esc(cur.video)}</option>` : '');
+  $('f_video').value = cur.video || '';
   fillLang(); toggles();
   const ro = !S.muze;
   document.querySelectorAll('#t-ed input, #t-ed select, #t-ed textarea').forEach(e => e.disabled = ro);
@@ -465,9 +472,12 @@ function read() {
   cur.kod = $('f_kod').value.trim(); cur.odpocet = $('f_odp').value; cur.leadhub_list = $('f_lh').value;
   cur.dny = getChecks('dny').map(Number); cur.cas_od = $('f_cod').value; cur.cas_do = $('f_cdo').value;
   cur.zdroj = getChecks('zdroj'); cur.max_zobrazeni = +$('f_max').value || 0; cur.klik = $('f_klik').value.trim();
+  cur.video = $('f_video').value;
   const t = cur.texty[L];
   ['lab', 'h', 't', 'zv', 'podpis', 'btn', 'sec', 'dik', 'otazka'].forEach(k => t[k] = $('t_' + k).value);
 }
+let VIDEA = [];   // NutWorldka videos published from bannery.html (nw_videa → /api/popupy/videa)
+fetch('/api/popupy/videa').then(r => r.ok ? r.json() : {videa: []}).then(j => { VIDEA = j.videa || []; if (cur) fill(); }).catch(() => {});
 let pvHandle = null;
 function preview() {
   if (!window.NWPopup) { $('pbox').insertAdjacentHTML('beforeend', ''); return; }
