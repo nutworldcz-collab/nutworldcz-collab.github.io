@@ -62,7 +62,8 @@
 .nv-orig{display:none}
 .nv-dmt{display:inline-block;margin:3px 0 0 6px;font-size:11.5px;font-weight:700;border-radius:10px;padding:1px 8px;background:#e6f2dc;color:#3f6b22;white-space:nowrap}
 .nv-dmt.brzy{background:#fff1d6;color:#8a5a00}.nv-dmt.pryc{background:#fde3ec;color:#b0124f}
-.nv-blok .product-row:not(.nv-open) .vu-chips:not(:has(.vu-chip.bezi,.vu-chip.pauza,.vu-chip.ke_kontrole)){display:none}
+.nv-dmt.sur{background:transparent;border:1.5px solid #6fa044;color:var(--fg)}.nv-dmt.sur.brzy{border-color:#f7ab31}.nv-dmt.sur.pryc{border-color:#da1668}
+.nv-blok a.nv-hot{cursor:default;text-decoration:none}
 .nv-blok .prod-name .sklad-badge{margin-top:3px}
 .nv-blok .product-row.nv-open{background:var(--bg2)}
 .nv-blok .product-row.nv-open .ing-src-list{display:flex}
@@ -102,8 +103,10 @@
     NV.dilna = false;
     fetch('/api/sklad/dilna?zona=BALIRNA', {credentials: 'same-origin'}).then(r => r.ok ? r.json() : null).then(d => {
       if (!d) return; const m = {};
-      (d.polozky || []).filter(x => x.sklad !== 'OBALY' && x.mj === 'kg').forEach(x => { const k = String(x.kod).replace(/V$/i, ''); m[k] = (m[k] || 0) + (+x.mn || 0); });
-      NV.dilna = m; skladHlavy();
+      const lot = {};
+      (d.polozky || []).filter(x => x.sklad !== 'OBALY' && x.mj === 'kg').forEach(x => { const k = String(x.kod).replace(/V$/i, ''); m[k] = (m[k] || 0) + (+x.mn || 0);
+        (x.jednotky || []).forEach(u => { if (u.dmt && (!lot[k] || u.dmt < lot[k].dmt)) lot[k] = {dmt: u.dmt, sarze: u.sarze || '', mn: u.mn}; }); });   // FEFO: shortest DMT first
+      NV.dilna = m; NV.lot = lot; skladHlavy(); dmtRadky();
     }).catch(() => {});
   }
   function skladHlavy() {
@@ -226,7 +229,7 @@
       if (!hot && was) c.parentElement.prepend(c);
       c.classList.toggle('nv-prazdny', R.length > 0 && R.every(r => r.hidden));
     });
-    skladHlavy(); filtr(); mista(); dmtRadky();
+    skladHlavy(); filtr(); mista(); dmtRadky(); hotoveBadge();
   }
 
   // ── ⏳ DMT + lot of the last production right on the row (Jan 2026-12-06) — one request for all products, 2 min cache
@@ -240,17 +243,39 @@
     }
     const dnes = new Date(TODAY);
     document.querySelectorAll('.nv-blok .product-row[data-code]').forEach(r => {
-      const k = String(r.dataset.vref || r.dataset.code || '').replace(/^SKX/i, ''), x = LOTY[k] || LOTY[k.replace(/(\/\d+)G$/i, '$1')];
+      // the raw material lying on the balírna (FEFO) is what gets packed now → its DMT for every gramáž of the kind;
+      // without it, the DMT of the last production of this exact product (Jan 2026-12-06: „DMT jen u jednoho, stejný druh“)
+      const sk = r.closest('.nv-blok') && r.closest('.nv-blok').querySelector('.nv-sklad'), su = sk && NV.lot && NV.lot[sk.dataset.k];
+      const k = String(r.dataset.vref || r.dataset.code || '').replace(/^SKX/i, ''), vy = LOTY[k] || LOTY[k.replace(/(\/\d+)G$/i, '$1')];
+      // no own production of this gramáž → newest production of any gramáž of the same kind (same raw material)
+      let dr = null;
+      if (!su && !vy && r.closest('.nv-blok')) r.closest('.nv-blok').querySelectorAll('.product-row[data-code]').forEach(o => {
+        const ok = String(o.dataset.vref || o.dataset.code || '').replace(/^SKX/i, ''), ox = LOTY[ok] || LOTY[ok.replace(/(\/\d+)G$/i, '$1')];
+        if (ox && ox.dmt && (!dr || String(ox.cas) > String(dr.cas))) dr = Object.assign({kod: ok}, ox); });
+      const x = su || vy || dr;
       let el = r.querySelector('.nv-dmt');
       if (!x || !x.dmt) { if (el) el.remove(); return; }
       if (!el) { el = document.createElement('span'); el.className = 'nv-dmt'; (r.querySelector('.prod-name') || r).appendChild(el); }
       const [y, m, d] = x.dmt.split('-'), dni = Math.round((new Date(x.dmt) - dnes) / 864e5);
-      el.className = 'nv-dmt' + (dni < 0 ? ' pryc' : dni < 60 ? ' brzy' : '');
+      el.className = 'nv-dmt' + (su ? ' sur' : '') + (dni < 0 ? ' pryc' : dni < 60 ? ' brzy' : '');
       el.textContent = `⏳ DMT ${+d}. ${+m}. ${y}`;
       const c = String(x.cas || '').slice(0, 10).split('-');
-      el.title = `Poslední výroba: šarže ${x.sarze}${c.length === 3 ? ' · ' + (+c[2]) + '. ' + (+c[1]) + '.' : ''} (${x.doklad}, ${x.ks} ks)${dni < 0 ? ' — PROŠLÉ' : dni < 60 ? ' — končí do ' + dni + ' dní' : ''}`;
+      el.title = su ? `Surovina na balírně, bere se první (nejkratší DMT): šarže ${su.sarze || '?'} · ${String(su.mn).replace('.', ',')} kg${dni < 0 ? ' — PROŠLÉ' : dni < 60 ? ' — končí do ' + dni + ' dní' : ''}`
+        : (dr ? `Stejný druh (${dr.kod}) — ` : '') + `Poslední výroba: šarže ${x.sarze}${c.length === 3 ? ' · ' + (+c[2]) + '. ' + (+c[1]) + '.' : ''} (${x.doklad}, ${x.ks} ks)${dni < 0 ? ' — PROŠLÉ' : dni < 60 ? ' — končí do ' + dni + ' dní' : ''}`;
     });
   }
+
+  // ── 📦 finished stock badge in the new view: „vyrobit“ said nothing (everything listed is to be made) and led away
+  //    to the warehouse page → hidden; stock shown as „hotové X“ without a link (Jan 2026-12-06)
+  function hotoveBadge() {
+    document.querySelectorAll('.nv-blok a.sklad-badge[href*="sklad.html?kod="]').forEach(b => {
+      const m = b.textContent.match(/📦\s*(\d+)\s*(✓|· chybí (\d+))?/);
+      if (!m || b.classList.contains('nic')) { b.style.display = 'none'; return; }
+      b.removeAttribute('href'); b.removeAttribute('target'); b.classList.add('nv-hot');
+      b.textContent = m[3] ? `📦 hotové ${m[1]} · vyrobit ${m[3]}` : `📦 hotové ${m[1]} ✓`;
+    });
+  }
+  if (typeof window.skladBadges === 'function') { const _sb = window.skladBadges; window.skladBadges = function () { const r = _sb.apply(this, arguments); try { hotoveBadge(); } catch (e) {} return r; }; }
 
   // ── „Co dělám“ (kinds) + workplace tiles
   function filtr() {
