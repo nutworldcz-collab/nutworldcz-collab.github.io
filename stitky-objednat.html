@@ -126,6 +126,18 @@ textarea{resize:vertical;min-height:88px;line-height:1.6}
       </select>
     </div>
 
+    <div class="field" id="archField" style="display:none">
+      <label class="check-row" for="archOn">
+        <input type="checkbox" id="archOn"/>
+        <span>📄 Vytisknout rovnou na arch <b>Avery 3669</b> (Ricoh v kanceláři, 15 štítků na arch)</span>
+      </label>
+      <div id="archOpts" style="display:none;margin-top:8px;gap:14px;flex-wrap:wrap;align-items:center">
+        <label>Kusů od každého štítku <input type="number" id="archKs" min="1" max="300" value="15" style="width:72px"></label>
+        <label>Začít od štítku <input type="number" id="archStart" min="1" max="15" value="1" style="width:56px" title="Načatý arch: číslo prvního volného štítku (řádek po řádku)"></label>
+      </div>
+      <div class="hint">Vytiskne se, jakmile je štítek hotový (do 5 min), a když je notebook ve firmě. PDF přijde e-mailem jako vždy.</div>
+    </div>
+
     <div class="field">
       <label class="lbl">Orientace</label>
       <div class="toggle-row" id="orientToggle">
@@ -275,6 +287,11 @@ document.getElementById('btnSubmit').addEventListener('click', async () => {
       if (email) paramLines.push(`email=${email}`);
       if (size !== '105x148') paramLines.push(`size=${size}`);
       if (selectedOrientation === 'landscape') paramLines.push('orientation=landscape');
+      if (size === '70x50' && document.getElementById('archOn').checked) {   // 📄 A4 sheet on the office Ricoh (trello-labels.py)
+        paramLines.push('arch=3669');
+        paramLines.push(`arch_ks=${Math.max(1, Math.min(300, +document.getElementById('archKs').value || 1))}`);
+        paramLines.push(`arch_start=${Math.max(1, Math.min(15, +document.getElementById('archStart').value || 1))}`);
+      }
 
       let desc = paramLines.length ? paramLines.join('\n') + '\n\n' : '';
 
@@ -369,6 +386,14 @@ function escHtml(s) {
   return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 </script>
-<script src="pin-guard.js"></script>
+<script src="pin-guard.js">
+// 📄 Avery 3669 sheet option only for 70×50 labels (Jan 2026-12-06)
+(function () {
+  const sz = document.getElementById('size'), f = document.getElementById('archField'),
+        on = document.getElementById('archOn'), o = document.getElementById('archOpts');
+  const upd = () => { f.style.display = sz.value === '70x50' ? '' : 'none'; o.style.display = on.checked ? 'flex' : 'none'; };
+  sz.addEventListener('change', upd); on.addEventListener('change', upd); upd();
+})();
+</script>
 </body>
 </html>
