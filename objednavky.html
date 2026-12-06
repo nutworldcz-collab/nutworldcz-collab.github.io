@@ -954,7 +954,7 @@ function vyrizApply() {
 }
 async function vyrizenoNacti() {
   if (!SKLAD_ON) return;
-  const od = ((REPORT_LIVE || REPORT) || {}).generated || '';   // the report already leaves out orders finished before it was made
+  const od = (REPORT || REPORT_LIVE || {}).generated || '';   // the SHOWN report (6:00 snapshot until 14:00!) already leaves out orders finished before it was made (audit 2026-12-06)
   try { const r = await fetch('/api/sklad/vyrizeno?od=' + encodeURIComponent(od), {credentials: 'same-origin', cache: 'no-store'}); if (r.ok) VYRIZ = await r.json(); } catch (e) {}
 }
 function vyrizBtn() {
