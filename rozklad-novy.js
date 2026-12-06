@@ -60,6 +60,8 @@
 .nv-do{display:block;font-size:12px;color:var(--fg2);font-weight:400;margin-top:1px}
 .nv-blok .ing-src-list,.nv-blok .gift-badge,.nv-blok .nh-old,.nv-blok .prod-code-inline{display:none}
 .nv-orig{display:none}
+.nv-dmt{display:inline-block;margin:3px 0 0 6px;font-size:11.5px;font-weight:700;border-radius:10px;padding:1px 8px;background:#e6f2dc;color:#3f6b22;white-space:nowrap}
+.nv-dmt.brzy{background:#fff1d6;color:#8a5a00}.nv-dmt.pryc{background:#fde3ec;color:#b0124f}
 .nv-blok .product-row:not(.nv-open) .vu-chips:not(:has(.vu-chip.bezi,.vu-chip.pauza,.vu-chip.ke_kontrole)){display:none}
 .nv-blok .prod-name .sklad-badge{margin-top:3px}
 .nv-blok .product-row.nv-open{background:var(--bg2)}
@@ -224,7 +226,30 @@
       if (!hot && was) c.parentElement.prepend(c);
       c.classList.toggle('nv-prazdny', R.length > 0 && R.every(r => r.hidden));
     });
-    skladHlavy(); filtr(); mista();
+    skladHlavy(); filtr(); mista(); dmtRadky();
+  }
+
+  // ── ⏳ DMT + lot of the last production right on the row (Jan 2026-12-06) — one request for all products, 2 min cache
+  let LOTY = null, LOTY_T = 0;
+  function dmtRadky() {
+    if (typeof SKLAD_ON === 'undefined' || !SKLAD_ON) return;
+    if (!LOTY || Date.now() - LOTY_T > 120000) {
+      if (LOTY_T >= 0) { LOTY_T = -1; fetch('/api/sklad/posledni_vyroby', {credentials: 'same-origin'}).then(r => r.ok ? r.json() : {})
+        .then(d => { LOTY = d || {}; LOTY_T = Date.now(); dmtRadky(); }).catch(() => { LOTY_T = Date.now(); }); }
+      if (!LOTY) return;
+    }
+    const dnes = new Date(TODAY);
+    document.querySelectorAll('.nv-blok .product-row[data-code]').forEach(r => {
+      const k = String(r.dataset.vref || r.dataset.code || '').replace(/^SKX/i, ''), x = LOTY[k] || LOTY[k.replace(/(\/\d+)G$/i, '$1')];
+      let el = r.querySelector('.nv-dmt');
+      if (!x || !x.dmt) { if (el) el.remove(); return; }
+      if (!el) { el = document.createElement('span'); el.className = 'nv-dmt'; (r.querySelector('.prod-name') || r).appendChild(el); }
+      const [y, m, d] = x.dmt.split('-'), dni = Math.round((new Date(x.dmt) - dnes) / 864e5);
+      el.className = 'nv-dmt' + (dni < 0 ? ' pryc' : dni < 60 ? ' brzy' : '');
+      el.textContent = `⏳ DMT ${+d}. ${+m}. ${y}`;
+      const c = String(x.cas || '').slice(0, 10).split('-');
+      el.title = `Poslední výroba: šarže ${x.sarze}${c.length === 3 ? ' · ' + (+c[2]) + '. ' + (+c[1]) + '.' : ''} (${x.doklad}, ${x.ks} ks)${dni < 0 ? ' — PROŠLÉ' : dni < 60 ? ' — končí do ' + dni + ' dní' : ''}`;
+    });
   }
 
   // ── „Co dělám“ (kinds) + workplace tiles
