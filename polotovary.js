@@ -59,7 +59,7 @@
   }
   function upoz(r) {
     return (r.chybi && r.chybi.length ? `<div class="msg warn">⚠️ Podle skladu chybí:<br>${r.chybi.map(esc).join('<br>')}</div>` : '') +
-      (r.upozorneni && r.upozorneni.length ? `<div class="msg warn">📍 ${r.upozorneni.map(esc).join('<br>📍 ')}<br><span class="m">Pytel nejdřív vydej na balírnu (dofas), jinak se bere rovnou ze skladu.</span></div>` : '');
+      (r.upozorneni && r.upozorneni.length ? `<div class="msg warn">📍 ${r.upozorneni.map(esc).join('<br>📍 ')}${r.upozorneni.some(u => /pytel/i.test(u)) ? '<br><span class="m">Pytel nejdřív vydej na balírnu (dofas), jinak se bere rovnou ze skladu.</span>' : ''}</div>` : '');
   }
   function sarze(r) {
     return `<div class="msg ok" style="font-size:16px">Šarže <b>${esc(r.sarze_vyrobku)}</b> · min. trvanlivost do <b>${r.dmt ? fdate(r.dmt) : '—'}</b> <span class="m">(napiš na kbelík / bednu, když netiskneš)</span></div>`;
@@ -82,6 +82,7 @@
     css();
     el.classList.add('nwpt');
     el.innerHTML = `<p class="m" style="margin-bottom:8px">Polotovar = směs namíchaná dopředu nebo sáčky do dárků naplněné dopředu. Suroviny se odepíšou <b>jednou</b> — při namíchání / naplnění. Kdo pak balí směs nebo skládá dárek, bere z kbelíku / bedny; suroviny se podruhé neodepisují.</p>
+      <div data-x="uk"></div>
       <h3>📋 Kolik které směsi namíchat</h3>
       <div class="r"><div><label class="l">Období</label><select data-x="obd"><option value="0">Dnes</option><option value="1">Do zítřka</option><option value="7" selected>Týden</option><option value="14">2 týdny</option><option value="9999">Vše</option></select></div>
         <div><label class="l">Hledat</label><input data-x="q" placeholder="směs"></div>
@@ -93,6 +94,7 @@
       <div class="r"><div><label class="l">Sáček (kód/gramy)</label><input data-x="skod" class="big" placeholder="např. 89/80" style="width:190px"></div>
         <div><label class="l">Kusů</label><input data-x="sks" type="number" min="1" value="1" class="big" style="width:100px"></div>
         <div><label class="l">Do bedny</label><input data-x="sbed" placeholder="nová / pípni B…" style="width:150px"></div>
+        <div><label class="l">Obal sáčku</label><select data-x="sobal" style="max-width:320px"><option value="">— zadej sáček —</option></select></div>
         <button class="b ok" data-x="sok" disabled>✓ Naplněno</button></div>
       <div data-x="sout"></div>
       <h3>🧺 Polotovary na skladě</h3>
@@ -110,7 +112,7 @@
     async function load() {
       try { PT = await get('polotovary'); } catch (e) { msg('mix', 'err', esc(e.message)); return; }
       $('cas').textContent = PT.plan.objednavky_cas ? 'objednávky ' + new Date(PT.plan.objednavky_cas).toLocaleString('cs-CZ') : '';
-      plan(); stav();
+      plan(); stav(); if (typeof ukDraw === 'function' && UK) ukDraw();
     }
     function doData() { const d = new Date(); d.setDate(d.getDate() + Math.min(+$('obd').value, 3650)); return d.toISOString().slice(0, 10); }
     function plan() {
@@ -136,13 +138,150 @@
                     : `<td class="n">${x.eshop ? fmt(x.eshop) + ' kg<br><span class="m">' + x.objednavek + ' obj.</span>' : ''}</td><td class="n">${x.firmyObd ? fmt(x.firmyObd) + ' kg' : ''}${x.pozdeji ? '<br><span class="m">+ ' + fmt(x.pozdeji) + ' později</span>' : ''}</td>`}
           <td class="n"><b>${fmt(x.potreba)}</b></td><td class="n">${x.na_sklade ? fmt(x.na_sklade) : ''}</td>
           <td class="n ${x.namichat ? 'minus' : 'plus'}">${x.namichat ? fmt(x.namichat) + ' kg' : '✓'}</td>
-          <td><button class="b lite" data-mix="${esc(x.kod)}" data-kg="${x.namichat ? Math.ceil(x.namichat * 2) / 2 : ''}">🥣 Namíchat</button></td></tr>`;
+          <td style="white-space:nowrap"><button class="b lite" data-mix="${esc(x.kod)}" data-kg="${x.namichat ? Math.ceil(x.namichat * 2) / 2 : ''}">🥣 Namíchat</button>${ukZadat() ? ` <button class="b lite" data-ukmix="${esc(x.kod)}" data-kg="${x.namichat ? Math.ceil(x.namichat) : ''}" title="Zadat míchání jako úkol (volný nebo konkrétnímu člověku)">📋 Úkol</button>` : ''}${ukChips('polotovar:michani:' + x.kod)}</td></tr>`;
       }).join('') + (rows.length ? `<tr><td colspan="${poDnech ? dny.length + 3 : 5}" class="n"><b>Celkem namíchat</b></td><td class="n minus"><b>${fmt(tot, 1)} kg</b></td><td></td></tr>`
                                  : '<tr><td colspan="7" class="m">Na toto období se nic míchat nemusí.</td></tr>');
     }
     ['obd', 'dny'].forEach(k => $(k).addEventListener('change', plan));
     $('q').addEventListener('input', plan);
-    $('tb').addEventListener('click', e => { const b = e.target.closest('[data-mix]'); if (b) formMix(b.dataset.mix, b.dataset.kg); });
+    $('tb').addEventListener('click', e => { const b = e.target.closest('[data-mix]'); if (b) formMix(b.dataset.mix, b.dataset.kg);
+      const u = e.target.closest('[data-ukmix]'); if (u) ukMix(u.dataset.ukmix, u.dataset.kg); });
+    // ---------- 📋 polotovary as tasks (Jan 2026-12-07): the lead enters a task (free = whoever is clocked in takes it,
+    // time runs from then); who works on what is visible here; „✓ Namícháno / Naplněno“ finishes my running task
+    let UK = [];
+    const ukOn = () => !!(window.NWUkoly && NWUkoly.on());
+    const ukZadat = () => ukOn() && NWUkoly.muzeZadat();
+    const ukOpen = ref => UK.filter(t => t.ref === ref && NWUkoly.OPEN(t.stav));
+    const ukChips = ref => ukOn() && ukOpen(ref).length ? `<div style="margin-top:4px">${NWUkoly.chips(ukOpen(ref))}</div>` : '';
+    const zad = o => NWUkoly.zadat({ zdroj: 'polotovar', volny: true, onDone: ukNacti, ...o });
+    const ukMix = (kod, kg) => ukForm('michani', { kod, mn: kg });
+    // ➕ task form (Jan 2026-12-07): type → product / grams / bag / box → amount; „Co na to bude potřeba“ is computed
+    // live by the warehouse (preview, nothing written); ✅ Hotovo of the task then stocks the polotovar
+    const TYPY = { michani: ['🥣 Míchání', 'balirna', 'Míchání'], sacky: ['🛍 Sáčky do zásoby', 'balirna', 'Plnění sáčků do zásoby'],
+      krabice: ['📦 Skládání krabic', 'darkovna', 'Skládání krabic do zásoby'], vlozky: ['🧩 Vložky do krabic', 'darkovna', 'Skládání vložek do krabic'],
+      vazani: ['🎀 Vázání', 'darkovna', 'Vázání'], etiket: ['🏷 Etiketování (firma)', 'balirna', 'Etiketování'], ostatni: ['🧹 Ostatní práce', 'ostatni', ''] };
+    const STITKY = ['70×50', '105×148', '74×105', '69×75', '90×50', '45×20', 'jiný (napíšu do textu)'];
+    const OSTATNI = ['Příjem zboží', 'Dofas', 'Úklid', 'Inventura', 'Tisk štítků', 'Expedice', 'Porada'];
+    function ukForm(typ, pre = {}) {
+      const ov = document.createElement('div'); ov.className = 'vu-ov';
+      ov.innerHTML = `<div class="vu-dlg nwpt" style="max-width:680px" role="dialog" aria-modal="true"><h3>➕ Zadat úkol</h3>
+        <div class="r" data-f="typy" style="margin:6px 0 4px">${Object.entries(TYPY).map(([k, v]) => `<button type="button" class="b ${k === typ ? 'ok' : 'lite'}" data-t="${k}">${v[0]}</button>`).join('')}</div>
+        <div class="r" data-f="pole" style="align-items:flex-end"></div>
+        <label class="l" style="margin-top:8px">Co udělat (text úkolu)</label><textarea data-f="text" rows="2" style="width:100%;box-sizing:border-box"></textarea>
+        <div class="r" style="align-items:flex-end"><div style="flex:1"><label class="l">Kdo</label><select data-f="kdo" style="width:100%"><option value="">🙋 Volný — vezme si ho, kdo je píchnutý</option>${NWUkoly.lide().map(p => `<option>${esc(p.jmeno)}</option>`).join('')}</select></div></div>
+        <div data-f="potreba" style="margin-top:8px"></div>
+        <div class="msg err" data-f="err" hidden></div>
+        <div class="r" style="justify-content:flex-end;margin-top:10px"><button type="button" class="b lite" data-f="zpet">Zpět</button><button type="button" class="b ok" data-f="ok">Zadat úkol</button></div></div>`;
+      document.body.appendChild(ov);
+      const f = k => ov.querySelector(`[data-f="${k}"]`), x = k => ov.querySelector(`[data-x2="${k}"]`);
+      ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
+      f('zpet').onclick = () => ov.remove();
+      f('typy').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { ov.remove(); ukForm(b.dataset.t, {}); } };
+      const sel = (k, opts, v) => `<select data-x2="${k}">${opts.map(([a, b]) => `<option value="${esc(a)}"${String(a) === String(v ?? '') ? ' selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
+      const fld = (lab, html, w) => `<div${w ? ` style="flex:${w}"` : ''}><label class="l">${lab}</label>${html}</div>`;
+      const num = (k, v, step = 1) => `<input data-x2="${k}" type="number" min="${step}" step="${step}" inputmode="decimal" value="${esc(v ?? '')}" class="big" style="width:110px">`;
+      const krab = (PT.krabice || []).map(k => [k.klic, `${k.nazev}${k.dily.length > 1 ? ' + víko' : ''}${k.slozeno ? ` · složeno ${k.slozeno} ks` : ''}`]);
+      f('pole').innerHTML = {
+        michani: fld('Směs', sel('kod', [['', '— vyber směs —'], ...Object.entries(PT.smesi).map(([k, n]) => [k, `${k} ${n}`])], pre.kod), 2) + fld('Kg', num('mn', pre.mn, 0.5)),
+        sacky: fld('Produkt (kód)', `<input data-x2="kod" value="${esc(pre.kod || '')}" placeholder="např. 89" class="big" style="width:110px">`) + fld('Gramáž (g)', num('g', pre.g)) +
+          fld('Typ sáčku', `<select data-x2="obal" style="max-width:260px"><option value="">— zadej produkt a gramáž —</option></select>`, 2) + fld('Kusů', num('mn', pre.mn)),
+        krabice: fld('Typ krabice', sel('kod', [['', '— vyber krabici —'], ...krab], pre.kod), 2) + fld('Kusů', num('mn', pre.mn)),
+        vlozky: fld('Do jakých krabic', sel('kod', [['', '— vyber krabici —'], ...krab], pre.kod), 2) + fld('Kusů', num('mn', pre.mn)),
+        vazani: fld('Co (mašle / stužka / na co)', `<input data-x2="kod" value="${esc(pre.kod || '')}" placeholder="např. mašle na kelímky" style="width:100%">`, 2) + fld('Kusů', num('mn', pre.mn)),
+        ostatni: fld('Práce', sel('kod', OSTATNI.map(u => [u, u]), pre.kod), 2) + fld('Počet (h / ks)', num('mn', pre.mn || 1)),
+        etiket: fld('Firma (zakázka)', `<input data-x2="firma" list="nwpt-firmy" value="${esc(pre.firma || '')}" placeholder="např. REDA" style="width:100%"><datalist id="nwpt-firmy">${(PT.zakazky || []).map(z => `<option value="${esc(z.firma)}">${esc(z.nazev)}</option>`).join('')}</datalist>`, 2)
+          + fld('Doypack / co etiketovat', `<input data-x2="kod" value="${esc(pre.kod || '')}" placeholder="např. doypack Mandle 500 g" style="width:100%">`, 2)
+          + fld('Velikost štítku', sel('stitek', STITKY.map(x => [x, x]), pre.stitek || '70×50')) + fld('Kusů', num('mn', pre.mn)),
+      }[typ];
+      let tTouched = false; f('text').oninput = () => { tTouched = true; };
+      let pT, sObK = '';
+      const val = k => (x(k) || {}).value || '';
+      // task fields from the form
+      function data() {
+        const kod = val('kod').trim(), mn = +String(val('mn')).replace(',', '.') || 0, [, dilna, ukon] = TYPY[typ];
+        const o = { zdroj: typ === 'ostatni' ? 'prace' : 'polotovar', dilna, ukon: typ === 'ostatni' ? kod : ukon, ks: Math.ceil(mn) };
+        const kn = (PT.krabice || []).find(k => k.klic === kod);
+        if (typ === 'michani') Object.assign(o, { ref: 'polotovar:michani:' + kod, kod, produkt: `${kod} ${PT.smesi[kod] || ''}`.trim(), gram: '', text: `Namíchat ${fmt(mn, 1)} kg ${kod} ${PT.smesi[kod] || ''} (počet = kg)` });
+        if (typ === 'sacky') { const g = +val('g') || 0, key = kod && g ? `${kod}/${g}` : '', ob = x('obal');
+          Object.assign(o, { ref: 'polotovar:sacky:' + key, kod: key, gram: g ? g + ' g' : '', obal: val('obal'), produkt: `Sáčky ${key}`,
+            text: `Naplnit ${mn || '?'} ks sáčků ${key}${ob && ob.selectedIndex >= 0 && val('obal') ? ' · ' + ob.options[ob.selectedIndex].text.split(' — ')[0] : ''} do zásoby` }); }
+        if (typ === 'krabice') Object.assign(o, { ref: 'polotovar:krabice:' + kod, kod, produkt: kn ? kn.nazev : kod, text: `Poskládat ${mn || '?'}× ${kn ? kn.nazev : ''}${kn && kn.dily.length > 1 ? ' + víko' : ''} do zásoby` });
+        if (typ === 'vlozky') Object.assign(o, { ref: 'polotovar:vlozky:' + kod, kod, produkt: kn ? 'Vložky · ' + kn.nazev : 'Vložky', text: `Vložit vložky do ${mn || '?'}× ${kn ? kn.nazev : ''}` });
+        if (typ === 'vazani') Object.assign(o, { ref: 'polotovar:vazani:' + kod.toLowerCase().replace(/[^a-z0-9]+/g, '-'), produkt: kod || 'Vázání', text: `Uvázat ${mn || '?'}× ${kod}` });
+        if (typ === 'ostatni') Object.assign(o, { ref: 'prace:' + Date.now().toString(36), produkt: kod, text: kod });
+        if (typ === 'etiket') { const fi = val('firma').trim(), z = (PT.zakazky || []).find(q => q.firma.toLowerCase() === fi.toLowerCase()), st = val('stitek');
+          Object.assign(o, { zdroj: 'vyroba', karta: z ? z.karta : '', firma: z ? z.nazev : fi, obal: kod, produkt: kod, gram: st.startsWith('jiný') ? '' : st,
+            ref: `vyroba:${z ? z.karta : fi.toLowerCase().replace(/[^a-z0-9]+/g, '-')}:etiket:${kod.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+            text: `Etiketovat ${mn || '?'} ks ${kod || '…'} · štítek ${st.startsWith('jiný') ? '…' : st} — ${fi || 'firma?'}` }); }
+        return { o, mn, kod };
+      }
+      async function prepocti() {
+        const { o, mn, kod } = data();
+        if (!tTouched) f('text').value = o.text || '';
+        if (typ === 'sacky') {                                          // bag type: exact variants only (same as „✓ Naplněno“)
+          const key = o.kod, s_ = x('obal');
+          if (key !== sObK) { sObK = key; s_.innerHTML = '<option value="">…</option>';
+            if (!key) s_.innerHTML = '<option value="">— zadej produkt a gramáž —</option>';
+            else try { const d = await post('obaly_radku', { sacky: [key] }), V = (d.sacky || {})[key] || [], ok = V.filter(v => !v.nejasne);
+              s_.innerHTML = (ok.length === 1 ? '' : `<option value="">${ok.length ? '— vyber sáček —' : 'podle váhy (celofán)'}</option>`)
+                + ok.map(v => `<option value="${esc(v.obaly.map(q => q.kod + ':' + q.ks).join('|'))}">${esc(v.obaly.map(q => q.nazev).join(' + '))} — ${esc(v.darky.slice(0, 4).join(', '))}${v.darky.length > 4 ? '…' : ''}</option>`).join('');
+            } catch (e) { s_.innerHTML = '<option value="">—</option>'; }
+            return prepocti(); }
+        }
+        const box = f('potreba');
+        const kam = { michani: ['namichat', { kod, kg: mn }], sacky: ['sacky', { kod: o.kod, ks: mn, obal: val('obal') }], krabice: ['krabice', { klic: kod, ks: mn }] }[typ];
+        if (!kam) { box.innerHTML = typ === 'ostatni' ? '' : typ === 'etiket' ? '<p class="m">Úkol k zakázce firmy — měří se čas; hotovo potvrdí vedoucí. Štítky tiskni jako vždy (Objednat štítky / archiv štítků).</p>' : '<p class="m">Jen čas — nic se neodepisuje ani nenaskladňuje.</p>'; return; }
+        if (!kod || !mn || (typ === 'sacky' && !o.kod)) { box.innerHTML = '<p class="m">Vyplň a hned uvidíš, co na to bude potřeba.</p>'; return; }
+        box.innerHTML = '<p class="m">Počítám…</p>';
+        try { const r = await post('polotovary/' + kam[0], { ...kam[1], ulozit: false });
+          box.innerHTML = `<b>🧮 Co na to bude potřeba</b> <span class="m">(odepíše se až po ✅ Hotovo; ${typ === 'krabice' ? 'složené krabice' : typ === 'michani' ? 'směs' : 'sáčky'} se naskladní do polotovarů)</span>` + upoz(r) + radky(r.radky);
+        } catch (e) { box.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+      }
+      f('pole').addEventListener('input', () => { clearTimeout(pT); pT = setTimeout(prepocti, 350); });
+      f('pole').addEventListener('change', () => { clearTimeout(pT); pT = setTimeout(prepocti, 50); });
+      prepocti();
+      f('ok').onclick = async () => {
+        const { o, mn, kod } = data(), err = f('err'); err.hidden = true;
+        const chyba = typ === 'etiket' && !val('firma').trim() ? 'Vyplň firmu.' : !kod ? 'Vyplň, co se má udělat.' : !(mn > 0) ? 'Zadej množství.' : typ === 'sacky' && !o.kod ? 'Zadej produkt a gramáž.' : '';
+        if (chyba) { err.hidden = false; err.textContent = chyba; return; }
+        const kdo = f('kdo').value;
+        try { await NWUkoly.vytvor({ ...o, text: f('text').value || o.text, volny: !kdo, osoba: kdo }); ov.remove(); ukNacti(); }
+        catch (e) { err.hidden = false; err.textContent = e.message; }
+      };
+    }
+    function ukDraw() {
+      if (!ukOn()) { $('uk').innerHTML = ''; return; }
+      const open = UK.filter(t => NWUkoly.OPEN(t.stav)), dnes = new Date().toISOString().slice(0, 10);
+      const hot = UK.filter(t => t.stav === 'hotovo' && (t.dokonceno || '') >= dnes);
+      const grp = d => open.filter(t => (t.dilna || 'balirna') === d);
+      const blok = (d, tit) => grp(d).length ? `<div style="margin:4px 0"><b>${tit}</b><div style="display:flex;flex-direction:column;gap:4px;margin-top:3px">${grp(d).map(t => `<div>${esc(t.text || t.produkt)} ${NWUkoly.chips([t])}</div>`).join('')}</div></div>` : '';
+      const slozene = (PT && PT.krabice || []).filter(k => k.slozeno);
+      $('uk').innerHTML = `<h3>👷 Úkoly na polotovary — kdo na čem dělá</h3>
+        ${ukZadat() ? `<div class="r" style="align-items:center"><span class="m">➕ Zadat:</span>${Object.entries(TYPY).map(([k, v]) => `<button class="b lite" data-ukt="${k}">${v[0]}</button>`).join('')}</div>` : ''}
+        ${open.length ? blok('balirna', '🏭 Balírna') + blok('darkovna', '🎁 Dárkovna') + blok('ostatni', '🧹 Ostatní') : '<p class="m">Žádný otevřený úkol na polotovary.</p>'}
+        ${slozene.length ? `<p class="m" style="margin-top:4px">📦 Složené krabice v zásobě: ${slozene.map(k => `<b>${esc(k.nazev)} ${k.slozeno} ks</b>`).join(' · ')}</p>` : ''}
+        ${hot.length ? `<details><summary class="m">✅ Dnes hotovo (${hot.length})</summary>${hot.map(t => `<div class="m">${esc(t.text || t.produkt)} ${NWUkoly.chips([t])}</div>`).join('')}</details>` : ''}`;
+    }
+    $('uk').addEventListener('click', e => { const b = e.target.closest('[data-ukt]'); if (!b) return;
+      ukForm(b.dataset.ukt, b.dataset.ukt === 'sacky' && $('skod').value.trim() ? (k => ({ kod: k[0], g: k[1], mn: +$('sks').value || '' }))($('skod').value.trim().split('/')) : {}); });
+    async function ukNacti() {
+      if (!window.NWUkoly) return;
+      const L = { polotovar: [], prace: [], vyroba: [] }, set = () => { const n = JSON.stringify(UK.map(t => t.id + t.stav)); UK = [...L.polotovar, ...L.prace, ...L.vyroba.filter(t => t.ukon === 'Etiketování')]; ukDraw(); plan();
+        if (n !== JSON.stringify(UK.map(t => t.id + t.stav)) && UK.length) load(); };   // a task done -> stock changed
+      for (const z of ['polotovar', 'prace', 'vyroba']) {
+        const l = await NWUkoly.sledovat(z, x => { L[z] = x; set(); }).catch(() => null);
+        if (l) L[z] = l;
+      }
+      set();
+    }
+    // my running/paused task for this ref -> done with the real amount (merges „✓ Namícháno“ with ✅ Hotovo)
+    async function ukHotovo(ref, ks) {
+      const t = ukOpen(ref).find(x => x.moje && ['bezi', 'pauza'].includes(x.stav)); if (!t) return '';
+      try { const r = await fetch('/api/nastenky/vukoly/' + t.id, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ akce: 'hotovo', ks: Math.max(1, Math.round(ks)), zbytek: '', bez_skladu: true }) });
+        if (!r.ok) return ''; NWUkoly.refresh(); return ` · úkol ✅ hotovo (${NWUkoly.fmtMin(t.minuty)} h)`;
+      } catch (e) { return ''; }
+    }
     function formMix(kod, kg) {
       $('mix').innerHTML = `<div class="msg warn"><b>🥣 Namíchat ${esc(kod)} ${esc(PT.smesi[kod] || '')}</b>
         <div class="r" style="margin-top:8px"><div><label class="l">Kg</label><input data-x="mkg" type="number" step="0.1" min="0.1" value="${esc(kg || '')}" class="big" style="width:110px"></div>
@@ -161,27 +300,44 @@
           msg('mix', 'ok', `✓ Namícháno ${fmt(kg_)} kg ${esc(r.nazev)} → kbelík <span class="k j">${esc(r.bedna)}</span> (doklad ${esc(r.doklad.cislo)}). Složky odepsané.
             <button class="b lite" data-x="mtisk">🖨 Štítek kbelíku</button> <a class="b lite" style="text-decoration:none" href="/denik-michani.html?doklad=${encodeURIComponent(r.doklad.cislo)}" target="_blank">📒 Zapsat do deníku míchání</a>` + sarze(r));
           $('mtisk').onclick = () => tisk(r.bedna); load();
+          ukHotovo('polotovar:michani:' + kod, kg_).then(x => { if (x) $('mix').querySelector('.msg').insertAdjacentHTML('beforeend', esc(x)); });
         } catch (e) { msg('mout', 'err', esc(e.message)); $('mok').disabled = false; }
       };
       if (kg) $('mnah').click(); else $('mkg').focus();
     }
     // bags ahead
     let sT, sPosl = null;
+    // 📦 packaging of the bag: only exact variants from the gifts (Jan 2026-12-07 „100 % správně“), several → must choose
+    let sObKod = '';
+    async function obalyS(kod) {
+      if (kod === sObKod) return; sObKod = kod;
+      const sel = $('sobal'); sel.innerHTML = '<option value="">…</option>';
+      if (!/\/\d/.test(kod)) { sel.innerHTML = '<option value="">— zadej sáček —</option>'; return; }
+      try { const d = await post('obaly_radku', { sacky: [kod] }), V = (d.sacky || {})[kod] || [];
+        const ok = V.filter(v => !v.nejasne), nej = V.filter(v => v.nejasne);
+        const opt = v => `<option value="${esc(v.obaly.map(o => o.kod + ':' + o.ks).join('|'))}">${esc(v.obaly.map(o => o.nazev).join(' + '))} — ${esc(v.darky.slice(0, 5).join(', '))}${v.darky.length > 5 ? '…' : ''}</option>`;
+        sel.innerHTML = (ok.length === 1 ? '' : '<option value="">— vyber obal —</option>') + ok.map(opt).join('')
+          + (nej.length ? `<option value="" disabled>❓ neurčeno: ${esc(nej.flatMap(v => v.darky).slice(0, 6).join(', '))}</option>` : '');
+      } catch (e) { sel.innerHTML = '<option value="">—</option>'; }
+    }
     async function nahledS() {
       const kod = $('skod').value.trim(), ks = +$('sks').value;
+      await obalyS(kod);
       $('sok').disabled = true; sPosl = null;
       if (!kod || !ks) { $('sout').innerHTML = ''; return; }
-      try { const r = await post('polotovary/sacky', { kod, ks, bedna: $('sbed').value.trim(), ulozit: false });
+      try { const r = await post('polotovary/sacky', { kod, ks, bedna: $('sbed').value.trim(), obal: $('sobal').value, ulozit: false });
         sPosl = { kod, ks }; $('sout').innerHTML = `<b>🛍 ${esc(r.nazev)} × ${ks}</b>` + upoz(r) + radky(r.radky); $('sok').disabled = false;
       } catch (e) { msg('sout', 'err', esc(e.message)); }
     }
     ['skod', 'sks', 'sbed'].forEach(k => $(k).addEventListener('input', () => { clearTimeout(sT); sT = setTimeout(nahledS, 350); }));
+    $('sobal').addEventListener('change', nahledS);
     $('sok').onclick = async () => {
       if (!sPosl) return; $('sok').disabled = true;
-      try { const r = await post('polotovary/sacky', { ...sPosl, bedna: $('sbed').value.trim(), ulozit: true });
+      try { const r = await post('polotovary/sacky', { ...sPosl, bedna: $('sbed').value.trim(), obal: $('sobal').value, ulozit: true });
         msg('sout', 'ok', `✓ ${sPosl.ks} ks ${esc(r.nazev)} v bedně <span class="k j">${esc(r.bedna)}</span> (doklad ${esc(r.doklad.cislo)}). Suroviny a sáčky odepsané — dárek je podruhé neodepíše.
           <button class="b lite" data-x="stisk">🖨 Štítek bedny</button>` + sarze(r));
         $('stisk').onclick = () => tisk(r.bedna);
+        ukHotovo('polotovar:sacky:' + sPosl.kod, sPosl.ks).then(x => { if (x) $('sout').querySelector('.msg').insertAdjacentHTML('beforeend', esc(x)); });
         $('skod').value = ''; $('sks').value = 1; $('sbed').value = ''; sPosl = null; load();
       } catch (e) { msg('sout', 'err', esc(e.message)); $('sok').disabled = false; }
     };
@@ -189,7 +345,7 @@
     if (opt.sacek) { $('skod').value = opt.sacek; if (opt.ks) $('sks').value = opt.ks; nahledS(); }
     // stock
     function stav() {
-      $('st').innerHTML = PT.stav.map(x => `<tr><td><span class="k j">${esc(x.jednotka)}</span></td><td>${x.typ === 'smes' ? '🥣' : '🛍'} <span class="k">${esc(x.kod)}</span> ${esc(x.nazev)}</td>
+      $('st').innerHTML = PT.stav.map(x => `<tr><td><span class="k j">${esc(x.jednotka)}</span></td><td>${x.typ === 'smes' ? '🥣' : x.typ === 'krabice' ? '📦' : '🛍'} <span class="k">${esc(x.kod)}</span> ${esc(x.nazev)}</td>
         <td class="n"><b>${fmt(x.mn)} ${esc(x.mj)}</b></td><td>${esc(x.sarze)}</td><td style="${dmtSt(x.dmt)}">${fdate(x.dmt)}</td><td>${esc(x.misto)}</td>
         <td style="white-space:nowrap">${x.zona !== 'DARKOVNA' && x.typ === 'sacek' ? `<button class="b lite" data-vzit="${esc(x.jednotka)}" data-mn="${x.mn}" data-mj="${esc(x.mj)}">🎁 Do dárkovny</button> ` : ''}<button class="b lite" data-opr="${esc(x.jednotka)}" data-mn="${x.mn}" data-mj="${esc(x.mj)}">⚖ Přepočítat</button> <button class="b lite" data-tisk="${esc(x.jednotka)}">🖨</button>${x.typ === 'smes' && x.doklad ? ` <a class="b lite" style="text-decoration:none" title="Deník míchání (HACCP) předvyplněný z tohoto namíchání" href="/denik-michani.html?doklad=${encodeURIComponent(x.doklad)}" target="_blank">📒</a>` : ''}</td></tr>`).join('')
         || '<tr><td colspan="7" class="m">Žádné polotovary — namíchej směs nebo naplň sáčky dopředu.</td></tr>';
@@ -237,7 +393,7 @@
       } catch (err) { msg('hout', 'err', esc(err.message)); }
     });
     if (opt.historie) { $('hist').open = true; }
-    load();
+    load(); ukNacti();
     return { reload: load };
   }
 

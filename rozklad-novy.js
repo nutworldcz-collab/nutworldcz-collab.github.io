@@ -54,7 +54,8 @@
 .nv-pn-l{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}.nv-pn-l a{background:#83502e;color:#fff;text-decoration:none;border-radius:8px;padding:5px 10px;font-weight:700;font-size:12px}
 .nv-blok.zav .variant-items{display:none}
 .nv-hledam .nv-blok.zav .variant-items{display:block}
-.nv-blok .product-row{display:flex !important;align-items:center;gap:8px;padding:9px 10px;cursor:pointer}
+.nv-blok .product-row[hidden],.nv-blok[hidden]{display:none !important}
+.nv-blok .product-row:not([hidden]){display:flex !important;align-items:center;gap:8px;padding:9px 10px;cursor:pointer}
 .nv-blok .product-row>.ing-name-wrap,.nv-blok .product-row>.prod-name{flex:1}
 .nv-blok .done-check{opacity:1 !important;width:28px;height:28px;border:2.5px solid #c8976a;border-radius:7px;display:flex;align-items:center;justify-content:center;
   font-size:16px;color:transparent;background:var(--bg3)}

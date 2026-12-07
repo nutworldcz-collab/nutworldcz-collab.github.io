@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<script>
+  // server only — the GitHub copy forwards to the tools server 1:1
+  if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Obaly sáčků — k vyplnění</title>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root { color-scheme: light; --brown: #83502e; --brown-dark: #5c381f; --brown-soft: #f1e6da; --amber: #f7ab31; --accent: #da1668; --leaf: #6fa044; --border: #d9c9b8; }
+body { font-family: 'Source Sans 3', Arial, sans-serif; background: #e8ddd4; color: #1a0f06; padding: 12px 10px 80px; }
+.page { max-width: 1100px; margin: 0 auto; }
+.hdr { background: linear-gradient(135deg, #5c381f 0%, #83502e 55%, #a0622a 100%); border-radius: 12px; padding: 14px 20px; position: relative; overflow: hidden; margin-bottom: 12px; color: #fff; }
+.hdr::after { content: ''; position: absolute; top: -20px; right: -20px; width: 140px; height: 140px; border-radius: 50%; background: rgba(247,171,49,.15); }
+.hdr .label { color: var(--amber); font-size: 11px; letter-spacing: 3px; text-transform: uppercase; }
+.hdr h1 { font-family: 'Exo 2', sans-serif; font-size: 24px; font-weight: 800; }
+.hdr p { font-size: 13px; opacity: .9; margin-top: 4px; max-width: 760px; }
+.bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.bar button { border: 1.5px solid var(--border); background: #fff; border-radius: 20px; padding: 6px 14px; font-weight: 700; color: var(--brown-dark); cursor: pointer; font-family: inherit; }
+.bar button.on { background: var(--brown); color: #fff; border-color: var(--brown); }
+.bar input { border: 1.5px solid var(--border); border-radius: 9px; padding: 7px 10px; font-family: inherit; font-size: 14px; flex: 1; min-width: 180px; }
+.prog { font-weight: 700; color: var(--brown-dark); }
+.card { background: #fff; border: 2px solid #c8976a; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+.card.hotovo { border-color: var(--leaf); }
+.card h3 { font-family: 'Exo 2', sans-serif; font-size: 17px; color: var(--brown-dark); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.kod { font-family: monospace; font-size: 12px; background: #fff; border: 1px solid #c8976a; border-radius: 5px; padding: 0 6px; color: var(--brown-dark); }
+.ok { color: #2d5a1b; font-size: 12px; font-weight: 700; }
+.m { color: #8a6a50; font-size: 12.5px; }
+.proc { background: #fff5f7; border: 1.5px solid var(--accent); border-radius: 8px; padding: 6px 10px; margin: 8px 0; font-size: 13px; }
+.proc b { color: var(--accent); }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+td, th { padding: 6px 6px; border-bottom: 1px solid #efe4d8; text-align: left; vertical-align: middle; }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #8a6a50; }
+select, textarea { font-family: inherit; font-size: 14px; border: 1.5px solid var(--border); border-radius: 8px; padding: 6px 8px; width: 100%; background: #fff; color: #1a0f06; }
+select.chybi { border-color: var(--accent); }
+textarea { min-height: 38px; margin-top: 8px; }
+.akce { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+.akce button { border: 0; border-radius: 9px; padding: 9px 16px; font-weight: 700; cursor: pointer; font-family: inherit; }
+.ulozit { background: var(--leaf); color: #fff; }
+.vse { background: var(--brown-soft); color: var(--brown-dark); }
+.msg { font-size: 13px; font-weight: 700; }
+.err { color: #b91c1c; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="hdr"><div class="label">Nutworld · balírna</div><h1>📦 Obaly sáčků — k vyplnění</h1>
+    <p>Dárky, u kterých z dat nejde jednoznačně určit, do čeho se plní který sáček. U každého sáčku vyber obal a ulož.
+      Rozklad objednávek ho hned ukáže u řádku místo „❓ obal neurčen“. Nic se nehádá — co nevyplníš, zůstane s otazníkem.</p></div>
+  <div class="bar">
+    <button data-f="zbyva" class="on">Zbývá</button><button data-f="hotovo">Vyplněné</button><button data-f="vse">Vše</button>
+    <input id="q" placeholder="Hledat dárek nebo kód…"><span class="prog" id="prog"></span>
+  </div>
+  <div id="list"><p class="m">Načítám…</p></div>
+</div>
+<script>
+(function () {
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let D = null, F = 'zbyva';
+  const SPEC = [{ hodnota: 'VOLNE', nazev: 'bez vnitřního obalu (vkládá se volně)' }, { hodnota: 'ZBOZI', nazev: 'není sáček — koupené zboží (sekt, svíčka, čokoláda…)' }];
+  function opts(sel) {
+    return `<option value="">— vyber obal —</option>` + D.moznosti.map(m => `<option value="${esc(m.hodnota)}"${m.hodnota === sel ? ' selected' : ''}>${esc(m.nazev)}${m.pouzito ? ` (už v ${m.pouzito}× sáčcích)` : ''}</option>`).join('')
+      + `<optgroup label="Jiné">` + SPEC.map(m => `<option value="${m.hodnota}"${m.hodnota === sel ? ' selected' : ''}>${esc(m.nazev)}</option>`).join('') + `</optgroup>`;
+  }
+  function draw() {
+    const q = document.getElementById('q').value.trim().toLowerCase();
+    const L = D.darky.filter(d => (F === 'vse' || (F === 'hotovo') === d.hotovo) && (!q || (d.kod + ' ' + d.nazev).toLowerCase().includes(q)));
+    const hot = D.darky.filter(d => d.hotovo).length;
+    document.getElementById('prog').textContent = `vyplněno ${hot} / ${D.darky.length}`;
+    document.getElementById('list').innerHTML = L.map(d => `<div class="card${d.hotovo ? ' hotovo' : ''}" data-d="${esc(d.kod)}">
+      <h3><span class="kod">${esc(d.kod)}</span> ${esc(d.nazev)} ${d.hotovo ? `<span class="ok">✓ vyplněno${d.kdo ? ' · ' + esc(d.kdo) : ''}</span>` : ''}</h3>
+      <div class="m">Obal dárku: <b>${esc(d.obal || '—')}</b>${d.sablona ? ` · šablona ${esc(d.sablona)}: ${esc(d.sablona_obaly.join(', ') || 'bez obalů balírny')}` : ''}</div>
+      ${d.proc.length ? `<div class="proc"><b>Proč nevím:</b> ${d.proc.map(esc).join(' · ')}</div>` : ''}
+      <table><tr><th>Sáček</th><th style="width:70px">Gramy</th><th style="width:46%">Do čeho se plní</th></tr>
+      ${d.sacky.map(s => `<tr><td>${esc(s.nazev)} <span class="kod">${esc(s.kod)}</span></td><td>${s.gram} g</td>
+        <td><select data-k="${esc(s.klic)}" class="${s.odpoved || s.zbozi ? '' : 'chybi'}">${opts(s.odpoved || (s.zbozi ? 'ZBOZI' : ''))}</select>
+        ${s.jiste ? `<div class="m">ze šablony: ${esc(s.jiste)}</div>` : ''}</td></tr>`).join('')}
+      </table>
+      <textarea data-pozn placeholder="Poznámka (např. všech 10 sáčků jde do jednoho velkého celofánu)">${esc(d.pozn)}</textarea>
+      <div class="akce"><select data-vse style="max-width:360px">${opts('').replace('— vyber obal —', '↓ stejný obal pro všechny sáčky')}</select>
+        <button class="ulozit" data-ul>💾 Uložit</button><span class="msg" data-msg></span></div></div>`).join('')
+      || `<p class="m">${F === 'zbyva' ? '🎉 Vše vyplněno.' : 'Nic.'}</p>`;
+  }
+  async function load() {
+    const r = await fetch('/api/sklad/obaly_sacky', { credentials: 'same-origin' });
+    D = await r.json(); if (!r.ok) throw new Error(D.chyba || r.status); draw();
+  }
+  document.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { F = b.dataset.f; document.querySelectorAll('[data-f]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  document.getElementById('q').addEventListener('input', draw);
+  document.getElementById('list').addEventListener('change', e => {
+    const v = e.target.closest('[data-vse]');
+    if (v && v.value) { v.closest('.card').querySelectorAll('select[data-k]').forEach(s => { s.value = v.value; s.classList.remove('chybi'); }); v.value = ''; }
+    const s = e.target.closest('select[data-k]'); if (s) s.classList.toggle('chybi', !s.value);
+  });
+  document.getElementById('list').addEventListener('click', async e => {
+    const b = e.target.closest('[data-ul]'); if (!b) return;
+    const c = b.closest('.card'), m = c.querySelector('[data-msg]'), sacky = {};
+    c.querySelectorAll('select[data-k]').forEach(s => { if (s.value) sacky[s.dataset.k] = s.value; });
+    const chybi = c.querySelectorAll('select[data-k]').length - Object.keys(sacky).length;
+    if (chybi && !confirm(`U ${chybi} sáčků obal chybí — ty zůstanou „❓ obal neurčen“. Uložit i tak?`)) return;
+    b.disabled = true; m.className = 'msg'; m.textContent = 'Ukládám…';
+    try {
+      const r = await fetch('/api/sklad/obaly_sacky', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ darek: c.dataset.d, sacky, pozn: c.querySelector('[data-pozn]').value }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.chyba || r.status);
+      m.textContent = `✓ Uloženo (${j.ulozeno} sáčků)`; await load();
+    } catch (err) { m.className = 'msg err'; m.textContent = '⚠️ ' + err.message; b.disabled = false; }
+  });
+  load().catch(e => { document.getElementById('list').innerHTML = `<p class="msg err">⚠️ ${esc(e.message)} — stránka funguje jen na nastroje.nutworld.cz.</p>`; });
+})();
+</script>
+<script src="pin-guard.js"></script>
+<script src="nw-asistent.js" defer></script>
+</body>
+</html>
