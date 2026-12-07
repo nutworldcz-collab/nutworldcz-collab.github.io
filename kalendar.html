@@ -205,7 +205,8 @@ function planHtml() {
       : '<div class="empty" style="padding:14px">Zatím nikdo nemá naplánovanou dovolenou, lékaře ani školení. Přidej přes „+ Událost“ → druh Dovolená / Lékař / Školení.</div>')
     + '</div>';
 }
-function showEventAny(id) { return (DATA.udalosti.find(x => x.id === id) || (PLAN && PLAN.udalosti.find(x => x.id === id))); }
+let NAVIC = null;   // event opened from a reminder outside the shown period (2026-12-07)
+function showEventAny(id) { return (DATA.udalosti.find(x => x.id === id) || (PLAN && PLAN.udalosti.find(x => x.id === id)) || (NAVIC && NAVIC.udalosti.find(x => x.id === id))); }
 function setView(v) { VIEW = v; load(); }
 function shift(n) { CUR = new Date(CUR.getFullYear(), CUR.getMonth() + n, 1); load(); }
 // swipe left / right = next / previous month (phone)
@@ -304,9 +305,13 @@ async function saveEvent() {
   const m = location.hash.match(/^#u=([\w-]+)/);
   if (location.hash === '#novy' && DATA) editEvent(null);       // app: „➕ Přidat událost“
   if (m) {
-    let u = DATA && DATA.udalosti.find(x => x.id === m[1]);
-    if (!u && DATA) { CUR = new Date(); }   // reminder link: the event is today or soon
-    if (u) showEvent(u.id);
+    let u = DATA && showEventAny(m[1]);
+    if (!u && DATA) {                     // reminder link to an event outside the shown period (already past, far ahead)
+      const a = new Date(), z = new Date(); a.setDate(a.getDate() - 120); z.setDate(z.getDate() + 400);
+      try { NAVIC = await api(`/kalendar?od=${ymd(a)}&do=${ymd(z)}`); } catch (e) {}
+      u = showEventAny(m[1]);
+    }
+    if (u) showEvent(u.id); else if (DATA) toast('Událost už neexistuje (možná byla smazaná)');
   }
 })();
 </script>
