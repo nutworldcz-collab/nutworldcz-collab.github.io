@@ -547,6 +547,7 @@ function populateForm(data) {
     s2('cena', p.cena || '');
     s2('nakup', p.nakup || '');
     if (p.obal_sablona) document.getElementById('row-'+id).dataset.obalSablona = p.obal_sablona;
+    if (p.sluzba) toggleSluzba(id);                       // service flag survived saving, restore it on load (2026-12-07)
     recalc(id);
     if (p.slozeni && p.slozeni.length > 0) {
       if (!document.getElementById('popis-row-'+id)) togglePopis(id);
