@@ -130,6 +130,7 @@
       const navrh = b => Math.max(0, Math.min(plan_[b] || 0, potr(b) - (slo[b] || 0)));
       const r10 = x => Math.ceil(x / 10) * 10;
       const ml = (D.masle_uvazat || {})[m] || 0, mlP = [0, 1, 2, 3].reduce((a, i) => a + ((D.masle_potreba || {})[nx(i)] || 0), 0);
+      const jt = (D.juta_nastrihat || {})[m] || 0, jtP = [0, 1, 2, 3].reduce((a, i) => a + ((D.juta_potreba || {})[nx(i)] || 0), 0);
       el_.innerHTML = `<h3>📦 Dárkovna dopředu — ${MES[m]}</h3>
         <p class="m">Krabice a mašle se chystají v klidnějších měsících dopředu (plán výroby z prodejů za 12 měsíců). Návrh = plán na tento měsíc, nejvýš co je potřeba na 3 měsíce dopředu, minus už složené.</p>
         <div class="tb"><table><thead><tr><th>Co</th><th class="n">Plán ${MES[m]}</th><th class="n">Potřeba ${MES[m]} – ${MES[nx(3)]}</th><th class="n">Složeno</th><th class="n">Navrhuji</th><th></th></tr></thead><tbody>` +
@@ -139,12 +140,15 @@
           <td>${nv && ukZadat() ? `<button class="b lite" data-dk="${esc(b)}" data-mn="${r10(nv)}">📋 Úkol</button>` : ''}${ukChips('polotovar:krabice:' + b)}</td></tr>`; }).join('') +
         (ml || mlP ? `<tr><td>🎀 Mašličky</td><td class="n">${fmt(ml, 0)}</td><td class="n">${fmt(mlP, 0)}</td><td class="n m">—</td><td class="n"><b>${ml ? fmt(r10(ml), 0) : '✓'}</b></td>
           <td>${ml && ukZadat() ? `<button class="b lite" data-dm="${r10(ml)}">📋 Úkol</button>` : ''}</td></tr>` : '') +
+        (jt || jtP ? `<tr><td>🧵 Jutový provázek — nastříhat na délku</td><td class="n">${fmt(jt, 0)}</td><td class="n">${fmt(jtP, 0)}</td><td class="n m">—</td><td class="n"><b>${jt ? fmt(r10(jt), 0) : '✓'}</b></td>
+          <td>${jt && ukZadat() ? `<button class="b lite" data-dj="${r10(jt)}">📋 Úkol</button>` : ''}</td></tr>` : '') +
         (keys.length || ml ? '' : `<tr><td colspan="6" class="m">V ${MES[m]} se dopředu nic nechystá.</td></tr>`) +
         `</tbody></table></div><p class="m">Celý plán po měsících: plán výroby (Jan) · přepočet z prodejů ${D.vytvoreno ? fdate(D.vytvoreno) : ''}.</p>`;
     }
     $('dop').addEventListener('click', e => {
       const b = e.target.closest('[data-dk]'); if (b) ukForm('krabice', { kod: b.dataset.dk, mn: b.dataset.mn });
       const r = e.target.closest('[data-dm]'); if (r) ukForm('vazani', { kod: 'mašličky na dárky', mn: r.dataset.dm });
+      const j = e.target.closest('[data-dj]'); if (j) ukForm('vazani', { kod: 'jutový provázek nastříhat na délku krabic', mn: j.dataset.dj });
     });
     function doData() { const d = new Date(); d.setDate(d.getDate() + Math.min(+$('obd').value, 3650)); return d.toISOString().slice(0, 10); }
     function plan() {
