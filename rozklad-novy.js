@@ -43,6 +43,8 @@
 .nv-blok.nv-hotovo .nv-pp{color:#3f6b22}
 .nv-tog{display:inline-block;transition:.15s;color:var(--fg2)}.nv-blok.zav .nv-tog{transform:rotate(-90deg)}
 .nv-kam{flex-basis:100%;font-size:12.5px;color:var(--fg)}
+.nv-kod{font-family:monospace;font-size:12px;font-weight:700;background:#fff;border:1px solid #c8976a;color:#5c381f;border-radius:5px;padding:0 6px;margin-left:4px;letter-spacing:0;text-transform:none;white-space:nowrap}
+.nv-dkody{margin-top:3px;line-height:1.9}.nv-dkody .nv-kod{margin:0 2px 0 0;font-weight:600}
 .nv-blok.zav .variant-items{display:none}
 .nv-hledam .nv-blok.zav .variant-items{display:block}
 .nv-blok .product-row{display:flex !important;align-items:center;gap:8px;padding:9px 10px;cursor:pointer}
@@ -134,7 +136,7 @@
       const dr = new Map();
       items.forEach(x => { const k = druhKlic(x.it); if (!dr.has(k)) dr.set(k, []); dr.get(k).push(x); });
       const bloky = [...dr.entries()].map(([k, L]) => ({k, L, q: L.reduce((a, x) => a + x.q, 0), g: L[0].g,
-        st: activeDate === 'all' ? Math.max(...L.map(x => stariDny(x.it))) : 0})).sort((a, b) => b.st - a.st || b.q - a.q);
+        st: Math.max(0, ...L.map(x => stariDny(x.it)))})).sort((a, b) => b.st - a.st || b.q - a.q);
       return `<div class="parent-section nv-sek" data-p="${at(p.parent)}">
         <div class="parent-header"><div class="parent-stripe" style="background:${p.color}"></div><span class="parent-emoji">${p.emoji}</span>
           <span class="parent-title" style="color:${p.color}">${p.parent}</span><span class="parent-total" style="color:${p.color}">${tot}<small>ks</small></span></div>
@@ -155,7 +157,7 @@
       (by[pr][pd] = by[pr][pd] || []).push({it, q: it.qty_active, g: pd}); });
     let grand = 0;
     box.innerHTML = PROCESS_GROUPS.map(pg => {
-      const sub = Object.entries(by[pg.label] || {}).map(([pn, X]) => ({pn, X, q: X.reduce((a, x) => a + x.q, 0)})).filter(x => x.q > 0).sort((a, b) => b.q - a.q);
+      const sub = Object.entries(by[pg.label] || {}).map(([pn, X]) => ({pn, X, q: X.reduce((a, x) => a + x.q, 0), st: Math.max(0, ...X.map(x => stariDny(x.it)))})).filter(x => x.q > 0).sort((a, b) => b.st - a.st || b.q - a.q);
       if (!sub.length) return '';
       const tot = sub.reduce((a, x) => a + x.q, 0); grand += tot;
       const P = {parent: pg.label, color: pg.color, emoji: pg.emoji};
@@ -165,7 +167,7 @@
         sub.map(({pn, X, q}) => {
           const dr = new Map(); X.forEach(x => { const k = druhKlic(x.it); if (!dr.has(k)) dr.set(k, []); dr.get(k).push(x); });
           const bloky = [...dr.entries()].map(([k, L]) => ({k, L, q: L.reduce((a, x) => a + x.q, 0), g: pn,
-            st: activeDate === 'all' ? Math.max(...L.map(x => stariDny(x.it))) : 0})).sort((a, b) => b.st - a.st || b.q - a.q);
+            st: Math.max(0, ...L.map(x => stariDny(x.it)))})).sort((a, b) => b.st - a.st || b.q - a.q);
           return `<div class="group-block"><div class="group-subheader nv-podsk"><span class="group-sub-title">${at(pn)}</span>
             <span class="group-sub-total" style="color:${pg.color}">${q}<small>ks</small></span></div>
             <div class="nv-grid">${bloky.map(b => blok(b, P, gs, shopKey + '|v')).join('')}</div></div>`;
@@ -186,6 +188,12 @@
     const sac = L.filter(x => x.sl), sacG = [...new Set(sac.map(x => fG(gramy(x.it))).filter(Boolean))];
     const darky = new Set(sac.flatMap(x => x.src.map(s => s.code)));
     const jed = L.filter(x => x.it.is_gift && !x.sl).length;
+    // codes always visible (Jan 2026-12-07): the main product number (89) + every gift code made from this kind
+    const cist = c => String(c || '').replace(/^SKX/i, '');
+    const motiv = c => /^\d+X\d\dX/i.test(c);           // 9604X01XHARA = a gift with a motif (kelímek…), not the product
+    const vlastni = L.filter(x => !x.it.is_gift || x.sl).map(x => cist(x.it.code).split('/')[0]).filter(Boolean);
+    const hlavni = [...new Set(vlastni.filter(c => !motiv(c)))];
+    const darkyKody = [...new Set([...darky].map(cist).concat(L.filter(x => x.it.is_gift && !x.sl).map(x => cist(x.it.code)), vlastni.filter(motiv)).filter(Boolean))];
     const kam = [doy.length ? `⚖️ ${doy.join(' · ')}` : '', sac.length ? `🎁 sáčky ${sacG.join(' · ')} do ${darky.size || sac.length} ${(darky.size || sac.length) === 1 ? 'dárku' : 'dárků'}` : '',
                  jed ? `🎁 ${jed}× hotový dárek` : ''].filter(Boolean).join(' &nbsp;·&nbsp; ');
     NV.dofas[id] = {};
@@ -199,14 +207,14 @@
     }).join('');
     return `<div class="variant-card nv-blok${NV.open.has(id) ? '' : ' zav'}" data-nv="${at(id)}" data-p="${at(p.parent)}" data-g="${at(b.g)}">
       <div class="variant-header nv-hlava" style="border-left:4px solid ${p.color}">
-        <span class="variant-title nv-nazev">${at(naz)}</span>
+        <span class="variant-title nv-nazev">${at(naz)}${hlavni.length ? ` <span class="nv-kod" title="Hlavní kód produktu">${hlavni.map(at).join(' · ')}</span>` : ''}</span>
         <span class="nv-ks"><b>${b.q}</b> ks${kg >= 0.05 ? ' · ~' + fKg(kg) : ''}</span>
         ${b.st >= 3 ? `<span class="nv-st" title="Nejstarší objednávka čeká ${b.st} dní">🔴 ${b.st} dní</span>` : ''}
         <span class="nv-sklad" data-k="${at(b.k)}" data-kg="${kg}" data-id="${at(id)}"></span>
         <span class="nv-pp"></span>
         <button type="button" class="nh-cela" onclick="event.stopPropagation();celaKarta(this)" title="Odškrtnout celý blok najednou (znovu = vrátit)">✓ Celé</button>
         <span class="nv-tog">▾</span>
-        <div class="nv-kam">${kam}</div>
+        <div class="nv-kam">${kam}${darkyKody.length ? `<div class="nv-dkody" title="Kódy dárků, do kterých se tenhle druh vyrábí">🎁 dárky: ${darkyKody.map(c => `<span class="nv-kod">${at(c)}</span>`).join(' ')}</div>` : ''}</div>
         <span class="variant-total" data-vtotal="${b.q}" hidden></span>
       </div>
       <div class="variant-items">${rows}</div></div>`;

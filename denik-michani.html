@@ -590,7 +590,7 @@ body.mode-surovina .section-dmt { display: none; }
         <div style="font-size:22px;color:#c8976a">→</div>
         <div>
           <div class="dmt-label">Spotřebujte do / DMT výrobku
-            <span id="dmt-auto-note" style="display:none;font-size:10.5px;font-weight:600;color:#2d8a4e;background:#e8f4f0;border-radius:4px;padding:1px 6px;margin-left:5px">auto −30 dní</span>
+            <span id="dmt-auto-note" style="display:none;font-size:10.5px;font-weight:600;color:#2d8a4e;background:#e8f4f0;border-radius:4px;padding:1px 6px;margin-left:5px">= nejkratší DMT suroviny</span>
           </div>
           <input type="date" id="dmt-vyrobku" style="border:1.5px solid #c8976a;border-radius:5px;padding:5px 10px;font-size:15px;font-weight:700;color:#5c381f;background:#fff;font-family:'Exo 2',sans-serif;outline:none" />
         </div>
@@ -611,7 +611,7 @@ body.mode-surovina .section-dmt { display: none; }
           <strong id="stiket-dmt" style="margin-left:6px;font-family:'Exo 2',sans-serif;font-size:16px;color:#5c381f">—</strong>
         </div>
       </div>
-      <div style="font-size:11.5px;color:#a07850;margin-top:6px">💡 Šarže = datum výroby (RRMMDD). Spotřebujte do = min(DMT surovin) − 30 dní dle P14 HACCP — přepiš dle konkrétní kategorie nebo viz <a href="dmt.html" style="color:#83502e">DMT kalkulátor</a>.</div>
+      <div style="font-size:11.5px;color:#a07850;margin-top:6px">💡 Šarže = datum výroby (RRMMDD). Spotřebujte do = nejkratší DMT ze surovin (dohledatelnost) — přepsat jen výjimečně, viz <a href="dmt.html" style="color:#83502e">DMT kalkulátor</a>.</div>
     </div>
 
     <!-- KONTROLA KVALITY -->
@@ -826,7 +826,8 @@ body.mode-surovina .section-dmt { display: none; }
   }
 
   // Calculate min DMT from ingredient rows
-  const DMT_REDUCTION_DAYS = 30; // HACCP P14 výchozí zkrácení
+  const DMT_REDUCTION_DAYS = 0; // Jan 2026-12-07: DMT směsi = nejkratší DMT suroviny (dohledatelnost)
+  let dmtManual = false;
   function updateStitekPreview() {
     const sarze = document.getElementById('sarze-vyrobku').value;
     const dmt = document.getElementById('dmt-vyrobku').value;
@@ -848,9 +849,9 @@ body.mode-surovina .section-dmt { display: none; }
     if (minDate) {
       el.textContent = minDate.toLocaleDateString('cs-CZ');
       el.style.color = '#5c381f';
-      // Auto-fill DMT výrobku = min − 30 dní (jen pokud ještě prázdné)
+      // DMT výrobku = nejkratší DMT suroviny (follows the rows until someone edits it by hand)
       const dmtField = document.getElementById('dmt-vyrobku');
-      if (!dmtField.value) {
+      if (!dmtField.value || !dmtManual) {
         const suggested = new Date(minDate.getTime() - DMT_REDUCTION_DAYS * 86400000);
         dmtField.value = suggested.toISOString().slice(0, 10);
         document.getElementById('dmt-auto-note').style.display = 'inline';
@@ -862,6 +863,7 @@ body.mode-surovina .section-dmt { display: none; }
     }
   }
   document.getElementById('dmt-vyrobku').addEventListener('change', () => {
+    dmtManual = true;
     document.getElementById('dmt-auto-note').style.display = 'none';
     updateStitekPreview();
   });
@@ -879,7 +881,7 @@ body.mode-surovina .section-dmt { display: none; }
     document.getElementById('cas-start').value = '';
     document.getElementById('cas-end').value = '';
     document.getElementById('ulozeni').value = '';
-    document.getElementById('dmt-vyrobku').value = '';
+    document.getElementById('dmt-vyrobku').value = ''; dmtManual = false;
     document.getElementById('sarze-vyrobku').value = '';
     document.getElementById('min-dmt').textContent = '—';
     document.getElementById('dmt-auto-note').style.display = 'none';
@@ -1374,6 +1376,36 @@ ${pozn || '—'}`;
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape') closeDrawer();
   });
+
+  // 📒 prefilled from a mix made ahead in the warehouse (🧪 Polotovary → „Namícháno“, Jan 2026-12-07):
+  // ?doklad=PM… → mix, kg, time, bucket, product lot + DMT and every raw material with its lot / DMT / kg / supplier.
+  // Only fills the form — the person checks it and saves it as always (HACCP record stays a human record).
+  (async () => {
+    const dok = new URLSearchParams(location.search).get('doklad');
+    if (!dok || /github\.io$/.test(location.hostname)) return;
+    try {
+      const r = await fetch('/api/sklad/denik?doklad=' + encodeURIComponent(dok), { credentials: 'same-origin' });
+      const d = await r.json(); if (!r.ok) throw new Error(d.chyba || r.status);
+      if (typeof setMode === 'function') setMode('michani');
+      const set = (id, v) => { const e = document.getElementById(id); if (e && v != null && v !== '') e.value = v; };
+      set('datum', d.cas.slice(0, 10)); set('cas-end', d.cas.slice(11, 16)); set('kod', d.kod); set('nazev', d.nazev);
+      set('mnozstvi', d.kg); set('pro-koho', 'Polotovar — sklad balírny'); set('ulozeni', 'Balírna, kbelík ' + d.bedna);
+      set('sarze-vyrobku', d.sarze); set('dmt-vyrobku', d.dmt);
+      document.getElementById('ing-body').innerHTML = '';
+      d.suroviny.forEach(x => {
+        addRow();
+        const rows = document.querySelectorAll('#ing-body tr'), tr = rows[rows.length - 1], i = tr.querySelectorAll('input');
+        i[0].value = x.kod || ''; i[1].value = x.nazev || ''; i[2].value = x.dodavatel || ''; i[3].value = x.sarze || '';
+        (tr.querySelector('.dmt-input') || {}).value = x.dmt || ''; (tr.querySelector('.col-mnoz input') || {}).value = x.kg || '';
+      });
+      if (typeof updateMinDmt === 'function') updateMinDmt();
+      if (typeof updateStitekPreview === 'function') updateStitekPreview();
+      const n = document.createElement('div');
+      n.style.cssText = 'background:#edf7f0;border:1.5px solid #6fa044;border-radius:10px;padding:10px 14px;margin:10px auto;max-width:1000px;font-family:Source Sans 3,Arial;color:#2d5a1b;font-weight:600';
+      n.innerHTML = `📒 Předvyplněno z namíchání <b>${dok}</b> (sklad, kbelík ${d.bedna}). Zkontroluj, doplň čas začátku a ulož jako obvykle.`;
+      document.body.insertBefore(n, document.body.firstChild.nextSibling);
+    } catch (e) { alert('Předvyplnění z namíchání se nepovedlo: ' + e.message); }
+  })();
 </script>
 
 <div id="archiv-ind" class="archiv-ind"></div>

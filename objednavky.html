@@ -643,8 +643,8 @@ function renderProcessView(shopKey) {
 
     // Pod-skupiny seřazené dle qty sestupně
     const subGroups = Object.entries(prodMap)
-      .map(([pname, items]) => ({ pname, items, qty: items.reduce((s, i) => s + i.qty_active, 0) }))
-      .sort((a, b) => b.qty - a.qty);
+      .map(([pname, items]) => ({ pname, items, qty: items.reduce((s, i) => s + i.qty_active, 0), st: Math.max(0, ...items.map(stariDny)) }))
+      .sort((a, b) => b.st - a.st || b.qty - a.qty);   // oldest orders first (Jan 2026-12-07)
 
     const multiProd = subGroups.length > 1;
 
@@ -654,8 +654,8 @@ function renderProcessView(shopKey) {
       const druhy = new Map();
       for (const it of items) { const k = druhKlic(it); if (!druhy.has(k)) druhy.set(k, []); druhy.get(k).push(it); }
       const rows = [...druhy.values()]
-        .map(L => ({ L: L.slice().sort((a, b) => b.qty_active - a.qty_active), q: L.reduce((a, i) => a + i.qty_active, 0) }))
-        .sort((a, b) => b.q - a.q)
+        .map(L => ({ L: L.slice().sort((a, b) => stariDny(b) - stariDny(a) || b.qty_active - a.qty_active), q: L.reduce((a, i) => a + i.qty_active, 0), st: Math.max(0, ...L.map(stariDny)) }))
+        .sort((a, b) => b.st - a.st || b.q - a.q)
         .map(({ L, q }) => (L.length > 1 ? `<div class="druh-hdr" style="border-left-color:${pg.color}"><span>${druhNazev(L[0])}</span><b style="color:${pg.color}">${q} ks</b></div>` : '')
           + L.map(it => makeProductRow(it, it.qty_active, pg.color, giftSrc)).join(''))
         .join('');
@@ -1971,7 +1971,7 @@ function renderSections(shopKey) {
         const vTotal = v.items.reduce((s, it) => s + getQty(it, activeDate), 0);
         if (vTotal === 0) return '';
         const rows = v.items.filter(it => getQty(it, activeDate) > 0)
-          .sort((a, b) => (activeDate === 'all' ? stariDny(b) - stariDny(a) : 0) || getQty(b, activeDate) - getQty(a, activeDate)).map(it => {
+          .sort((a, b) => (stariDny(b) - stariDny(a)) || getQty(b, activeDate) - getQty(a, activeDate)).map(it => {
           const qty = getQty(it, activeDate);
           return makeProductRow(it, qty, p.color, giftSrc);
         }).join('');
