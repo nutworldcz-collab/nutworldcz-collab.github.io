@@ -45,6 +45,13 @@
 .nv-kam{flex-basis:100%;font-size:12.5px;color:var(--fg)}
 .nv-kod{font-family:monospace;font-size:12px;font-weight:700;background:#fff;border:1px solid #c8976a;color:#5c381f;border-radius:5px;padding:0 6px;margin-left:4px;letter-spacing:0;text-transform:none;white-space:nowrap}
 .nv-dkody{margin-top:3px;line-height:1.9}.nv-dkody .nv-kod{margin:0 2px 0 0;font-weight:600}
+[data-nvk]{cursor:pointer}.nv-kod[data-nvk]:hover{background:#f7ab31;border-color:#f7ab31;color:#fff}
+.prod-code[data-nvk]:hover,.prod-code-inline[data-nvk]:hover,.ing-src-code[data-nvk]:hover{color:#da1668;text-decoration:underline}
+.nv-pn{position:absolute;max-height:calc(100vh - 16px);overflow:auto;z-index:9999;background:#fff;border:2px solid #c8976a;border-radius:12px;box-shadow:0 8px 28px rgba(60,30,10,.25);padding:12px 14px;font-size:13px;color:#3b2414}
+.nv-pn .m{color:#8a6a50;font-size:12px}.nv-pn-x{position:absolute;top:6px;right:8px;border:0;background:none;font-size:15px;cursor:pointer;color:#8a6a50}
+.nv-pn-top{display:flex;gap:10px;align-items:flex-start;padding-right:16px}.nv-pn-top img{width:96px;height:96px;object-fit:cover;border-radius:8px;border:1px solid #eadbc8;flex:none}
+.nv-pn-n{font-weight:700;margin:4px 0 2px;line-height:1.25}.nv-pn-o{margin-top:8px;font-size:12px;line-height:1.4}
+.nv-pn-l{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}.nv-pn-l a{background:#83502e;color:#fff;text-decoration:none;border-radius:8px;padding:5px 10px;font-weight:700;font-size:12px}
 .nv-blok.zav .variant-items{display:none}
 .nv-hledam .nv-blok.zav .variant-items{display:block}
 .nv-blok .product-row{display:flex !important;align-items:center;gap:8px;padding:9px 10px;cursor:pointer}
@@ -207,14 +214,14 @@
     }).join('');
     return `<div class="variant-card nv-blok${NV.open.has(id) ? '' : ' zav'}" data-nv="${at(id)}" data-p="${at(p.parent)}" data-g="${at(b.g)}">
       <div class="variant-header nv-hlava" style="border-left:4px solid ${p.color}">
-        <span class="variant-title nv-nazev">${at(naz)}${hlavni.length ? ` <span class="nv-kod" title="Hlavní kód produktu">${hlavni.map(at).join(' · ')}</span>` : ''}</span>
+        <span class="variant-title nv-nazev">${at(naz)}${hlavni.length ? ` ${hlavni.map(c => `<span class="nv-kod" data-nvk="${at(c)}" title="Hlavní kód produktu — klikni pro náhled">${at(c)}</span>`).join(' ')}` : ''}</span>
         <span class="nv-ks"><b>${b.q}</b> ks${kg >= 0.05 ? ' · ~' + fKg(kg) : ''}</span>
         ${b.st >= 3 ? `<span class="nv-st" title="Nejstarší objednávka čeká ${b.st} dní">🔴 ${b.st} dní</span>` : ''}
         <span class="nv-sklad" data-k="${at(b.k)}" data-kg="${kg}" data-id="${at(id)}"></span>
         <span class="nv-pp"></span>
         <button type="button" class="nh-cela" onclick="event.stopPropagation();celaKarta(this)" title="Odškrtnout celý blok najednou (znovu = vrátit)">✓ Celé</button>
         <span class="nv-tog">▾</span>
-        <div class="nv-kam">${kam}${darkyKody.length ? `<div class="nv-dkody" title="Kódy dárků, do kterých se tenhle druh vyrábí">🎁 dárky: ${darkyKody.map(c => `<span class="nv-kod">${at(c)}</span>`).join(' ')}</div>` : ''}</div>
+        <div class="nv-kam">${kam}${darkyKody.length ? `<div class="nv-dkody" title="Kódy dárků, do kterých se tenhle druh vyrábí">🎁 dárky: ${darkyKody.map(c => `<span class="nv-kod" data-nvk="${at(c)}" title="Klikni — co je to za dárek">${at(c)}</span>`).join(' ')}</div>` : ''}</div>
         <span class="variant-total" data-vtotal="${b.q}" hidden></span>
       </div>
       <div class="variant-items">${rows}</div></div>`;
@@ -356,6 +363,44 @@
     el.querySelectorAll('[data-g]').forEach(b => b.onclick = () => { const v = b.dataset.g; NV.g = NV.g.includes(v) ? NV.g.filter(x => x !== v) : [...NV.g, v]; put('g' + VK(), NV.g); bar(); filtr(); });
     mista();
   }
+
+  // ── 👁 quick look of a code chip (Jan 2026-12-07): photo, name, e-shop CZ/SK, gift contents. Asked only on click
+  // (server caches Shoptet a day) → the breakdown loads nothing extra. Without the server (GitHub) = e-shop search.
+  const PN = new Map();
+  function nahled(chip) {
+    document.querySelectorAll('.nv-pn').forEach(x => x.remove());
+    const kod = chip.dataset.nvk, box = document.createElement('div');
+    box.className = 'nv-pn'; box.innerHTML = `<div class="m">⏳ Načítám ${at(kod)}…</div>`;
+    document.body.appendChild(box);
+    const r = chip.getBoundingClientRect(), W = Math.min(340, innerWidth - 16);
+    box.style.width = W + 'px'; box.style.left = scrollX + Math.max(8, Math.min(r.left, innerWidth - W - 8)) + 'px';
+    const place = () => { const h = box.offsetHeight, dole = r.bottom + 6 + h <= innerHeight - 8;
+      box.style.top = scrollY + Math.max(8, dole || r.top - 6 - h < 8 ? Math.min(r.bottom + 6, innerHeight - h - 8) : r.top - 6 - h) + 'px'; };
+    place();
+    const hledat = `https://www.nutworld.cz/vyhledavani/?string=${encodeURIComponent(kod.split('/')[0])}`;
+    const p = PN.get(kod) || fetch('/api/sklad/produkt_nahled?kod=' + encodeURIComponent(kod), {credentials: 'same-origin'})
+      .then(x => x.ok ? x.json() : Promise.reject(x.status));
+    PN.set(kod, p);
+    p.then(d => {
+      if (!box.isConnected) return;
+      const cz = d.eshop.cz || {}, sk = d.eshop.sk || {}, foto = cz.foto || sk.foto;
+      const odkaz = (e, v) => e.url ? `<a href="${at(e.url)}" target="_blank" rel="noopener">${v} na e-shopu${e.viditelny ? '' : ' (skrytý)'}</a>` : '';
+      box.innerHTML = `<button class="nv-pn-x" title="Zavřít">✕</button>
+        <div class="nv-pn-top">${foto ? `<img src="${at(foto)}" alt="" loading="lazy">` : ''}<div><span class="nv-kod">${at(d.kod)}</span>
+          <div class="nv-pn-n">${at(cz.nazev || d.nazev)}</div>${d.darek && d.darek.obal ? `<div class="m">📦 ${at(d.darek.obal)}</div>` : ''}</div></div>
+        ${d.darek && d.darek.obsah.length ? `<div class="nv-pn-o"><b>Obsah:</b> ${d.darek.obsah.map(o => `${at(o.nazev)}${o.gram ? ' ' + at(o.gram) + ' g' : ''}`).join(' · ')}</div>` : ''}
+        <div class="nv-pn-l">${odkaz(cz, '🇨🇿')} ${odkaz(sk, '🇸🇰')}${!cz.url && !sk.url ? `<a href="${hledat}" target="_blank" rel="noopener">🔎 Hledat na e-shopu</a>` : ''}</div>`;
+      place();
+    }).catch(() => { PN.delete(kod); if (box.isConnected) box.innerHTML = `<button class="nv-pn-x">✕</button><div class="nv-pn-l"><a href="${hledat}" target="_blank" rel="noopener">🔎 ${at(kod)} na e-shopu</a></div>`; place(); });
+    box.addEventListener('click', e => { if (e.target.closest('.nv-pn-x')) box.remove(); });
+  }
+
+  // code chips in every view (Nový pohled, Druh, Výroba): quick look instead of ticking the row
+  document.addEventListener('click', e => {
+    const kc = e.target.closest('[data-nvk]');
+    if (kc) { e.preventDefault(); e.stopPropagation(); nahled(kc); return; }
+    if (!e.target.closest('.nv-pn')) document.querySelectorAll('.nv-pn').forEach(x => x.remove());
+  }, true);
 
   // ── clicks: header = open/close, row = details (the check box ticks as before), dofas link in the header
   document.addEventListener('click', e => {

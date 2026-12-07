@@ -708,7 +708,7 @@ function renderDarkyKombinovane(shopKey) {
       <div class="gift-combo-header">
         <span class="qty-badge" style="color:${color}">${qty}×</span>
         <span class="gift-combo-name">${g.gift_name}</span>
-        <span class="prod-code">${g.gift_code}</span>
+        <span class="prod-code" data-nvk="${g.gift_code}" title="Náhled dárku">${g.gift_code}</span>
       </div>
       <div class="gift-combo-subline">${ingNames}</div>
     </div>`;
@@ -741,7 +741,7 @@ function renderDarkyKombinovane(shopKey) {
       `<div class="ing-src-row">
         <span class="ing-src-qty" style="color:${color}">${s.qty}×</span>
         <span class="ing-src-name">${s.name}</span>
-        <span class="ing-src-code">${s.code}</span>
+        <span class="ing-src-code" data-nvk="${s.code}" title="Náhled dárku">${s.code}</span>
       </div>`
     ).join('');
     return `<div class="product-row ing-row" data-code="${doneKey}" data-qty="${i.qty}" onclick="toggleDone('', this)">
@@ -749,7 +749,7 @@ function renderDarkyKombinovane(shopKey) {
       <span class="qty-badge" style="color:${color}">${i.qty}×</span>
       <div class="ing-name-wrap">
         <span class="prod-name">${i.name}</span>
-        <span class="prod-code-inline">${i.code}</span>
+        <span class="prod-code-inline" data-nvk="${i.code}" title="Náhled produktu">${i.code}</span>
         <div class="ing-src-list">${srcHtml}</div>
       </div>
     </div>`;
@@ -1871,7 +1871,7 @@ function giftSrcHtml(sources, color) {
     `<div class="ing-src-row">
       <span class="ing-src-qty" style="color:${color}">${s.qty}×</span>
       <span class="ing-src-name">${s.name}</span>
-      <span class="ing-src-code">${s.code}</span>
+      <span class="ing-src-code" data-nvk="${s.code}" title="Náhled dárku">${s.code}</span>
     </div>`
   ).join('')}</div>`;
 }
@@ -1913,7 +1913,7 @@ function makeProductRow(it, qty, color, giftSrc) {
       <span class="qty-badge" style="color:${color}">${qty}×</span>
       <div class="ing-name-wrap">
         <span class="prod-name">${it.name}${giftBadge}</span>
-        <span class="prod-code-inline">${it.code}</span>
+        <span class="prod-code-inline" data-nvk="${it.code}" title="Náhled produktu">${it.code}</span>
         ${src}
         ${vuHtml(it, qty)}
       </div>
@@ -1923,7 +1923,7 @@ function makeProductRow(it, qty, color, giftSrc) {
     <span class="done-check">✓</span>
     <span class="qty-badge" style="color:${color}">${qty}×</span>
     <span class="prod-name">${it.name}${giftBadge}${vuHtml(it, qty)}</span>
-    <span class="prod-code">${it.code}</span>
+    <span class="prod-code" data-nvk="${it.code}" title="Náhled produktu">${it.code}</span>
   </div>`;
 }
 

@@ -459,7 +459,7 @@ tr:nth-child(even) td { background: var(--bg-soft) }
   <a href="#sledovatelnost">P11 Traceability</a>
   <a href="#schema">P12 Schéma</a>
   <a href="#kalibrace">P13 Kalibrace</a>
-  <a href="#dmt-pravidla">P14 DMT vzorec</a>
+  <a href="#dmt-pravidla">P14 DMT pravidla</a>
   <a href="#ddd-plan">P15 DDD</a>
   <a href="#teploty">P16 Teploty</a>
   <a href="#cisteni">P17 Čištění</a>
@@ -492,7 +492,7 @@ tr:nth-child(even) td { background: var(--bg-soft) }
     </div>
     <div>
       <div class="cm-label">Verze dokumentu</div>
-      <div class="cm-val">1.0</div>
+      <div class="cm-val">1.1 <span style="font-size:11px;font-weight:400">(7. 12. 2026: P14 DMT)</span></div>
     </div>
     <div>
       <div class="cm-label">Datum vydání</div>
@@ -2123,59 +2123,56 @@ tr:nth-child(even) td { background: var(--bg-soft) }
   </div>
 </div>
 
-<!-- PŘÍLOHA 14: DMT PRAVIDLA -->
+<!-- PŘÍLOHA 14: DMT PRAVIDLA (v1.1, 7. 12. 2026: DMT = nejkratší DMT suroviny, bez plošného zkrácení) -->
 <div class="section" id="dmt-pravidla" style="page-break-before:always">
   <div class="sec-hd">
     <div class="sec-num">Příloha 14</div>
-    <div class="sec-title">Pravidla DMT — vzorec a tabulka zkrácení</div>
+    <div class="sec-title">Pravidla DMT — nejkratší DMT suroviny</div>
   </div>
-  <p style="margin-bottom:12px">Závazný postup pro stanovení data minimální trvanlivosti (DMT) hotového výrobku. Pracovník <strong>nikdy neurčuje DMT volným odhadem</strong> — vždy vychází ze šarže zaznamenané v K2.</p>
+  <p style="margin-bottom:12px">Závazný postup pro stanovení data minimální trvanlivosti (DMT) hotového výrobku, směsi (polotovaru) i dárkové sady. Pracovník <strong>nikdy neurčuje DMT volným odhadem</strong> — vždy vychází ze šarží a DMT surovin zapsaných při výrobě / míchání (sklad, deník míchání).</p>
 
   <div class="rule-box" style="margin-bottom:14px">
-    <strong>Pravidlo č. 1:</strong> DMT hotového výrobku ≤ nejnižší DMT suroviny ve výrobku. NIKDY nepřekročit DMT dodavatele.<br>
-    <strong>Pravidlo č. 2:</strong> DMT se krátí za přebalení dle kategorie produktu (viz tabulka níže).<br>
-    <strong>Pravidlo č. 3:</strong> Při výsledném DMT &lt; dnešní datum → výrobek do karantény, informovat vedoucího.
+    <strong>Pravidlo č. 1:</strong> DMT výrobku = <strong>nejkratší DMT ze všech použitých surovin</strong> (u směsi ze všech složek, u dárku ze všech složek a sáčků). NIKDY nepřekročit DMT dodavatele.<br>
+    <strong>Pravidlo č. 2:</strong> Plošné zkrácení (dříve −20 / −30 dní dle kategorie) se od 7. 12. 2026 <strong>neprovádí</strong> — díky tomu DMT na obalu vždy přímo odkazuje na konkrétní šarži suroviny a výrobu lze zpětně dohledat.<br>
+    <strong>Pravidlo č. 3:</strong> Kratší DMT se stanoví jen z doloženého důvodu (výsledek shelf-life testu, pokyn kvality, poškozený / dlouho otevřený obal suroviny). Důvod se zapíše do poznámky výroby / deníku míchání.<br>
+    <strong>Pravidlo č. 4:</strong> Při výsledném DMT &lt; dnešní datum → výrobek do karantény, informovat vedoucího.
   </div>
 
   <div style="background:var(--prp-bg);border:2px solid var(--prp-border);border-radius:6px;padding:14px 18px;font-family:monospace;font-size:14px;color:var(--fg);margin-bottom:16px;line-height:2">
-    DMT výrobku = min(DMT všech surovin) − Δ(dle kategorie)
+    DMT výrobku = min(DMT všech použitých surovin)
   </div>
 
-  <h3>Tabulka zkrácení dle kategorie produktu</h3>
+  <h3>Použití podle typu výrobku</h3>
   <div class="tbl-wrap">
     <table>
-      <tr><th>Kategorie</th><th>Příklady</th><th>Zkrácení (Δ)</th><th>Důvod</th></tr>
-      <tr><td><strong>Ořechy natural</strong></td><td>Mandle, kešu, vlašské raw</td><td style="font-weight:700;color:var(--prp)">−30 dní</td><td>Nízká vlhkost, stabilní tuk</td></tr>
-      <tr><td><strong>Ořechy pražené / solené</strong></td><td>Pražené arašídy, solené kešu</td><td style="font-weight:700;color:#854d0e">−20 dní</td><td>Oxidace tuku po pražení rychlejší</td></tr>
-      <tr><td><strong>Sušené ovoce</strong></td><td>Brusinky, meruňky, mango</td><td style="font-weight:700;color:var(--prp)">−30 dní</td><td>Vyšší cukr, nízká oxidace</td></tr>
-      <tr><td><strong>Čokoládové / kakaové</strong></td><td>Čokoládové arašídy, kakaové produkty</td><td style="font-weight:700;color:#854d0e">−20 dní</td><td>Citlivost na teplotu a vlhkost</td></tr>
-      <tr><td><strong>Obalované slané</strong></td><td>Ořechy v krustu, s kořením</td><td style="font-weight:700;color:#854d0e">−20 dní</td><td>Krusta navlhá rychle</td></tr>
-      <tr><td><strong>Semínka</strong></td><td>Chia, dýňová, konopná, sezam</td><td style="font-weight:700;color:var(--prp)">−30 dní</td><td>Stabilní, nízká vlhkost</td></tr>
-      <tr><td><strong>Směsi (mix)</strong></td><td>Müsli mix, trail mix</td><td style="font-weight:700;color:var(--ccp)">Δ nejkratší složky − Δ její kategorie</td><td>Zkouška (trial) — nejkratší složka odečtená dle své kategorie</td></tr>
-      <tr><td><strong>Dárková krabička / sada</strong></td><td>Více produktů v jednom balení</td><td style="font-weight:700;color:var(--ccp)">Δ nejkratší složky</td><td>DMT celku = nejkratší složka (bez dalšího odečtu)</td></tr>
+      <tr><th>Typ</th><th>Příklady</th><th>DMT výrobku</th><th>Kde se zapisuje</th></tr>
+      <tr><td><strong>Jedna surovina (přebalení)</strong></td><td>Kešu natural, sušené mango, chia</td><td style="font-weight:700;color:var(--prp)">DMT použité šarže suroviny</td><td>Výroba ve skladu (šarže + DMT ze sáčku)</td></tr>
+      <tr><td><strong>Směs (mix) / polotovar</strong></td><td>Směs ořechů, Slaný párty mix</td><td style="font-weight:700;color:var(--prp)">Nejkratší DMT ze všech složek</td><td>Deník míchání + 🧪 Polotovary (šarže směsi)</td></tr>
+      <tr><td><strong>Výrobek ze směsi</strong></td><td>Směs ořechů 200 g z namíchaného kbelíku</td><td style="font-weight:700;color:var(--prp)">DMT šarže směsi (= nejkratší složka)</td><td>Výroba ve skladu (bere z kbelíku)</td></tr>
+      <tr><td><strong>Dárková krabička / sada</strong></td><td>Více produktů v jednom balení</td><td style="font-weight:700;color:var(--prp)">Nejkratší DMT ze všech složek</td><td>Dárkovna — jeden štítek na krabici</td></tr>
     </table>
   </div>
 
-  <h3 style="margin-top:16px">Postup výpočtu — krok za krokem</h3>
+  <h3 style="margin-top:16px">Postup — krok za krokem</h3>
   <div class="tbl-wrap">
     <table>
       <tr><th>#</th><th>Akce</th><th>Kde</th></tr>
-      <tr><td>1</td><td>Z K2 výrobní zakázky zjisti DMT všech použitých surovin</td><td>K2 — šarže → příjmový doklad</td></tr>
-      <tr><td>2</td><td>Vyber nejnižší DMT ze všech surovin v zakázce</td><td>—</td></tr>
-      <tr><td>3</td><td>Urči kategorii produktu dle tabulky výše</td><td>—</td></tr>
-      <tr><td>4</td><td>Odečti příslušné zkrácení (Δ)</td><td>—</td></tr>
-      <tr><td>5</td><td>Ověř: výsledné datum ≥ dnešní datum (pokud ne → karanténa)</td><td>—</td></tr>
-      <tr><td>6</td><td>Napiš DMT na sáček ve formátu DD.MM.RRRR nebo MM/RRRR</td><td>Tavicí svářečka / štítek</td></tr>
+      <tr><td>1</td><td>Zapiš šarži a DMT každé použité suroviny (pytel / sáček ze skladu)</td><td>Sklad — výroba / deník míchání</td></tr>
+      <tr><td>2</td><td>Vyber nejkratší DMT ze všech surovin — systém ho doplní sám a označí „nejkratší“</td><td>Sklad, deník míchání, DMT kalkulátor</td></tr>
+      <tr><td>3</td><td>Kratší DMT jen z doloženého důvodu (Pravidlo č. 3) + zapsat důvod</td><td>Poznámka výroby / deníku</td></tr>
+      <tr><td>4</td><td>Ověř: výsledné datum ≥ dnešní datum (pokud ne → karanténa)</td><td>—</td></tr>
+      <tr><td>5</td><td>Napiš DMT na sáček / štítek ve formátu DD.MM.RRRR nebo MM/RRRR</td><td>Tavicí svářečka / štítek</td></tr>
     </table>
   </div>
 
   <div class="info-box" style="margin-top:14px">
-    <strong>Příklad 1 — Kešu natural 100g:</strong> DMT suroviny 15.06.2027 → natural ořechy, Δ = 30 dní → DMT výrobku: <strong>16.05.2027</strong><br><br>
-    <strong>Příklad 2 — Trail mix:</strong> Mandle DMT 01/2027, Brusinky DMT 06/2026, Slunečnice DMT 11/2026 → nejkratší = Brusinky → sušené ovoce, Δ = 30 dní → DMT výrobku: <strong>01.05.2026</strong>
+    <strong>Příklad 1 — Kešu natural 100g:</strong> DMT suroviny 15.06.2027 → DMT výrobku: <strong>15.06.2027</strong><br><br>
+    <strong>Příklad 2 — Trail mix:</strong> Mandle DMT 01/2027, Brusinky DMT 06/2026, Slunečnice DMT 11/2026 → nejkratší = Brusinky → DMT směsi: <strong>06/2026</strong><br><br>
+    <strong>Dohledání:</strong> Sklad → 🧪 Polotovary → 📜 Co se kdy míchalo (šarže a DMT každé suroviny), 🔍 Šarže = kam šarže šla dál (surovina → směs → výrobek → objednávky).
   </div>
 
   <div class="rule-box" style="margin-top:14px;font-size:12px;color:var(--fg-muted)">
-    <strong>Poznámka k validaci:</strong> Počty dní (Δ) jsou výchozí hodnoty k ověření. Před finálním zavedením doporučujeme potvrdit shelf-life testem nebo konzultací s hygienikem. Záznamy o validaci archivovat v HACCP složce.
+    <strong>Změna 7. 12. 2026 (verze 1.1):</strong> zrušeno plošné zkrácení DMT dle kategorie (−20 / −30 dní); DMT = nejkratší DMT suroviny kvůli jednoznačné dohledatelnosti. Doporučení: ověřit shelf-life testem u citlivých kategorií (pražené, čokoládové, obalované) a výsledky archivovat v HACCP složce — při negativním výsledku stanovit kratší DMT dle Pravidla č. 3.
   </div>
 </div>
 
