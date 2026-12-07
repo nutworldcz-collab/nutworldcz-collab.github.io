@@ -107,6 +107,7 @@ textarea{min-height:70px;resize:vertical}
   <button class="tab on" data-t="konv">Konverzace<span class="b" id="cekaB" hidden></span></button>
   <button class="tab" data-t="pre">Přehled</button>
   <button class="tab" data-t="mez">Co nevěděla<span class="b" id="mezB" hidden></span></button>
+  <button class="tab" data-t="hl">🐿️ Hlídání</button>
   <button class="tab" data-t="set">Nastavení</button>
  </div>
 </div></div>
@@ -158,6 +159,15 @@ textarea{min-height:70px;resize:vertical}
   </div>
  </section>
 
+ <section id="t-hl" hidden>
+  <div class="panel">
+   <div class="note">Hlídací veverka: zákazník u vyprodaného balení (nebo v chatu) nechá e-mail a až půjde zboží koupit, dostane jeden e-mail „Je to zpátky“. Kontrola každých 30 min (6–22 h). Tady vidíte, na co lidé čekají — dobrý signál, co doobjednat dřív. E-maily zákazníků zůstávají jen na serveru.</div>
+   <div class="kpi" id="hlKpi" style="margin-top:12px"></div>
+   <div class="sec">Na co lidé čekají</div>
+   <div id="hlList"><div class="empty">Načítám…</div></div>
+  </div>
+ </section>
+
  <section id="t-set" hidden>
   <div class="panel">
    <div class="sec">Kde chat běží</div>
@@ -166,6 +176,13 @@ textarea{min-height:70px;resize:vertical}
     <div class="field"><label>nutworld.sk</label><div class="chips" id="stSk"></div></div>
    </div>
    <div class="hint">„Jen test“ = chat uvidí jen ten, kdo otevře odkaz <a href="https://www.nutworld.cz/?nwchat=open" target="_blank">nutworld.cz/?nwchat=open</a> / <a href="https://www.nutworld.sk/?nwchat=open" target="_blank">nutworld.sk/?nwchat=open</a> (platí do zavření prohlížeče). Když na webu běží Smartsupp, NutWorldka se posune doleva, aby se nepřekrývaly.</div>
+
+   <div class="sec">🐿️ Hlídací veverka (hlídání naskladnění)</div>
+   <div class="row2">
+    <div class="field"><label>nutworld.cz</label><div class="chips" id="hlCz"></div></div>
+    <div class="field"><label>nutworld.sk</label><div class="chips" id="hlSk"></div></div>
+   </div>
+   <div class="hint">„Jen test“ = box u vyprodaného balení a nabídka v chatu jen v prohlížeči, kde jste otevřeli <a href="https://www.nutworld.cz/merunky/merunky-sirene/?nwhlidac=1" target="_blank">?nwhlidac=1</a> (vypnout ?nwhlidac=0). Po zapnutí pro všechny se schová Shoptetí „Hlídat“.</div>
 
    <div class="sec">Kdy jste online (předání člověku)</div>
    <div class="field"><label>Dny</label><div class="chips" id="dny"></div></div>
@@ -240,8 +257,9 @@ function when(ts) {
 }
 function show(t) {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x.dataset.t === t));
-  ['konv', 'pre', 'mez', 'set'].forEach(k => $('t-' + k).hidden = k !== t);
+  ['konv', 'pre', 'mez', 'hl', 'set'].forEach(k => $('t-' + k).hidden = k !== t);
   if (t === 'pre') loadPre();
+  if (t === 'hl') loadHl();
 }
 document.querySelectorAll('.tab').forEach(b => b.onclick = () => show(b.dataset.t));
 document.querySelectorAll('input[name=f],input[name=sh]').forEach(i => i.onchange = renderList);
@@ -366,6 +384,8 @@ function renderSet() {
   const s = S.nastaveni;
   for (const [sh, el] of [['cz', 'stCz'], ['sk', 'stSk']])
     $(el).innerHTML = STAV.map(([v, l]) => `<label class="chip"><input type="radio" name="st_${sh}" value="${v}" ${s.stav[sh] === v ? 'checked' : ''}><span>${l}</span></label>`).join('');
+  for (const [sh, el] of [['cz', 'hlCz'], ['sk', 'hlSk']])
+    $(el).innerHTML = STAV.map(([v, l]) => `<label class="chip"><input type="radio" name="hl_${sh}" value="${v}" ${((s.hlidac || {})[sh] || 'test') === v ? 'checked' : ''}><span>${l}</span></label>`).join('');
   $('dny').innerHTML = DNY.map((d, i) => `<label class="chip"><input type="checkbox" name="dny" value="${i + 1}" ${s.dny.includes(i + 1) ? 'checked' : ''}><span>${d}</span></label>`).join('');
   $('od').value = s.od; $('do').value = s.do; $('limit').value = s.limit_den; $('expd').value = s.expedice_dni || 3;
   $('znCz').value = s.znalosti.cz || ''; $('znSk').value = s.znalosti.sk || '';
@@ -380,6 +400,7 @@ function renderSet() {
 $('save').onclick = async () => {
   const n = {
     stav: {cz: document.querySelector('input[name=st_cz]:checked').value, sk: document.querySelector('input[name=st_sk]:checked').value},
+    hlidac: {cz: document.querySelector('input[name=hl_cz]:checked').value, sk: document.querySelector('input[name=hl_sk]:checked').value},
     dny: [...document.querySelectorAll('input[name=dny]:checked')].map(i => +i.value),
     od: $('od').value, do: $('do').value, limit_den: +$('limit').value, expedice_dni: +$('expd').value,
     znalosti: {cz: $('znCz').value, sk: $('znSk').value},
@@ -417,6 +438,20 @@ async function loadHist(sid) {
     $('hist').innerHTML = h;
     $('hist').querySelectorAll('a[data-sid]').forEach(a => a.onclick = e => { e.preventDefault(); openKonv(a.dataset.sid); });
   } catch (e) { if ($('hist')) $('hist').textContent = 'Historii se nepodařilo načíst: ' + e.message; }
+}
+
+const HLSTAV = {off: 'vypnuto', test: 'jen náhled (?nwhlidac=1)', on: 'zapnuto pro všechny'};
+async function loadHl() {
+  try {
+    const H = await api('/hlidac');
+    const st = H.nastaveni || {};
+    const box = (n, l) => `<div><b>${n}</b><span>${l}</span></div>`;
+    $('hlKpi').innerHTML = box(H.ceka, 'hlídání čeká') + box(H.odeslano, 'e-mailů „je zpátky“') + box(H.produkty.filter(r => r.ceka).length, 'produktů s čekajícími') +
+      box(`<span style="font-size:15px">CZ ${HLSTAV[st.cz] || '—'}<br>SK ${HLSTAV[st.sk] || '—'}</span>`, 'stav (Nastavení)');
+    $('hlList').innerHTML = H.produkty.length ? '<table style="width:100%;border-collapse:collapse;font-size:14px"><tr style="text-align:left;color:#83502e"><th>Produkt</th><th>E-shop</th><th>Kód</th><th>Čeká</th><th>Ohlášeno</th><th>Čeká od</th></tr>' +
+      H.produkty.map(r => `<tr style="border-top:1px solid #eadfd3"><td style="padding:6px 4px"><a href="${esc(r.url)}" target="_blank">${esc(r.nazev)}</a> <span class="mini">${esc(r.varianta)}</span></td><td>.${r.shop}</td><td class="mini">${esc(r.kod)}</td><td><b>${r.ceka}</b></td><td>${r.odeslano}</td><td class="mini">${r.ceka ? when(r.od) : ''}</td></tr>`).join('') + '</table>'
+      : '<div class="empty">Zatím nikdo nic nehlídá.</div>';
+  } catch (e) { $('hlList').textContent = 'Nepodařilo se načíst: ' + e.message; }
 }
 
 async function loadPre() {
