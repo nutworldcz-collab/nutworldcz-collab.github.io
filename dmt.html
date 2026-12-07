@@ -167,7 +167,7 @@ select.typ-select { border: 1.5px solid #c8976a; border-radius: 6px; padding: 7p
 <!-- ═══════════════════════════════ KALKULÁTOR ═══════════════════════════════ -->
 <div id="tab-kalk" class="tab-panel active">
   <p class="kalk-intro">
-    Zadej suroviny a jejich DMT. Kalkulátor najde nejnižší DMT, aplikuje zkrácení dle HACCP P14 a doporučí DMT výrobku.<br>
+    Zadej suroviny a jejich DMT. Kalkulátor najde nejkratší DMT suroviny = DMT výrobku (HACCP P14 od 7. 12. 2026, bez plošného zkrácení).<br>
     💡 Začni psát název — nabídnou se všechny šarže ze skladu. Stejný produkt lze přidat víckrát (různé šarže s různým DMT) — kalkulátor automaticky vezme nejhorší.
   </p>
 
@@ -241,7 +241,7 @@ select.typ-select { border: 1.5px solid #c8976a; border-radius: 6px; padding: 7p
 <!-- ═══════════════════════════════ PRAVIDLA ═══════════════════════════════ -->
 <div id="tab-pravidla" class="tab-panel">
   <p class="rules-intro">
-    Tabulka pravidel pro zkrácení DMT výrobku dle HACCP Přílohy 14. Vzorec: <strong>DMT výrobku = min(DMT surovin) − zkrácení</strong>.<br>
+    HACCP Příloha 14 (od 7. 12. 2026): <strong>DMT výrobku = nejkratší DMT suroviny</strong>, plošné zkrácení se neprovádí. Kratší DMT jen z doloženého důvodu (shelf-life test, pokyn kvality) — pak zadej dny u konkrétního typu a důvod do poznámky.<br>
     Pravidla jsou uložena v prohlížeči a lze je libovolně upravit. Zkrácení zadáváš ve dnech.
   </p>
 
@@ -313,17 +313,17 @@ function showTab(id) {
 }
 
 // ── Rules ────────────────────────────────────────────────────────────────────
-const RULES_KEY = 'nw_dmt_rules_v1';
+const RULES_KEY = 'nw_dmt_rules_v2';   // v2 (7. 12. 2026): P14 = shortest raw DMT, no blanket shortening — old v1 rules in browsers are ignored
 const DEFAULT_RULES = [
-  { typ: 'Ořechy natural (celé, plátky, třísky)', dni: 30, pozn: 'Mandle, kešu, vlašské, para, pistácie…' },
-  { typ: 'Ořechy pražené / solené', dni: 20, pozn: 'Pražené a solené, drcené, smažené' },
-  { typ: 'Sušené ovoce', dni: 30, pozn: 'Rozinky, švestky, meruňky, mango, klikva…' },
-  { typ: 'Čokoládové / kakaové', dni: 20, pozn: 'Mandle v čokoládě, kešu v čokoládě, dražé, kakao…' },
-  { typ: 'Obalované slané (krusta, koření)', dni: 20, pozn: 'Ořechy v těstíčku, v krustu, ochucené kořením' },
-  { typ: 'Semínka (chia, lněné, slunečnice, dýně…)', dni: 30, pozn: 'Semena bez úpravy nebo pražená' },
-  { typ: 'Směsi (mix) — trial', dni: 20, pozn: 'Nejkratší složka − Δ její kategorie (zkouška)' },
+  { typ: 'Ořechy natural (celé, plátky, třísky)', dni: 0, pozn: 'Mandle, kešu, vlašské, para, pistácie…' },
+  { typ: 'Ořechy pražené / solené', dni: 0, pozn: 'Pražené a solené, drcené, smažené' },
+  { typ: 'Sušené ovoce', dni: 0, pozn: 'Rozinky, švestky, meruňky, mango, klikva…' },
+  { typ: 'Čokoládové / kakaové', dni: 0, pozn: 'Mandle v čokoládě, kešu v čokoládě, dražé, kakao…' },
+  { typ: 'Obalované slané (krusta, koření)', dni: 0, pozn: 'Ořechy v těstíčku, v krustu, ochucené kořením' },
+  { typ: 'Semínka (chia, lněné, slunečnice, dýně…)', dni: 0, pozn: 'Semena bez úpravy nebo pražená' },
+  { typ: 'Směsi (mix)', dni: 0, pozn: 'DMT = nejkratší složka' },
   { typ: 'Dárková krabička / sada', dni: 0, pozn: 'DMT = nejkratší složka (bez dalšího odečtu)' },
-  { typ: 'Želé / bonbóny / cukrovinky', dni: 20, pozn: 'Ovocné želé, lékořice, marshmallow…' },
+  { typ: 'Želé / bonbóny / cukrovinky', dni: 0, pozn: 'Ovocné želé, lékořice, marshmallow…' },
 ];
 
 function getRules() {
