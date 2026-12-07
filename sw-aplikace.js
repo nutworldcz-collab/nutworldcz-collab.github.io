@@ -100,7 +100,10 @@ self.addEventListener('notificationclick', e => {
   const raw = new URL((e.notification.data && e.notification.data.url) || '/aplikace.html', location.origin);
   const url = raw.origin !== location.origin || raw.pathname === '/aplikace.html' ? raw.href
     : location.origin + '/aplikace.html#/s/' + raw.pathname.slice(1) + raw.search + raw.hash;
-  e.waitUntil(self.clients.matchAll({type: 'window', includeUncontrolled: true}).then(list => {
+  // the target is parked first (Jan 2026-12-07: „připomínka se přímo neukáže“): a message to an app sleeping in the
+  // background can get lost and iOS may open the app at its start page — the app picks it up whenever it shows itself
+  e.waitUntil(caches.open('nw-cil').then(c => c.put('/__nw_cil', new Response(JSON.stringify({url, t: Date.now()}))))
+    .catch(() => {}).then(() => self.clients.matchAll({type: 'window', includeUncontrolled: true})).then(list => {
     const app = list.find(c => new URL(c.url).pathname === '/aplikace.html');
     if (app) { app.postMessage({nwOtevri: url}); return app.focus(); }
     return self.clients.openWindow(url);

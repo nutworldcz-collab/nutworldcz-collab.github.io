@@ -224,6 +224,7 @@ select.find{appearance:auto}
 <nav id="nav"></nav>
 
 <script src="stranky-data.js"></script>
+<script src="nw-data.js"></script>  <!-- Jan: Úkoly pro mě (Wolf úkoly) -->
 <script>
 'use strict';
 // Staff app (PWA) — one icon, one login, menu by role. Phase 1: shell + role menu + today's tool pages inside the app.
@@ -422,20 +423,25 @@ function roleHome() {
   return `<div class="rh">${it.map(x => `<button class="rh-b" ${x.u ? `data-rh="${esc(x.u)}"` : `data-rr="${esc(x.r)}"`}><span>${x.ic}</span>${esc(x.n)}</button>`).join('')}</div>`;
 }
 
+// Jan's home order (Jan 2026-12-07): Zeptej se → Úkoly pro mě → Lidé → Potřebuju tebe → Facebook CZ+SK → Čísla 7 dní → Kalendář → další
+let JAN_HOME = false;
+const askHtml = () => ON_SERVER && ME.role !== 'brigadnik' ? `<h2 class="sek">Zeptej se / zadej úkol</h2>
+      <div class="ask"><input id="q" placeholder="${ME.role === 'vyroba' ? 'např. co je v dárku 3061, alergeny v kešu…' : 'např. cena kešu 200 g, co je v dárku 3061…'}" enterkeyhint="send" autocomplete="off"><button id="go">→</button></div>
+      <div id="ans"></div>` : '';
 function drawHome() {
   $('#titul').textContent = 'Nutworld';
+  JAN_HOME = ON_SERVER && ME.role === 'admin' && !NAHLED_ROLE;
   const fav = STRANKY.filter(p => p.hlavni && can(p.soubor) && !p.archiv && !p.skryto && !p.v && !navItems().includes(p.soubor)).slice(0, 8);
   $('#domu').innerHTML = `${installHint()}
     <div id="pushhint"></div>
     <div class="hello"><img src="/pwa/ikona-192.png" alt=""><div><div class="g">${esc(greeting())}</div><div class="d">${today()}${ME.role === 'admin' ? ' · <span class="tag t-z">Jednatel</span>' : ''}</div></div></div>
+    ${JAN_HOME ? `${askHtml()}<div id="jan-ukoly"></div><div id="jan-lide"></div><div id="dnes-prace"></div><div id="jan-potr"></div><div id="jan-fb"></div><div id="jan-cisla"></div><div id="kal"></div>
+      <h2 class="sek">Další</h2>${roleHome()}<div id="appka-home"></div><div id="chybi"></div><div id="den"></div><div id="moje-pohl"></div>` : `
     ${roleHome()}
     ${ON_SERVER ? '<div id="appka-home"></div>' : ''}
     ${ON_SERVER && ME.role !== 'brigadnik' ? '<div id="chybi"></div>' : ''}
-    ${ME.role === 'admin' ? '<div id="jan"></div>' : ''}
     ${ON_SERVER ? '<div id="den"></div><div id="dnes-prace"></div><div id="moje-pohl"></div><div id="kal"></div>' : ''}
-    ${ON_SERVER && ME.role !== 'brigadnik' ? `<h2 class="sek">Zeptej se / zadej úkol</h2>
-      <div class="ask"><input id="q" placeholder="${ME.role === 'vyroba' ? 'např. co je v dárku 3061, alergeny v kešu…' : 'např. cena kešu 200 g, co je v dárku 3061…'}" enterkeyhint="send" autocomplete="off"><button id="go">→</button></div>
-      <div id="ans"></div>` : ''}
+    ${askHtml()}`}
     ${ROLE_HOME[ME.role] ? '' : `<h2 class="sek">Rychle otevřít</h2>${tiles(fav)}`}
     <button class="big b-l" onclick="go('vice')">☰ Všechny nástroje</button>`;
   bindTiles($('#domu'));
@@ -446,7 +452,7 @@ function drawHome() {
     $('#go').onclick = ask;
     $('#q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); ask(); } });
   }
-  if (ME.role === 'admin') drawJan();
+  if (ME.role === 'admin') { drawJan(); if (JAN_HOME) drawJanUkoly(); }
   if (ON_SERVER && ME.role !== 'brigadnik') drawChybi();
   if (ON_SERVER) { drawDay(); drawKal(); drawDnesPrace(); drawMojePohl(); if (window.APPKA) APPKA.home(); }
   pushHint();
@@ -533,11 +539,30 @@ async function drawDay() {
 
 // any link of ours (push, banner) opens INSIDE the app shell, never as a bare page
 window.NWAsistentOpenLink = u => openInApp(u);   // search + AI assistant widget (nw-asistent.js)
+let OPEN_LAST = ['', 0];
 function openInApp(u) {
+  if (OPEN_LAST[0] === u && Date.now() - OPEN_LAST[1] < 4000) return;   // message + parked target of one tap = open once
+  OPEN_LAST = [u, Date.now()];
   const x = new URL(u || '/aplikace.html', location.origin);
   if (x.origin !== location.origin) { location.href = x.href; return; }
-  if (x.pathname === '/aplikace.html') location.hash = x.hash || '#/domu';
-  else openPage(x.pathname.slice(1) + x.search + x.hash);
+  if (x.pathname === '/aplikace.html') {
+    // /aplikace.html#/s/kalendar.html#u=… = a tool page: drop a kept copy of it so it opens fresh at that place
+    const m = x.hash.match(/^#\/?s\/(.+)$/); if (m && FRAMES[decodeURIComponent(m[1])]) { FRAMES[decodeURIComponent(m[1])].remove(); delete FRAMES[decodeURIComponent(m[1])]; }
+    if (location.hash === (x.hash || '#/domu')) route(); else location.hash = x.hash || '#/domu';
+  } else {
+    const k = x.pathname.slice(1) + x.search + x.hash;
+    if (FRAMES[k]) { FRAMES[k].remove(); delete FRAMES[k]; }
+    if (location.hash === '#/s/' + k) route(); else openPage(k);
+  }
+}
+// 🔔 a tapped notification parked its target in the service worker (sw-aplikace.js) → open it when the app shows (2026-12-07)
+async function cilZOznameni() {
+  try {
+    if (!('caches' in window)) return;
+    const c = await caches.open('nw-cil'), r = await c.match('/__nw_cil'); if (!r) return;
+    const j = await r.json(); await c.delete('/__nw_cil');
+    if (j && j.url && Date.now() - (j.t || 0) < 5 * 60000) openInApp(j.url);
+  } catch (e) {}
 }
 
 // ── 📟 „pípni kdekoli“ (Jan 2026-12-01): Zebra / USB / Bluetooth scanner = a keyboard typing very fast + Enter.
@@ -582,17 +607,19 @@ async function drawChybi() {
 }
 
 async function drawJan() {
-  const box = $('#jan'); if (!box) return;
+  if (!JAN_HOME) return;
   const get = u => fetch(u, {credentials: 'same-origin', cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
   const [poz, ord, ads, sch, lid] = await Promise.all([ON_SERVER ? get('/api/asistent/pozadavky') : null, get('/report_orders.json'), get('/report_ads.json'),
     ON_SERVER ? get('/api/nastenky/schvaleni') : null, ON_SERVER ? get('/api/nastenky/lide-ted') : null]);
   let h = '';
+  const put = (id, html) => { const b = $('#' + id); if (!b) return; b.innerHTML = html; b.querySelectorAll('[data-u]').forEach(c => c.onclick = () => openPage(c.dataset.u)); };
   if (lid) {                          // 👥 who works on what right now (lide.html, Jan only) — 2026-11-29
     const s = lid.souhrn, u = lid.upozorneni || [];
     h += `<h2 class="sek">Lidé teď</h2><div class="card click" data-u="lide.html"><div class="h">👥 ${s.pichnuto} / ${s.lidi} v práci${u.length ? ` <span class="tag t-r">⚠️ ${u.length}</span>` : ''}</div>
       <div class="s">${(lid.lide || []).filter(p => p.bezi).slice(0, 3).map(p => `▶ ${esc(p.jmeno.split(' ')[0])}: ${esc(p.bezi.produkt || p.bezi.text)}`).join(' · ') || `${s.hodin} h · ${s.ks} ks · ${s.dofasu} dofasů dnes`}</div>
       ${u.slice(0, 2).map(x => `<div class="s">⚠️ ${esc(x.jmeno)} — ${esc(x.text)}</div>`).join('')}</div>`;
   }
+  put('jan-lide', h); h = '';
   const open = ((poz && poz.pozadavky) || []).filter(r => r.stav === 'novy');
   const warn = ((ads && ads.anomalies) || []).slice(0, 3);
   const nSch = (sch && sch.pocet) || 0;
@@ -608,8 +635,20 @@ async function drawJan() {
     h += open.slice(0, 4).map(r => `<div class="card click" data-u="index.html#pozadavky"><span class="tag t-r">Požadavek · ${esc(r.kdo)}</span>
       <div class="h" style="margin-top:4px">${esc(String(r.text).slice(0, 120))}</div><div class="s">${esc(String(r.cas).replace('T', ' '))}</div></div>`).join('');
     if (open.length > 4) h += `<div class="s" style="margin:-4px 4px 10px">+ dalších ${open.length - 4}</div>`;
-    h += warn.map(w => `<div class="card"><div class="s">${esc(w)}</div></div>`).join('');
+    h += warn.filter(w => !/^⚠️ Meta /.test(w)).map(w => `<div class="card"><div class="s">${esc(w)}</div></div>`).join('');
   }
+  put('jan-potr', h); h = '';
+  // 📣 Facebook (Meta) CZ + SK — a dropped token shows here in red (Jan 2026-12-07)
+  const ch = (ads && ads.channels) || {}, fb = ['Meta CZ', 'Meta SK'].filter(k => ch[k]);
+  if (fb.length) {
+    const cur = k => k.endsWith('SK') ? '€' : 'Kč', nn = x => Number(x || 0).toLocaleString('cs-CZ');
+    h += `<h2 class="sek">Facebook CZ · SK · 7 dní</h2>` + (fb.some(k => ch[k].error)
+      ? `<div class="card"><span class="tag t-r">⚠️ Facebook nejde načíst</span><div class="h" style="margin-top:4px">${fb.filter(k => ch[k].error).join(' + ')}: vypadlé připojení (token)</div><div class="s">Napiš Claudovi „obnov Facebook token“ — čísla se pak doplní.</div></div>` : '')
+      + `<div class="nums">${fb.filter(k => !ch[k].error).map(k => { const c = ch[k], roas = c.spend ? c.revenue / c.spend : 0;
+          return `<div class="card"><div class="i">${k.endsWith('SK') ? '🇸🇰' : '🇨🇿'}</div><b>${roas ? roas.toFixed(1).replace('.', ',') + '×' : '–'}</b><div class="s">ROAS · útrata ${nn(c.spend)} ${cur(k)} · tržby ${nn(c.revenue)} ${cur(k)} · PNO ${c.pno == null ? '–' : String(c.pno).replace('.', ',') + ' %'}</div></div>`; }).join('')}</div>`
+      + (ads.generated ? `<div class="s" style="margin:-4px 4px 10px">aktualizováno ${esc(String(ads.generated).slice(8, 10).replace(/^0/, ''))}. ${esc(String(ads.generated).slice(5, 7).replace(/^0/, ''))}. ${esc(String(ads.generated).slice(11, 16))}</div>` : '');
+  }
+  put('jan-fb', h); h = '';
   const cz = ord && ord.cz && ord.cz.summary, sk = ord && ord.sk && ord.sk.summary, m = ads && ads.channels && ads.channels['Meta CZ'];
   const n = x => Number(x || 0).toLocaleString('cs-CZ');
   if (cz || m) {
@@ -618,10 +657,26 @@ async function drawJan() {
       ${sk ? `<div class="card click" data-u="objednavky.html"><div class="i">🇸🇰</div><b>${n(sk.count)}</b><div class="s">objednávek SK</div></div>` : ''}
       ${cz ? `<div class="card"><div class="i">💰🇨🇿</div><b>${n(Math.round(cz.total / 1000))} tis.</b><div class="s">obrat CZ (Kč s DPH)</div></div>` : ''}
       ${sk ? `<div class="card"><div class="i">💰🇸🇰</div><b>${n(Math.round(sk.total))} €</b><div class="s">obrat SK (s DPH)</div></div>` : ''}
-      ${m && m.spend ? `<div class="card"><div class="i">📈</div><b>${(m.revenue / m.spend).toFixed(1).replace('.', ',')}×</b><div class="s">ROAS Meta CZ</div></div>` : ''}
     </div>`;
   }
-  box.innerHTML = h;
+  put('jan-cisla', h);
+}
+
+// ✅ Úkoly pro mě = Jan's tasks on the Wolf board (NWData „ukoly“, ukol.py, 🎤 Úkol pro mě): overdue + today (+ next 3 days)
+async function drawJanUkoly() {
+  const box = $('#jan-ukoly'); if (!box || !window.NWData) return;
+  let l; try { l = (await NWData.list('ukoly')).map(i => ({...i.data, id: i.id})); } catch (e) { box.innerHTML = ''; return; }
+  const d10 = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  const t = d10(new Date()), z = new Date(); z.setDate(z.getDate() + 3); const t3 = d10(z);
+  const open = l.filter(x => (x.typ || 'ukol') === 'ukol' && !x.done);
+  const late = open.filter(x => x.due && x.due < t), dnes = open.filter(x => x.due === t), brzy = open.filter(x => x.due > t && x.due <= t3);
+  const row = (x, tag) => `<div class="click" data-u="wolf.html" style="display:flex;gap:8px;padding:5px 0;border-top:1px solid var(--ln,#eee)"><span style="flex:none">${tag}</span><span>${esc(String(x.text || '').slice(0, 140))}${x.cas ? ` <span class="s">· ${esc(x.cas)}</span>` : ''}</span></div>`;
+  const dd = s => `${+s.slice(8, 10)}. ${+s.slice(5, 7)}.`;
+  const rows = [...late.sort((a, b) => a.due.localeCompare(b.due)).map(x => row(x, `<span class="tag t-r">${dd(x.due)}</span>`)),
+    ...dnes.sort((a, b) => (a.cas || '99').localeCompare(b.cas || '99')).map(x => row(x, '<span class="tag t-z">dnes</span>')),
+    ...brzy.sort((a, b) => a.due.localeCompare(b.due)).map(x => row(x, `<span class="tag">${dd(x.due)}</span>`))];
+  box.innerHTML = `<h2 class="sek">Úkoly pro mě</h2><div class="card">${rows.length ? rows.slice(0, 8).join('') + (rows.length > 8 ? `<div class="s" style="margin-top:6px">+ dalších ${rows.length - 8}</div>` : '')
+    : '<div class="s">Na dnes nic. 👍</div>'}<div class="akce" style="margin-top:10px"><button data-u="wolf.html">🐺 Všechny úkoly</button></div></div>`;
   box.querySelectorAll('[data-u]').forEach(c => c.onclick = () => openPage(c.dataset.u));
 }
 
@@ -854,6 +909,7 @@ function toast(d) {
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => {
   if (e.data && e.data.nwPush) return toast(e.data.nwPush);
   const u = e.data && e.data.nwOtevri; if (!u) return;
+  caches.open('nw-cil').then(c => c.delete('/__nw_cil')).catch(() => {});
   openInApp(u);
 });
 
@@ -1627,6 +1683,7 @@ function pichDot(j) { const d = j && j.dny && j.dny[j.dnes] || {}; $('#pichdot')
   drawNav(); tymBadge(); setInterval(() => { if (!document.hidden && TYM_OK) tymPoll(); }, 15000);
   addEventListener('hashchange', route);
   route();
+  cilZOznameni(); document.addEventListener('visibilitychange', () => { if (!document.hidden) cilZOznameni(); });
   $('#load').style.opacity = 0; setTimeout(() => $('#load').remove(), 300);
 })();
 </script>
