@@ -29,7 +29,18 @@ body { font-family: 'Source Sans 3', Arial, sans-serif; background: var(--bg); c
 .st.surovina_chybi { background: #fde8e8; color: var(--nok); }
 .st.poslat_dofas, .st.dofas { background: #fff3d6; color: #7a4f00; }
 .st.balirna, .st.darkovna { background: #f1e6da; color: var(--brown-dark); }
-.st.hotovo, .st.vychystano, .st.zabaleno, .st.uzavreno { background: #e4f3e7; color: var(--ok); }
+.st.hotovo, .st.vychystano, .st.zabaleno { background: #fff3d6; color: #7a4f00; }
+.st.uzavreno { background: #e4f3e7; color: var(--ok); }
+.st.storno { background: #eee; color: #555; }
+/* phase stepper: done phases brown, current amber, only „Odesláno“ (Shoptet) ever turns green */
+.faze { display: flex; gap: 4px; margin-top: 12px; }
+.faze div { flex: 1; min-width: 0; text-align: center; font-size: 12px; font-weight: 700; line-height: 1.15; color: #a08670; }
+.faze div i { display: block; height: 8px; border-radius: 99px; background: #eee3d7; margin-bottom: 4px; }
+.faze .done { color: var(--brown-dark); } .faze .done i { background: #c8976a; }
+.faze .cur { color: #7a4f00; } .faze .cur i { background: var(--amber); }
+.faze .fin { color: var(--ok); } .faze .fin i { background: var(--leaf); }
+.faze .sto i { background: #bbb; } .faze .sto { color: #555; }
+.fazetxt { font-size: 15px; font-weight: 700; margin-top: 8px; }
 .prog { height: 8px; background: #eee3d7; border-radius: 99px; margin-top: 8px; overflow: hidden; }
 .prog i { display: block; height: 100%; background: var(--leaf); }
 .it { border-left: 6px solid #c8976a; background: #fdfaf7; border-radius: 10px; padding: 10px 12px; margin-top: 8px; }
@@ -55,6 +66,7 @@ a { color: var(--brown); font-weight: 700; }
 .tot .big { font-family: 'Exo 2', sans-serif; font-size: 28px; font-weight: 800; color: var(--brown-dark); line-height: 1.1; }
 .ok { color: var(--ok); }
 .it .r2 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 5px; }
+.kde { font-size: 15px; margin-top: 5px; color: #3a2a1c; }
 .it .r2 .kod { margin-left: auto; font-size: 12px; }
 .it .ks .ok { color: var(--ok); }
 .kdo { font-size: 15px; margin-top: 5px; color: #3a2a1c; }
@@ -118,21 +130,61 @@ details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); fon
       gram: gm ? gm[1] + gm[2].toLowerCase() : '', ks: x.chybi, dilna: dk ? 'darkovna' : 'balirna', sam: true};
     return `<div class="pr">${NWUkoly.html(ref, NWUkoly.meta[ref], TODAY)}${odkaz}</div>`;
   }
+  // phase of an e-shop order = Shoptet status only (Jan 2026-12-07: „zatím podle Shoptetu — přijaté, vyřizuje se, vyřízeno;
+  // až to napasujeme na naši výrobu, rozfázujeme“). Green only when finished in Shoptet. Production info below is secondary.
+  const FAZE = ['Přijatá', 'Vyřizuje se', 'Vyřízena'];
+  function fazeK(o) {
+    const s = String(o.stav_shoptet || '').toLowerCase().trim();
+    if (/^(storn|zruš)/.test(s)) return -1;
+    if (/^(vyřízen|vybaven)/.test(s)) return 2;
+    if (/^(vyřizuje|vybavuje)/.test(s)) return 1;
+    return o.stav === 'uzavreno' ? 2 : 0;          // Nevyřízená, Placeno, Osobní odběr, … = přijatá
+  }
+  const jeStorno = o => fazeK(o) === -1;
+  const FAZE_TXT = ['je přijatá, ještě se nezačala vyřizovat', 'se vyřizuje — ještě NEODESLÁNA', 'je vyřízená ✔'];
+  function faze(o) {
+    const k = fazeK(o), sto = k === -1;
+    const cls = i => sto ? 'sto' : i < k ? 'done' : i === k ? (k === 2 ? 'fin' : 'cur') : '';
+    return `<div class="faze">${FAZE.map((n, i) => `<div class="${cls(i)}"><i></i>${i + 1}. ${n}</div>`).join('')}</div>
+      <div class="fazetxt">${sto ? '✖ Objednávka je v Shoptetu stornovaná.' : `Shoptet: ${esc(o.stav_shoptet || '?')} · objednávka ${FAZE_TXT[k]}`}</div>`;
+  }
+  const fazeChip = o => { const k = fazeK(o); return k === -1 ? '<span class="chip">✖ Storno</span>'
+    : `<span class="chip ${k === 2 ? 'grn' : 'amb'}">${k === 2 ? '✔' : k === 1 ? '⏳' : '📥'} ${FAZE[k]}</span>`; };
+  // 📍 where the item physically is right now (Jan 2026-12-07 „plus vidět, kde se co nachází“) — from the warehouse preview
+  function kde(x) {
+    const sk = x.sacky || [];
+    const sac = sk.length ? ` · sáčky v dárkovně ${sk.map(s => `${esc(s.nazev)} ${n0(Math.min(s.v_darkovne, s.potreba))}/${n0(s.potreba)}`).join(', ')}` : '';
+    const lide = (x.kdo || []).length ? ' · dělá na tom ' + x.kdo.map(u => esc(u.osoba)).join(', ') : '';
+    const dof = (x.potreba || []).find(r => r.dofas);
+    switch (x.stav) {
+      case 'hotovo': return `<b>hotové — ${(x.mista || []).map(m => esc(ZN[m] || m)).join(', ') || 'sklad hotových výrobků'}</b>`;
+      case 'vychystano': return '<b>vychystané na expedici</b>';
+      case 'zabaleno': return '<b>zabalené na expedici, čeká na dopravce</b>';
+      case 'uzavreno': return '<b>odešlo zákazníkovi</b>';
+      case 'darkovna': return `<b>dárkovna</b> — čeká na zkompletování${sac}${lide}`;
+      case 'balirna': return `<b>balírna</b> — čeká na výrobu${x.typ === 'darek' ? ' sáčků do dárku' : ''}${sac}${lide}`;
+      case 'dofas': return `<b>surovina je u skladníka</b> — balírna čeká na dofas${dof ? ' ' + esc(dof.dofas.id) : ''}${sac}${lide}`;
+      case 'poslat_dofas': return `<b>surovina je ve skladu</b> — balírna musí poslat dofas${sac}${lide}`;
+      case 'surovina_chybi': return `<b>zatím nikde</b> — chybí surovina / obal, musí se nakoupit${sac}`;
+      default: return esc(x.stav);
+    }
+  }
   function bar(h, c) { const p = c ? Math.min(100, Math.round(h / c * 100)) : 0; return `<div class="prog"><i style="width:${p}%"></i></div>`; }
   let LAST = null;
   function drawObj(o) {
     LAST = o;
     const radky = o.radky.map(x => `<div class="it ${esc(x.stav)}">
       <div class="h"><b>${esc(x.nazev)}</b><span class="ks"><span class="${x.pripraveno >= x.ks ? 'ok' : ''}">${n0(x.pripraveno)}</span> / ${n0(x.ks)} ks</span></div>
-      <div class="r2">${chip(x.stav)}${x.mista && x.mista.length ? ` <span class="muted">📍 ${x.mista.map(m => esc(ZN[m] || m)).join(', ')}</span>` : ''}<span class="muted kod">${esc(x.kod)}</span></div>${x.odvozeno ? `<div class="muted" style="font-size:12px;margin-top:2px">ⓘ ${esc(x.odvozeno)}</div>` : ''}${(x.pozn || []).map(t => `<div class="muted" style="font-size:12px;margin-top:2px">ⓘ ${esc(t)}</div>`).join('')}
+      <div class="r2">${chip(x.stav)}<span class="muted kod">${esc(x.kod)}</span></div><div class="kde">📍 ${kde(x)}</div>${x.odvozeno ? `<div class="muted" style="font-size:12px;margin-top:2px">ⓘ ${esc(x.odvozeno)}</div>` : ''}${(x.pozn || []).map(t => `<div class="muted" style="font-size:12px;margin-top:2px">ⓘ ${esc(t)}</div>`).join('')}
       ${kdo(x.kdo)}${proc(x)}${prace(o, x)}${detail(x)}${x.nezname && x.nezname.length ? `<div class="err">${x.nezname.map(esc).join('<br>')}</div>` : ''}</div>`).join('');
     $('out').innerHTML = `<div class="box head">
-        <div class="hrow"><h2>${o.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${esc(o.cislo)}</h2>${chip(o.stav)}</div>
-        <div class="muted">${ft(o.vytvoreno)} · ${esc(o.stav_shoptet)} · ${o.zaplaceno ? 'zaplaceno' : o.dobirka ? 'dobírka' : 'nezaplaceno'} · ${esc(o.doprava)}</div>
-        <div class="tot"><div><div class="big"><span class="${o.ks_hotovo >= o.ks_celkem ? 'ok' : ''}">${n0(o.ks_hotovo)}</span> / ${n0(o.ks_celkem)} ks</div><div class="muted">hotovo kusů</div></div>
-          <div><div class="big">${o.hotovo} / ${o.celkem}</div><div class="muted">hotových položek</div></div></div>
+        <div class="hrow"><h2>${o.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${esc(o.cislo)}</h2>${fazeChip(o)}</div>
+        <div class="muted">${ft(o.vytvoreno)} · ${o.zaplaceno ? 'zaplaceno' : o.dobirka ? 'dobírka' : 'nezaplaceno'} · ${esc(o.doprava)}</div>
+        ${faze(o)}
+        <div class="tot" style="margin-top:14px"><div><div class="big"><span class="${o.ks_hotovo >= o.ks_celkem ? 'ok' : ''}">${n0(o.ks_hotovo)}</span> / ${n0(o.ks_celkem)} ks</div><div class="muted">vyrobeno kusů</div></div>
+          <div><div class="big">${o.hotovo} / ${o.celkem}</div><div class="muted">vyrobených položek</div></div></div>
         ${bar(o.ks_hotovo, o.ks_celkem)}
-        <div class="st ${esc(o.stav)}">${esc(o.stav_text)}</div>
+        ${jeStorno(o) ? '' : `<div class="muted" style="margin-top:8px">Naše výroba <span style="font-size:12px">(náhled — fáze výroby doladíme)</span>:</div><div class="st ${esc(o.stav)}" style="margin-top:4px">${esc(o.stav_text)}</div>`}
         ${o.vychystano ? `<div class="muted" style="margin-top:6px">📮 vychystal ${esc(o.vychystano.kdo)} ${ft(o.vychystano.cas)}${o.vychystano.zabaleno ? ` · 📦 zabalil ${esc(o.vychystano.zabaleno.kdo)} ${ft(o.vychystano.zabaleno.cas)}` : ''}</div>` : ''}</div>
       <div class="box"><b>Položky</b> <span class="muted">— nahoře to, co objednávku drží</span>${radky}</div>
       ${o.kroky.length ? `<div class="box"><b>Co dál</b><ol class="kroky">${o.kroky.map(k => `<li>${esc(k)}</li>`).join('')}</ol></div>` : ''}
