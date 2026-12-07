@@ -556,7 +556,7 @@ function obalKeySp(i) {
   const obsah = grams.reduce((s, g) => s + g, 0);
   const first = rows.map(r => r.querySelector('.slozeni-obal')?.value.trim()).find(Boolean);
   const name = p.obal_sablona || (typeof DARKY_DATA !== 'undefined' && DARKY_DATA[p.kod]?.obal) || first || '';
-  return { key: NW_OBALY.sablona(name, obsah), obsah, grams, ks: p.ks || 1 };
+  return { key: NW_OBALY.sablona(name, obsah, p.obal_sablona ? '' : p.kod), obsah, grams, ks: p.ks || 1 };
 }
 function renderObalSp(i) {
   const box = document.getElementById('obal-box-sp-'+i);

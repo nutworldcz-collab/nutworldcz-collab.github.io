@@ -1675,7 +1675,7 @@ function dkShow() {
     </div>`;
   detail.style.display = 'block';
   if (typeof NW_OBALY !== 'undefined') {
-    const _k = NW_OBALY.sablona(d.obal, totalGram);
+    const _k = NW_OBALY.sablona(d.obal, totalGram, d.kod);
     if (_k) detail.insertAdjacentHTML('beforeend', NW_OBALY.html(_k, totalGram, parseInt(document.getElementById('d-kalk-ks')?.value) || 1));
   }
 
@@ -1942,7 +1942,7 @@ function kalkAddItem() {
       .map(r => ({ kod: r.product.kod, nazev: r.product.nazev, gram: r.gramaz, obal: _on }));
   }
   const obal_sablona = dkSlozeni !== null
-    ? ((typeof NW_OBALY !== 'undefined' && dkCurrent) ? (NW_OBALY.sablona(dkCurrent.obal, slozeni.reduce((s, x) => s + (+x.gram || 0), 0)) || '') : '')
+    ? ((typeof NW_OBALY !== 'undefined' && dkCurrent) ? (NW_OBALY.sablona(dkCurrent.obal, slozeni.reduce((s, x) => s + (+x.gram || 0), 0), dkCurrent.kod) || '') : '')
     : document.getElementById('d-vzorec-sel').value;
   const kod = dkSlozeni !== null && dkCurrent ? dkCurrent.kod : '';
 

@@ -759,7 +759,7 @@ function obalKey(id) {
   const obsah = grams.reduce((s, g) => s + g, 0);
   const first = getSlozeniRows(id).map(r => r.obal).find(Boolean);
   const name = row?.dataset.obalSablona || (typeof DARKY_DATA !== 'undefined' && DARKY_DATA[kod]?.obal) || first || '';
-  return { key: NW_OBALY.sablona(name, obsah), obsah, grams };
+  return { key: NW_OBALY.sablona(name, obsah, row?.dataset.obalSablona ? '' : kod), obsah, grams };
 }
 function renderObal(id) {
   const box = document.getElementById('obal-box-'+id);
