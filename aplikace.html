@@ -675,8 +675,15 @@ async function drawJanUkoly() {
   const rows = [...late.sort((a, b) => a.due.localeCompare(b.due)).map(x => row(x, `<span class="tag t-r">${dd(x.due)}</span>`)),
     ...dnes.sort((a, b) => (a.cas || '99').localeCompare(b.cas || '99')).map(x => row(x, '<span class="tag t-z">dnes</span>')),
     ...brzy.sort((a, b) => a.due.localeCompare(b.due)).map(x => row(x, `<span class="tag">${dd(x.due)}</span>`))];
-  box.innerHTML = `<h2 class="sek">Úkoly pro mě</h2><div class="card">${rows.length ? rows.slice(0, 8).join('') + (rows.length > 8 ? `<div class="s" style="margin-top:6px">+ dalších ${rows.length - 8}</div>` : '')
-    : '<div class="s">Na dnes nic. 👍</div>'}<div class="akce" style="margin-top:10px"><button data-u="wolf.html">🐺 Všechny úkoly</button></div></div>`;
+  // roll-up (Jan 2026-12-07: „ať mi to nezabere půlku obrazovky“) — one line with counts, tap opens the list
+  const sum = [late.length ? `<span class="tag t-r">${late.length} po termínu</span>` : '', dnes.length ? `<span class="tag t-z">${dnes.length} dnes</span>` : '',
+    brzy.length ? `<span class="tag">${brzy.length} brzy</span>` : ''].filter(Boolean).join(' ') || '<span class="s">na dnes nic 👍</span>';
+  box.innerHTML = `<details class="card" id="uk-roll"${ls.get('nw_uk_open') === '1' ? ' open' : ''} style="padding-top:10px;padding-bottom:10px">
+    <summary style="cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap;overflow:hidden">✅ Úkoly ${sum}<span style="margin-left:auto;color:var(--mu);flex:none" class="uk-sip">▾</span></summary>
+    <div style="margin-top:6px">${rows.slice(0, 8).join('') + (rows.length > 8 ? `<div class="s" style="margin-top:6px">+ dalších ${rows.length - 8}</div>` : '')}
+    <div class="akce" style="margin-top:10px"><button data-u="wolf.html">🐺 Všechny úkoly</button></div></div></details>`;
+  const d = box.querySelector('#uk-roll'), sip = () => { d.querySelector('.uk-sip').textContent = d.open ? '▴' : '▾'; };
+  sip(); d.addEventListener('toggle', () => { ls.set('nw_uk_open', d.open ? '1' : '0'); sip(); });
   box.querySelectorAll('[data-u]').forEach(c => c.onclick = () => openPage(c.dataset.u));
 }
 
