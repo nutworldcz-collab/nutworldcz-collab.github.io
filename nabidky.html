@@ -922,6 +922,29 @@ function buildAC(id) {
   });
 }
 
+// ── Per-item obal pro přednastavený dárek ──
+// Pro box s víc typy vnitřního obalu vrací "celofán/sáček → outer"; pro simple obal jen outer.
+function itemObalLabel(obal_obsahu, gram, outer) {
+  if (typeof NW_OBALY === 'undefined') return outer;
+  const outerKey = NW_OBALY.podle_nazvu[(outer || '').toLowerCase()];
+  if (!outerKey || !NW_OBALY.sablony[outerKey]) return outer;
+  const inner_re = /^(celo_|strojovy|doypack|sklenicka|eko_kelimek|kraft_kelimek|kornout|zajicek|sacek)/;
+  const extra_re = /^(etiketa|maslicka|vicko|jutova|vypln)/;
+  const hasBox = NW_OBALY.sablony[outerKey].slozeni.some(r => !inner_re.test(r.k) && !extra_re.test(r.k));
+  if (!hasBox) return outer; // sáček/kelímek = outer IS the packaging
+  const g = parseFloat(gram) || 0;
+  const radekResult = NW_OBALY.radek(outerKey, g);
+  if (radekResult && radekResult !== NW_OBALY.sablony[outerKey].nazev) return radekResult; // single-type box: OK
+  const obsahu = (obal_obsahu || '').trim();
+  if (obsahu === 'sacek' || obsahu === 'celofan') {
+    const bagKey = g ? NW_OBALY.bagFor(g) : null;
+    const innerName = bagKey && NW_OBALY.komponenty[bagKey] ? NW_OBALY.komponenty[bagKey].nazev : 'Celofánek';
+    return innerName + ' → ' + outer;
+  }
+  if (obsahu === 'sklenicka') return 'Sklenička → ' + outer;
+  return outer;
+}
+
 // ── Auto-rozložení dárku na složení ──
 function fillDarekSlozeni(id, darek) {
   if (!darek.obsah || !darek.obsah.length) return;
@@ -944,7 +967,7 @@ function fillDarekSlozeni(id, darek) {
         </div>
         <input class="slozeni-nazev" id="slozeni-n-${id}-${i}" value="${prod ? prod.nazev : ''}" placeholder="Název produktu"/>
         <input class="slozeni-gram" id="slozeni-g-${id}-${i}" value="${item.gram}g"/>
-        <input class="slozeni-obal" id="slozeni-o-${id}-${i}" value="${darek.obal}"/>
+        <input class="slozeni-obal" id="slozeni-o-${id}-${i}" value="${itemObalLabel(darek.obal_obsahu, item.gram, darek.obal)}"/>
         <button class="slozeni-rm" type="button" title="Odebrat" onclick="this.closest('.slozeni-row').remove()">✕</button>
       `;
       rows.appendChild(div);
