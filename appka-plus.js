@@ -49,7 +49,7 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
     const k = K.kontroly.find(x => x.id === id); if (!k) return err('Tuhle kontrolu neznám.');
     const v = {}, ph = A.photoPicker('kz-f');
     const field = p => p.t === 'ano' ? `<div class="tog" data-a="${p.k}"><b>⬜</b><span>${esc(p.n)}</span></div>`
-      : `<div class="lab">${esc(p.n)}${p.max != null ? ` <span class="s" style="font-weight:400">(max ${p.max})</span>` : ''}</div>`
+      : `<div class="lab">${esc(p.n)}${p.min != null && p.max != null ? ` <span class="s" style="font-weight:400">(norma ${p.min}–${p.max})</span>` : p.max != null ? ` <span class="s" style="font-weight:400">(max ${p.max})</span>` : p.min != null ? ` <span class="s" style="font-weight:400">(min ${p.min})</span>` : ''}</div>`
         + (p.t === 'cislo' ? `<input class="num" data-c="${p.k}" inputmode="decimal" autocomplete="off">` : `<input class="num" data-t="${p.k}" autocomplete="off" style="font-size:17px">`);
     box().innerHTML = css + extra + `<div class="card"><div class="h">${esc(k.nazev)}</div>${k.pokyn ? `<div class="s" style="margin:6px 0">${esc(k.pokyn)}</div>` : ''}
       ${k.pole.map(field).join('')}
@@ -63,7 +63,10 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
       let bad = false;
       k.pole.forEach(p => {
         if (p.t === 'ano' && v[p.k] !== true) bad = true;
-        if (p.t === 'cislo' && p.max != null && v[p.k] !== undefined && v[p.k] !== '' && parseFloat(String(v[p.k]).replace(',', '.')) > p.max) bad = true;
+        if (p.t === 'cislo' && v[p.k] !== undefined && v[p.k] !== '') {
+          const x = parseFloat(String(v[p.k]).replace(',', '.'));
+          if ((p.max != null && x > p.max) || (p.min != null && x < p.min)) bad = true;
+        }
       });
       const touched = Object.keys(v).length > 0;
       $('#kz-nap').hidden = !(bad && touched);
@@ -272,7 +275,7 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
   async function drawPlus() {
     title('🚀 Nové funkce'); await prep();
     if (!PL.spusteno) return err('Jen Honza.');
-    const D = {kontroly: 'Teplota skladu, úklid, CCP 1/2, sanitace — podle HACCP plánu a SAN-01. Po 14:00 hlídá, co chybí.',
+    const D = {kontroly: 'Teplota skladu a balírny, deratizace, úklid, CCP 1/2, sanitace — podle HACCP plánu a SAN-01. Po 14:00 hlídá, co chybí.',
       reklamace: 'Zápis reklamace + asistent (objednávka, šarže, podobné reklamace, návrh řešení a odpovědi). Lhůta 30 dní.',
       tv: 'Velká obrazovka pro dílnu: termíny zakázek, bedny k převzetí, problémy, kontroly.',
       navody: 'Návody s fotkami po krocích, QR na stůl. Vidí i brigádníci.', vizitka: 'Obchodníci: vizitka fotkou → registr partnerů + kontakt.'};
