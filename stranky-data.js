@@ -358,6 +358,15 @@ window.NW_STRANKY = [
   "barva": "brown"
  },
  {
+  "soubor": "obaly-sacky.html",
+  "skupina": "sklad",
+  "ikona": "📦",
+  "nazev": "Obaly sáčků — k vyplnění",
+  "popis": "Dárky, kde z dat nejde přesně určit, do čeho se plní který sáček — vybrat obal, rozklad ho pak ukáže u řádku",
+  "barva": "brown",
+  "jen": ["Jan Vlček"]
+ },
+ {
   "soubor": "dofasy.html",
   "skupina": "sklad",
   "ikona": "🥜",

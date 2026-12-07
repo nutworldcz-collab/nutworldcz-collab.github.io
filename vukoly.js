@@ -4,7 +4,7 @@
 // Data on the server (nw_nastenky /api/nastenky/vukoly). On GitHub Pages (no server) everything stays hidden.
 (function () {
   const API = '/api/nastenky/vukoly';
-  const S = { data: null, zdroj: null, onChange: null, timer: null };
+  const S = { data: null, zdroj: null, onChange: null, timer: null, extra: {} };
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmtMin = m => { m = Math.round(m || 0); return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`; };
   const num = (v, d = 1) => v == null ? '–' : Number(v).toLocaleString('cs-CZ', { maximumFractionDigits: d });
@@ -99,7 +99,7 @@
       const old = JSON.stringify(S.data && S.data.ukoly);
       try { S.data = await api(API + '?zdroj=' + encodeURIComponent(S.zdroj)); } catch (e) { return; }
       if (JSON.stringify(S.data.ukoly) !== old && S.onChange) S.onChange();
-      drawMoje();
+      drawMoje(); extraNacti();
     }, 30000);
     return S.data;
   }
@@ -115,7 +115,8 @@
   function chip(t) {
     const kdo = esc((t.osoba || '').split(' ')[0]);
     let cls = t.stav, txt;
-    if (t.stav === 'zadano') txt = `👤 ${kdo} · ${esc(t.ukon)} ${t.ks} ks · ⏳ čeká`;
+    if (t.stav === 'zadano' && !t.osoba) txt = `🙋 volný · ${esc(t.ukon)} ${t.ks} ks · vezme si, kdo je píchnutý`;
+    else if (t.stav === 'zadano') txt = `👤 ${kdo} · ${esc(t.ukon)} ${t.ks} ks · ⏳ čeká`;
     else if (t.stav === 'bezi') txt = `▶ ${kdo} · ${esc(t.ukon)} · běží ${fmtMin(t.minuty)}`;
     else if (t.stav === 'pauza') txt = `⏸ ${kdo} · ${esc(t.ukon)} · ${fmtMin(t.minuty)}`;
     else if (t.stav === 'predano') txt = `↪ ${kdo} · ${esc(t.ukon)} · předáno po ${fmtMin(t.minuty)}`;
@@ -127,7 +128,10 @@
   // my own task: ▶ / ⏸ and ✅ right next to it
   const ovl = t => t.stav === 'ke_kontrole' ? '' : (t.stav === 'bezi' ? `<button type="button" class="vu-btn" data-vu-act="pauza" data-id="${t.id}">⏸ Pauza</button>`
     : `<button type="button" class="vu-btn go" data-vu-act="start" data-id="${t.id}">▶ ${t.minuty ? 'Pokračuju' : 'Začínám'}</button>`)
-    + ` <button type="button" class="vu-btn ok2" data-vu-act="hotovo" data-id="${t.id}">✅ Hotovo</button>`;
+    + ` <button type="button" class="vu-btn ok2" data-vu-act="hotovo" data-id="${t.id}">✅ Hotovo</button>` + stBtn(t);
+  // 🏷 labeling task of a company order -> print its labels from the archive (Jan 2026-12-07)
+  // only management prints for now (Jan 2026-12-07); `statistiky` = role admin / vedeni on the server
+  const stBtn = t => t.ukon === 'Etiketování' && S.data && S.data.statistiky ? ` <button type="button" class="vu-btn" data-vu-act="stitky" data-id="${t.id}">🖨 Štítky</button>` : '';
   // team lead: the worker's „done“ on a company order waits for him (Jan 2026-11-28)
   const kontrola = t => t.stav === 'ke_kontrole' && S.data.muze_zadat
     ? ` <button type="button" class="vu-btn ok2" data-vu-act="potvrdit" data-id="${t.id}">✔ Potvrdit</button> <button type="button" class="vu-btn" data-vu-act="vratit" data-id="${t.id}">↩ Vrátit</button>` : '';
@@ -136,7 +140,7 @@
     ? ` <button type="button" class="vu-btn" data-vu-act="predat" data-id="${t.id}">↪ Předat</button>` : '';
   function predatDlg(t) {
     const lide = (S.data.lide || []).filter(p => p.jmeno !== t.osoba).map(p => `<option>${esc(p.jmeno)}</option>`).join('');
-    const ov = overlay(`<h3>↪ Předat úkol</h3><div class="sub">${esc(t.ukon)} · ${esc(t.produkt)} · ${t.ks} ks · teď ${esc(t.osoba)}${t.minuty ? ' · ' + fmtMin(t.minuty) + ' h' : ''}</div>
+    const ov = overlay(`<h3>${t.osoba ? '↪ Předat úkol' : '👤 Přidělit volný úkol'}</h3><div class="sub">${esc(t.ukon)} · ${esc(t.produkt || t.text)} · ${t.ks} ks${t.osoba ? ' · teď ' + esc(t.osoba) : ''}${t.minuty ? ' · ' + fmtMin(t.minuty) + ' h' : ''}</div>
       ${t.minuty ? `<label>Kolik kusů už ${esc(t.osoba.split(' ')[0])} udělal(a)?</label><input type="number" min="0" max="${t.ks}" inputmode="numeric" data-f="ks" value="0">
       <div class="sub" style="margin-top:4px">Jeho čas zůstane jemu, nový člověk dostane zbytek.</div>` : ''}
       <label>Komu</label><div class="row" style="align-items:center"><div><select data-f="osoba"><option value="">— vyber —</option>${lide}</select></div>
@@ -178,7 +182,7 @@
   }
   function ukonOptions(dilna, sel) {
     const u = S.data.ukony || {};
-    return ['balirna', 'darkovna'].map(d => `<optgroup label="${d === 'balirna' ? 'Balírna' : 'Dárkovna'}">` +
+    return ['balirna', 'darkovna', 'ostatni'].filter(d => (u[d] || []).length).map(d => `<optgroup label="${({ balirna: 'Balírna', darkovna: 'Dárkovna', ostatni: 'Ostatní práce' })[d]}">` +
       (u[d] || []).map(x => `<option value="${d}|${esc(x)}"${(d === dilna && x === sel) ? ' selected' : ''}>${esc(x)}</option>`).join('') + '</optgroup>').join('');
   }
 
@@ -190,7 +194,7 @@
       <label>Co udělat</label><textarea rows="2" data-f="text">${esc(text0)}</textarea>
       <div class="row"><div><label>Úkon</label><select data-f="ukon">${ukonOptions(o.dilna || 'balirna', o.ukon || (o.dilna === 'darkovna' ? 'Kompletace' : 'Balení'))}</select></div>
       <div style="flex:.6"><label>Kusů</label><input type="number" min="1" inputmode="numeric" data-f="ks" value="${esc(o.ks || '')}"></div></div>
-      <label>Kdo</label><div class="row" style="align-items:center"><div><select data-f="osoba"><option value="">— vyber —</option>${lide}</select></div>
+      <label>Kdo</label><div class="row" style="align-items:center"><div><select data-f="osoba"><option value="">— vyber —</option><option value="__volny"${o.volny ? ' selected' : ''}>🙋 Volný — vezme si ho, kdo je píchnutý</option>${lide}</select></div>
         <button type="button" class="zp" data-qr style="flex:0 0 auto;white-space:nowrap">📷 Načíst QR</button></div>
       <div class="sub" data-kdo hidden style="margin-top:6px"></div>
       <div class="err" hidden></div>
@@ -214,9 +218,12 @@
     ov.querySelector('.ok').onclick = async () => {
       const [dilna, ukon] = f('ukon').value.split('|');
       const err = ov.querySelector('.err');
-      if (!f('osoba').value) { err.hidden = false; err.textContent = 'Vyber, kdo to udělá.'; return; }
+      if (!f('osoba').value) { err.hidden = false; err.textContent = 'Vyber, kdo to udělá (nebo 🙋 Volný).'; return; }
+      if (!(+f('ks').value > 0)) { err.hidden = false; err.textContent = 'Zadej počet.'; return; }
+      const volny = f('osoba').value === '__volny';
       try {
-        await api(API, { ...o, text: f('text').value, ukon, dilna, ks: +f('ks').value, osoba: f('osoba').value });
+        await api(API, { ...o, text: f('text').value, ukon, dilna, ks: +f('ks').value, osoba: volny ? '' : f('osoba').value, volny });
+        if (o.onDone) o.onDone();
         ov.remove(); await refresh();
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
@@ -238,9 +245,10 @@
   }
   // a click on a chip: detail + what this person may do
   function detail(id) {
-    const t = S.data.ukoly.find(x => x.id === id); if (!t) return;
+    const t = vse().find(x => x.id === id); if (!t) return;
     const ved = S.data.muze_zadat, ja = t.moje;
     const b = [];
+    if (!t.osoba && t.stav === 'zadano') { ov0(t); return; }
     if (ja && !['hotovo', 'ke_kontrole'].includes(t.stav)) b.push(t.stav === 'bezi' ? ['pauza', '⏸ Pauza'] : ['start', '▶ Začínám']);
     if ((ja || ved) && !['hotovo', 'ke_kontrole'].includes(t.stav)) b.push(['hotovo', '✅ Hotovo']);
     if (ved && t.stav === 'ke_kontrole') { b.push(['vratit', '↩ Vrátit']); b.push(['potvrdit', '✔ Potvrdit']); }
@@ -273,6 +281,56 @@
       try { await api(`${API}/${t.id}`, body); ov.remove(); await refresh(); }
       catch (e) { const er = ov.querySelector('.err'); er.hidden = false; er.textContent = e.message; }
     });
+  }
+  // 🙋 a free task (Jan 2026-12-07): the lead entered it without a name; whoever is clocked in takes it, time runs from then
+  function ov0(t) {
+    const ved = S.data && S.data.muze_zadat;
+    const ov = overlay(`<h3>🙋 Volný úkol · ${esc(t.ukon)}</h3><div class="sub">zadal(a) ${esc(t.zadal || '')}${t.firma ? ' · ' + esc(t.firma) : ''}</div>
+      <div class="ukol">${esc(t.text || t.produkt)}</div>
+      <label>Kolik si bereš? (celkem ${t.ks})</label><input type="number" min="1" max="${t.ks}" inputmode="numeric" data-f="ks" value="${t.ks}">
+      <div class="sub" style="margin-top:6px">Čas běží od převzetí. Když si vezmeš jen část, zbytek zůstane volný pro ostatní. Vzít si ho může jen ten, kdo je píchnutý.</div>
+      ${S.pich ? `<div class="err">${esc(S.pich)}</div>` : '<div class="err" hidden></div>'}
+      <div class="akce">${ved ? '<button class="del" type="button" data-a="zrusit">Zrušit úkol</button><button class="zp" type="button" data-a="predat">👤 Přidělit</button>' : ''}<button class="zp" type="button" data-x>Zpět</button><button class="ok" type="button">🙋 Beru si a začínám</button></div>`);
+    const err = ov.querySelector('.err'), i = ov.querySelector('[data-f="ks"]');
+    ov.querySelector('[data-x]').onclick = () => ov.remove();
+    const pr = ov.querySelector('[data-a="predat"]'); if (pr) pr.onclick = () => { ov.remove(); predatDlg({ ...t, osoba: '' }); };
+    const zr = ov.querySelector('[data-a="zrusit"]'); if (zr) zr.onclick = async () => {
+      if (!zr.dataset.sure) { zr.dataset.sure = 1; zr.textContent = 'Opravdu zrušit?'; return; }
+      try { await api(`${API}/${t.id}`, { akce: 'zrusit' }); ov.remove(); await refresh(); } catch (e) { err.hidden = false; err.textContent = e.message; } };
+    ov.querySelector('.ok').onclick = async () => {
+      try { await api(`${API}/${t.id}`, { akce: 'vzit', ks: +i.value || t.ks }); ov.remove(); await refresh(); }
+      catch (e) { err.hidden = false; err.textContent = e.message; }
+    };
+  }
+  // 🖨 labels of the order: archive entries of the card (or the firm), 70×50 straight onto the Avery 3669 sheet
+  async function stitkyDlg(t) {
+    if (!(S.data && S.data.statistiky)) return alert('Štítky zatím tiskne jen vedení.');
+    const nrm = x => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const firma = nrm((t.firma || '').split(' — ')[0]), vel = (t.gram || '').replace('×', 'x');
+    const ov = overlay(`<h3>🖨 Štítky · ${esc(t.firma || '')}</h3><div class="sub">${esc(t.text || t.produkt)}</div><div data-l>Hledám v archivu štítků…</div>
+      <div class="err" hidden></div><div class="akce"><a class="zp" style="text-decoration:none;display:inline-block;padding:9px 14px;border-radius:10px" href="/stitky-objednat.html" target="_blank">🏷 Objednat štítky</a><button class="zp" type="button" data-x>Zavřít</button></div>`);
+    ov.querySelector('[data-x]').onclick = () => ov.remove();
+    const box = ov.querySelector('[data-l]'), err = ov.querySelector('.err');
+    let A = [];
+    try { const r = await fetch('/api/stitky-archiv', { credentials: 'same-origin' }); if (!r.ok) throw new Error('archiv štítků ' + r.status); A = await r.json(); }
+    catch (e) { box.innerHTML = ''; err.hidden = false; err.textContent = 'Archiv štítků teď nejde načíst (' + e.message + ').'; return; }
+    const L = A.filter(x => (t.karta && x.trello_id === t.karta) || (firma.length > 2 && nrm(x.card).startsWith(firma)))
+      .sort((a, b) => (b.size === vel) - (a.size === vel) || String(b.ts).localeCompare(String(a.ts))).slice(0, 12);
+    if (!L.length) { box.innerHTML = `<div class="sub" style="margin:8px 0">Pro tuhle zakázku v archivu žádný štítek není — objednej ho (tlačítko dole), automat ho vytvoří do 5 minut.</div>`; return; }
+    box.innerHTML = L.map((x, i) => `<div style="border:1.5px solid ${x.size === vel ? '#6fa044' : '#e6d6c4'};border-radius:10px;padding:7px 9px;margin:6px 0">
+        <b>${esc(String(x.size || '').replace('x', '×'))}</b>${x.size === vel ? ' ✅ velikost z úkolu' : ''} · <span class="sub">${esc(String(x.ts || '').slice(0, 10))} · ${esc(x.card || '')}</span>
+        <div style="margin-top:5px;display:flex;gap:6px;flex-wrap:wrap">${(x.pdfs || []).map(p => `<a class="vu-btn" style="text-decoration:none" href="/api/stitky-pdf/${encodeURIComponent(p.file)}" target="_blank">📄 PDF ${esc(String(p.lang).toUpperCase())}</a>`
+          + (x.size === '70x50' ? ` <button type="button" class="vu-btn go" data-arch="${esc(p.file)}">🖨 Arch 3669 (Ricoh)</button>` : '')).join('')}</div></div>`).join('');
+    box.onclick = async e => {
+      const b = e.target.closest('[data-arch]'); if (!b) return;
+      const ks = prompt('Kolik štítků vytisknout na arch Avery 3669 (15 na arch)?', t.ks || 15); if (!ks) return;
+      const start = prompt('Od kterého štítku na archu začít? (1 = nový arch)', '1'); if (!start) return;
+      b.disabled = true;
+      try { const r = await fetch('/api/sklad/archiv/arch', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file: b.dataset.arch, arch: '3669', kusu: +ks, start: +start }) });
+        const j = await r.json().catch(() => ({})); if (!r.ok || j.chyba) throw new Error(j.chyba || 'chyba ' + r.status);
+        b.textContent = `✅ ${j.kusu} ks → ${j.tiskarna || 'Ricoh'}`; }
+      catch (e2) { b.disabled = false; err.hidden = false; err.textContent = e2.message; }
+    };
   }
   // camera -> worker card code (jsQR self-hosted, same as the píchačka); resolves the code or null
   function scan() {
@@ -312,8 +370,27 @@
   async function refresh() {
     try { S.data = await api(API + '?zdroj=' + encodeURIComponent(S.zdroj)); } catch (e) { }
     if (S.onChange) S.onChange();
-    drawMoje();
+    drawMoje(); extraNacti();
   }
+  // every task this page knows (main list, mine, free, watched extra sources)
+  const vse = () => [...(S.moje || []), ...(S.volne || []), ...(S.data ? S.data.ukoly : []), ...Object.values(S.extra).flatMap(x => x.list)];
+  // a second kind of tasks on the same page (polotovary in objednavky/vyroba windows) without replacing the page's own list
+  async function extraNacti(only) {
+    for (const [z, x] of Object.entries(S.extra)) {
+      if (only && z !== only) continue;
+      try { x.list = (await api(API + '?zdroj=' + encodeURIComponent(z))).ukoly || []; } catch (e) { continue; }
+      if (x.cb) x.cb(x.list);
+    }
+  }
+  async function sledovat(zdroj, cb) {
+    if (!S.data) await load(zdroj);
+    if (!on()) return [];
+    S.extra[zdroj] = { list: [], cb };
+    await extraNacti(zdroj);
+    return S.extra[zdroj].list;
+  }
+  // chips + my buttons for a list of tasks (polotovary, other work)
+  const chips = l => l.map(t => chip(t) + (t.moje && OPEN(t.stav) ? ovl(t) : stBtn(t)) + kontrola(t) + predat(t)).join(' ');
 
   // ✅ Hotovo of my task: confirm the pieces actually done
   function hotovo(t, potvrdit) {
@@ -332,12 +409,15 @@
     ov.querySelector('.zp').onclick = () => ov.remove();
     ov.querySelector('.ok').onclick = async () => {
       const z = ov.querySelector('input[name="zb"]:checked');
-      try { await api(`${API}/${t.id}`, { akce: potvrdit ? 'potvrdit' : 'hotovo', ks: +i.value, zbytek: z && !zb.hidden ? z.value : '' }); ov.remove(); await refresh(); }
+      try { const j = await api(`${API}/${t.id}`, { akce: potvrdit ? 'potvrdit' : 'hotovo', ks: +i.value, zbytek: z && !zb.hidden ? z.value : '' }); ov.remove(); await refresh();
+        if (j && j.sklad) alert(j.sklad); }
       catch (e) { const er = ov.querySelector('.err'); er.hidden = false; er.textContent = e.message; }
     };
   }
   async function act(id, a) {
-    const t = (S.moje || []).concat(S.data ? S.data.ukoly : []).find(x => x.id === id); if (!t) return;
+    const t = vse().find(x => x.id === id); if (!t) return;
+    if (a === 'vzit') return ov0(t);
+    if (a === 'stitky') return stitkyDlg(t);
     if (a === 'hotovo') return hotovo(t);
     if (a === 'potvrdit') return hotovo(t, true);
     if (a === 'predat') return predatDlg(t);
@@ -349,13 +429,13 @@
   async function drawMoje() {
     if (!on()) return;
     let j; try { j = await api(API + '?moje=1'); } catch (e) { return; }
-    S.moje = j.ukoly;
+    S.moje = j.ukoly; S.volne = j.volne || []; S.pich = j.pichnuty_chyba || '';
     const live = j.ukoly.filter(t => OPEN(t.stav)), run = live.find(t => t.stav === 'bezi');
     if (!fab) { fab = document.createElement('button'); fab.className = 'vu-fab'; fab.type = 'button'; document.body.appendChild(fab);
       fab.onclick = () => { if (panel) { panel.remove(); panel = null; } else { panel = document.createElement('div'); panel.className = 'vu-moje'; document.body.appendChild(panel); fillPanel(); } }; }
     fab.classList.toggle('bezi', !!run);
     const kk = S.data.muze_zadat ? S.data.ukoly.filter(t => t.stav === 'ke_kontrole').length : 0;
-    fab.innerHTML = `📋 Moje úkoly${live.length ? `<b>${live.length}</b>` : ''}${run ? ` · ▶ ${fmtMin(run.minuty)}` : ''}${kk ? ` · 🔎 ${kk}` : ''}`;
+    fab.innerHTML = `📋 Moje úkoly${live.length ? `<b>${live.length}</b>` : ''}${run ? ` · ▶ ${fmtMin(run.minuty)}` : ''}${kk ? ` · 🔎 ${kk}` : ''}${S.volne.length ? ` · 🙋 ${S.volne.length} volné` : ''}`;
     if (panel) fillPanel();
   }
   async function fillPanel() {
@@ -366,6 +446,11 @@
         <div class="s">${t.stav === 'bezi' ? '▶ běží' : t.stav === 'pauza' ? '⏸ pauza' : t.stav === 'ke_kontrole' ? '🔎 hotovo, čeká na potvrzení vedoucího' : '⏳ nezačato'}${t.minuty ? ' · ' + fmtMin(t.minuty) + ' h' : ''}</div>
         <div style="margin-top:5px">${ovl(t)}</div></div>`).join('')
       : '<div class="s" style="margin-bottom:8px">Teď nemáš žádný úkol. Vezmi si položku tlačítkem 🙋 Beru si.</div>')
+      + ((S.volne || []).length ? `<div class="s" style="margin:8px 0 4px;font-weight:700">🙋 Volné úkoly (${S.volne.length}) — vezmi si, čas běží od převzetí</div>`
+        + (S.pich ? `<div class="s" style="color:#9b1c1c;margin-bottom:4px">${esc(S.pich)}</div>` : '')
+        + S.volne.map(t => `<div class="u zadano"><div style="display:flex;justify-content:space-between;gap:6px"><b>${esc(t.ukon)} · ${esc(t.produkt || t.text)}</b><b style="white-space:nowrap">${t.ks} ks</b></div>
+          <div class="s">${[t.text && t.text !== t.produkt ? t.text : '', 'zadal(a) ' + (t.zadal || '').split(' ')[0]].filter(Boolean).map(esc).join(' · ')}</div>
+          <div style="margin-top:5px"><button type="button" class="vu-btn go" data-vu-act="vzit" data-id="${t.id}">🙋 Beru si</button></div></div>`).join('') : '')
       + (done.length ? `<div class="s" style="margin:6px 0 2px;font-weight:700">Hotovo za týden</div><table>${done.slice(0, 15).map(t => `<tr><td>✅ ${esc(t.ukon)} · ${esc(t.produkt)}</td><td>${t.ks_hotovo} ks</td><td>${fmtMin(t.minuty)}</td><td>${t.ks_h ? num(t.ks_h) + ' ks/h' : ''}</td></tr>`).join('')}</table>` : '')
       + (S.data.muze_zadat && S.data.ukoly.some(t => t.stav === 'ke_kontrole') ? `<div class="s" style="margin:10px 0 4px;font-weight:700">🔎 Ke kontrole (${S.data.ukoly.filter(t => t.stav === 'ke_kontrole').length})</div>`
         + S.data.ukoly.filter(t => t.stav === 'ke_kontrole').map(t => `<div class="u"><b>${esc(t.osoba)}</b> · ${esc(t.ukon)} · ${esc(t.produkt)} · ${t.ks_hotovo} ks · ${fmtMin(t.minuty)} h<div class="s">${esc(t.firma || '')}</div><div style="margin-top:5px">${kontrola(t)}</div></div>`).join('') : '')
@@ -390,5 +475,11 @@
     else detail(n.dataset.vu);
   }, true);
 
-  window.NWUkoly = { load, on, byRef, refDone, html, meta, refresh, fmtMin, num, scan };
+  // 🙋 take the item right from a blocked tick (objednavky.html: no tick without a task, Jan 2026-12-07)
+  const beru = ref => { const o = meta[ref]; if (o) claim({ ...o, zbyva: o.zbyva || o.ks }); };
+  const zadat = o => on() && S.data.muze_zadat ? assign(o) : alert('Úkoly zadává Honza nebo vedoucí.');
+  const muzeZadat = () => on() && !!S.data.muze_zadat;
+  const lide = () => (S.data && S.data.lide) || [];
+  const vytvor = async o => { const j = await api(API, o); await refresh(); return j; };
+  window.NWUkoly = { load, on, byRef, refDone, html, meta, refresh, fmtMin, num, scan, beru, zadat, muzeZadat, sledovat, chips, OPEN, lide, vytvor, esc };
 })();

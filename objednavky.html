@@ -387,6 +387,11 @@ body.nh-trzby .nh-trz { display: flex !important; }
 #nh-bedna .nb-r button { border: 0; background: #f3c4c4; color: #7f1d1d; border-radius: 6px; cursor: pointer; padding: 1px 7px; }
 #nb-go { border: 0; background: #2d5a1b; color: #fff; border-radius: 10px; padding: 9px 14px; font: 800 14px 'Exo 2', sans-serif; cursor: pointer; }
 #nb-clr { border: 0; background: #f1e6da; border-radius: 10px; padding: 9px 10px; cursor: pointer; }
+.obal-badge{white-space:normal!important;max-width:100%;background:#f1e6da!important;color:#5c381f!important;border:1px solid #c8976a!important;cursor:help}
+.ing-src-obal{display:block;width:fit-content;max-width:100%;font-size:11px;color:#83502e;background:#f1e6da;border-radius:6px;padding:0 6px;margin-top:2px}
+.obal-nej.ing-src-obal,.obal-q{color:#b91c1c;font-weight:700}.obal-badge.obal-nej{border-color:#da1668!important}
+.product-row[hidden],.variant-card[hidden],.group-block[hidden],.parent-section[hidden],.prod-subgroup[hidden],.druh-hdr[hidden]{display:none!important}
+.dk-foto{display:inline-block;align-self:center}.dk-foto img{width:84px;height:84px;object-fit:cover;border-radius:10px;border:1.5px solid #e6d6c4;display:block;cursor:zoom-in;background:#f1e6da}
 </style>
 </head>
 <body>
@@ -894,6 +899,7 @@ function skladBadges(shopKey) {
     predatBadge(row, code, qty);
     stitekBadge(row, code, qty);
     polotovarBadge(row, code);
+    obalBadge(row, code);
     // a bag of a gift (component „89“ = Mandle uzené 50 g) is not finished stock — only 📤 do dárkovny (Jan 2026-11-29)
     const darky = new Set(SKLAD_HOT._darky || []), base = code.replace(/^SKX/, '');
     if (row.querySelector('.gift-badge') && !darky.has(code) && !darky.has(base) && !darky.has(base.split('/')[0])) return;
@@ -1094,6 +1100,67 @@ async function skPost(url, body) {
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.chyba || r.status); return j;
 }
 // 🧪 hint for whoever makes it: the mix is already mixed (bucket) / the bags are already filled (crate) — Jan 2026-12-07
+/* 📦 what this row is filled into (Jan 2026-12-07 „ukázat, do jakého obalu se má druh plnit“): doypack / celofán / kelímek…
+   one batched request per render (/api/sklad/obaly_radku), cached; a gift bag going into gifts with different packaging
+   shows the packaging at each gift (Výroba: rows under it) and the variants in the chip */
+const OBALY_R = {}, OBALY_Q = new Map();
+let OBALY_T = 0;
+function obalBadge(row, code) {
+  if (row.querySelector('.obal-badge')) return;
+  const base = code.replace(/^SKX/i, '').split('/')[0];
+  const nm = (row.querySelector('.prod-name') || row).firstChild.textContent.trim();
+  const darky = new Set(SKLAD_HOT._darky || []);
+  if (darky.has(code) || darky.has(base) || /^\d+X\d\dX/.test(base)) return;            // a gift itself — packaging = the gift
+  const bag = !!row.querySelector('.gift-badge');
+  let key = code;
+  if (bag) {
+    const gm = nm.match(/(\d+)\s*g\b/i), kg = nm.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
+    const gram = kg ? Math.round(parseFloat(kg[1].replace(',', '.')) * 1000) : gm ? +gm[1] : 0;
+    if (!gram) return;
+    key = base + '/' + gram;
+  } else if (!code.includes('/')) return;
+  const k = (bag ? 'S|' : 'K|') + key;
+  if (OBALY_R[k]) return obalKresli(row, OBALY_R[k]);
+  if (!OBALY_Q.has(k)) OBALY_Q.set(k, []);
+  OBALY_Q.get(k).push(row);
+  clearTimeout(OBALY_T); OBALY_T = setTimeout(obalyNacti, 60);
+}
+function obalyNacti() {
+  const Q = new Map(OBALY_Q); OBALY_Q.clear();
+  const keys = [...Q.keys()], sacky = keys.filter(k => k[0] === 'S').map(k => k.slice(2)), kody = keys.filter(k => k[0] === 'K').map(k => k.slice(2));
+  fetch('/api/sklad/obaly_radku', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({sacky, kody})})
+    .then(r => r.ok ? r.json() : {}).then(d => {
+      for (const [k, rows] of Q) { OBALY_R[k] = ((k[0] === 'S' ? d.sacky : d.kody) || {})[k.slice(2)] || []; rows.forEach(r => r.isConnected && obalKresli(r, OBALY_R[k])); }
+    }).catch(() => {});
+}
+function obalKresli(row, V) {
+  if (!V || !V.length || row.querySelector('.obal-badge')) return;
+  const txt = v => v.nejasne ? '❓ obal neurčen' : v.obaly.map(o => (o.ks > 1 ? o.ks + '× ' : '') + o.nazev).join(' + ');
+  // the gifts this row is made for now (Výroba lists them under the row with pieces) → pieces per packaging
+  const G = [...row.querySelectorAll('.ing-src-row')].map(r => ({r, c: (r.querySelector('.ing-src-code') || {}).dataset?.nvk,
+    q: parseInt((r.querySelector('.ing-src-qty') || {}).textContent) || 0})).filter(x => x.c);
+  const U = G.length ? V.filter(v => v.darky.some(g => G.some(x => x.c === g))) : V;
+  const b = document.createElement('span');
+  b.onclick = e => e.stopPropagation();
+  if (!U.length) {                       // the gifts of this row are not in the data at all → say so, never borrow another one
+    b.className = 'sklad-badge obal-badge obal-nej'; b.textContent = '📦 ❓ obal neurčen'; b.title = 'Dárky tohoto řádku nemají v datech obal sáčku — doplnit (obaly_sacky.csv)';
+  } else {
+    const ks = v => G.filter(x => v.darky.includes(x.c)).reduce((a, x) => a + x.q, 0);
+    const dily = U.map(v => ({v, q: ks(v)})).sort((a, b) => b.q - a.q);
+    b.className = 'sklad-badge obal-badge' + (U.some(v => v.nejasne) ? ' obal-nej' : '');
+    b.innerHTML = '📦 ' + dily.map(({v, q}) => `${U.length > 1 && q ? '<b>' + q + '×</b> ' : ''}${v.nejasne ? '<span class="obal-q">❓ obal neurčen</span>' : txt(v)}`).join(' · ');
+    b.title = 'Do čeho se tenhle sáček plní (přesně podle dárku):\n' + dily.map(({v, q}) => `• ${q ? q + '× ' : ''}${txt(v)} — ${v.darky.slice(0, 12).join(', ')}${v.darky.length > 12 ? '…' : ''}`).join('\n')
+      + (U.some(v => v.nejasne) ? '\n❓ = z dat nejde určit, do čeho přesně tenhle sáček v dárku patří — doplnit, nic se nehádá' : '');
+  }
+  (row.querySelector('.prod-name') || row).appendChild(b);
+  G.forEach(({r, c}) => {                                     // packaging at each gift row
+    const v = V.find(x => x.darky.includes(c));
+    if (r.querySelector('.ing-src-obal')) return;
+    const o = document.createElement('span'); o.className = 'ing-src-obal' + (!v || v.nejasne ? ' obal-nej' : '');
+    o.textContent = '📦 ' + (v ? txt(v) : '❓ obal neurčen');
+    r.querySelector('.ing-src-name').appendChild(o);
+  });
+}
 function polotovarBadge(row, code) {
   if (!window.NWPolotovary || !NWPolotovary.on || row.querySelector('.pt-badge')) return;
   const P = SKLAD_HOT._polotovary || {smesi: {}, sacky: {}}, base = code.replace(/^SKX/i, '').split('/')[0];
@@ -1209,7 +1276,8 @@ async function renderDarkovna() {
       const barva = hot ? '#a7e3bb' : ok ? '#6fa044' : cast ? '#f7ab31' : '#d9c9b8';
       return `<div class="dk-card" data-t="${h((x.kod + ' ' + x.nazev + ' ' + x.obal).toLowerCase())}" style="border:2px solid ${barva};border-radius:12px;padding:10px 14px;margin-bottom:10px;background:${hot ? '#f6fbf3' : '#fff'}">
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline">
-          <b style="font-size:17px">${h(x.nazev)}</b><span class="prod-code-inline">${h(x.kod)}</span>
+          <span class="dk-foto" data-dkf="${h(x.kod)}" data-nvk="${h(x.kod)}" title="Jak dárek vypadá na e-shopu — klikni pro větší náhled"></span>
+          <b style="font-size:17px">${h(x.nazev)}</b><span class="prod-code-inline" data-nvk="${h(x.kod)}" title="Náhled dárku z e-shopu">${h(x.kod)}</span>
           ${!hot && x.dni >= 2 ? `<span class="nh-old" title="Nejstarší objednávka z ${fmtDate(x.od)}">⏰ čeká ${x.dni} ${x.dni < 5 ? 'dny' : 'dní'}</span>`
             : !hot && x.od ? `<span class="dk-od">od ${x.dni ? 'včera' : 'dnes'}</span>` : ''}
           <span style="flex:1"></span>
@@ -1227,7 +1295,7 @@ async function renderDarkovna() {
           const kdoDela = dkKdoDela(c, x), kdoPred = Object.entries(c.kdo || {}).map(([k, v]) => `${h(k.split(' ')[0])} ${v}`).join(', ');
           const ok = x.rollup ? c.predano > 0 : c.predano >= c.na_kus * Math.max(x.zbyva, 1);
           return `<tr style="border-bottom:1px solid #efe5da"><td style="padding:4px 6px;width:24px">${ok ? '✅' : c.predano > 0 ? '🟡' : '⏳'}</td>
-            <td style="padding:4px 6px"><b>${h(c.nazev)}</b> ${c.g} g <span class="prod-code-inline">${h(c.key)}</span>
+            <td style="padding:4px 6px"><b>${h(c.nazev)}</b> ${c.g} g <span class="prod-code-inline" data-nvk="${h(String(c.key).split('/')[0])}" title="Náhled produktu">${h(c.key)}</span>
 </td>
             <td style="padding:4px 6px;white-space:nowrap">${x.rollup ? `<span style="font-size:15px">zákazníci zvolili <b style="font-size:17px;color:#da1668">${c.objednano || 0}</b></span><br>` : ''}v dárkovně <b>${c.predano}</b>${x.rollup ? '' : ' / potřeba ' + c.na_kus * x.zbyva}${c.ceka ? `<br><span style="color:#b45309;font-size:12px">📤 ${c.ceka} čeká na převzetí</span>` : ''}</td>
             <td style="padding:4px 6px;color:#5c381f">${kdoDela || '<span style="color:#a07850">nikdo nedělá</span>'}${kdoPred ? `<br><span style="font-size:12px;color:#a07850">předali: ${kdoPred}</span>` : ''}</td></tr>`; }).join('')}</table>
@@ -1240,6 +1308,7 @@ async function renderDarkovna() {
           <span style="font-size:12.5px;color:#8a6a4a">🏷 po Hotovo vyjede <b>jeden štítek na krabici</b> — šarže + nejkratší trvanlivost z obsahu</span></div>`}
       </div>`; }).join('') || '<div class="state-msg">Žádné dárky v tomto dni.</div>'}
   </div>`;
+  dkFotky(box);
   box.querySelector('#dk-q').oninput = e => { const q = e.target.value.trim().toLowerCase(); box.querySelectorAll('.dk-card').forEach(c => c.hidden = q && !c.dataset.t.includes(q)); };
   box.querySelectorAll('[data-dk]').forEach(b => b.onclick = () => dkHotovo(D[b.dataset.dk]));
   box.querySelectorAll('[data-sklad]').forEach(b => b.onclick = () => dkNaSklad(D[b.dataset.sklad], b));
@@ -1253,6 +1322,16 @@ async function renderDarkovna() {
   box.querySelector('#dk-hot').onclick = () => { DK_HOTOVE = !DK_HOTOVE; renderDarkovna(); };
 
   bednaBar();
+}
+// 🖼 photo of the gift from the e-shop on every dárkovna card (Jan 2026-12-07); click = quick look (rozklad-novy.js)
+const DK_FOTO = new Map();
+function dkFotky(box) {
+  box.querySelectorAll('[data-dkf]').forEach(el => {
+    const kod = el.dataset.dkf;
+    if (!DK_FOTO.has(kod)) DK_FOTO.set(kod, fetch('/api/sklad/produkt_nahled?kod=' + encodeURIComponent(kod), {credentials: 'same-origin'})
+      .then(r => r.ok ? r.json() : null).then(j => j && j.eshop ? ((j.eshop.cz || {}).foto || (j.eshop.sk || {}).foto || '') : '').catch(() => ''));
+    DK_FOTO.get(kod).then(src => { if (src && el.isConnected) { const i = new Image(); i.src = src; i.alt = ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer'; el.replaceChildren(i); } else if (!src) el.remove(); });
+  });
 }
 function dkKdoDela(c, x) {   // who works on this bag right now (production tasks „🙋 Beru si“ on the balírna rows, vukoly.js)
   if (!window.NWUkoly || !NWUkoly.on()) return '';
@@ -1475,6 +1554,16 @@ async function untickPortions(P) {
   for (const p of P) if (TICKS[tk(p.den, p.key)]) await rozPost({den: p.den, kod: p.key, hotovo: false});
   return true;
 }
+/* 🔒 no tick without a task (Jan 2026-12-07 „člověk by neměl mít možnost to odkliknout dřív, než si to někdo vezme jako úkol“):
+   once tasks are switched on (NWUkoly.on — now Jan, after 🚀 everyone), a row can be ticked only when someone has it as a task
+   (🙋 Beru si / 👤 Zadat úkol). Otherwise the tick is refused and „Beru si“ is offered right away. */
+function maUkol(row) {
+  if (!window.NWUkoly || !NWUkoly.on() || !row.dataset.vref) return true;
+  const ref = vuRef(row.dataset.shop || 'cz', row.dataset.vref);
+  if (NWUkoly.byRef(ref, TODAY).length) return true;
+  if (confirm('🔒 Tohle ještě nikdo nemá jako úkol — nejdřív si to vezmi (🙋 Beru si), pak to půjde odškrtnout.\n\nVzít si to teď?')) NWUkoly.beru(ref);
+  return false;
+}
 async function toggleDone(code, row) {
   if (!row || row.nodeType !== 1) row = document.querySelector(`.product-row[data-code="${CSS.escape(code)}"]`);
   if (!row) return;
@@ -1484,6 +1573,7 @@ async function toggleDone(code, row) {
   try {
     const on = zbyvaKs(P) > 0;
     if (!ROZ_ON) { P.forEach(p => { if (on) TICKS[tk(p.den, p.key)] = {ks: p.ks, kdo: 'já', cas: ''}; else delete TICKS[tk(p.den, p.key)]; }); applyDoneState(); return; }
+    if (on && !maUkol(row)) return;
     if (on) {
       const jiz = hotovoKs(P), {W, jine} = await tickPortions(P);
       await syncDone();
@@ -1552,7 +1642,11 @@ function cizi(row) {
 function celaKarta(btn) {
   const rows = [...btn.closest('.variant-card').querySelectorAll('.product-row[data-code]')].filter(r => !r.hidden);
   const vse = rows.every(r => r.classList.contains('done'));
-  (async () => { for (const r of rows) if (vse || !r.classList.contains('done')) await celaRadek(r, !vse); })();
+  // 🔒 rows nobody has as a task are skipped (Jan 2026-12-07)
+  const bez = vse ? [] : rows.filter(r => !r.classList.contains('done') && window.NWUkoly && NWUkoly.on() && r.dataset.vref
+    && !NWUkoly.byRef(vuRef(r.dataset.shop || 'cz', r.dataset.vref), TODAY).length);
+  if (bez.length && !confirm(`🔒 ${bez.length} z ${rows.length} řádků ještě nikdo nemá jako úkol — ty se neodškrtnou (nejdřív 🙋 Beru si).\n\nOdškrtnout zbytek?`)) return;
+  (async () => { for (const r of rows) if ((vse || !r.classList.contains('done')) && !bez.includes(r)) await celaRadek(r, !vse); })();
 }
 // one row of „✓ Celá“: tick without the window; production / bag lot only for the pieces this tap newly ticked
 async function celaRadek(row, on) {
@@ -2129,6 +2223,12 @@ function buildHeader() {
 }
 
 /* ── Search ──────────────────────────────────────────────── */
+/* search text of a row (Jan 2026-12-07 „4707 / 89/ nenašlo“): name + code + exact code (data-code) + the gifts the bag is for
+   (codes + names under the row), so a gift code finds the rows that make its bags */
+function rowSearchText(row, nameEl, codeEl) {
+  const src = row.querySelector('.ing-src-list');
+  return [nameEl ? nameEl.textContent : '', codeEl ? codeEl.textContent : '', row.dataset.code || '', src ? src.textContent : ''].join(' ');
+}
 function applySearch(raw) {
   const q       = raw.trim().toLowerCase();
   const clearBtn = document.getElementById('search-clear');
@@ -2141,7 +2241,7 @@ function applySearch(raw) {
   activeTab.querySelectorAll('.prod-name, .prod-code, .prod-code-inline, .variant-title, .group-sub-title').forEach(el => unmark(el));
 
   if (!q) {
-    activeTab.querySelectorAll('.variant-card, .group-block, .parent-section, .product-row')
+    activeTab.querySelectorAll('.variant-card, .group-block, .parent-section, .product-row, .prod-subgroup, .druh-hdr')
       .forEach(el => el.hidden = false);
     countEl.textContent = ''; countEl.className = 'search-count';
     return;
@@ -2166,7 +2266,7 @@ function applySearch(raw) {
         card.querySelectorAll('.product-row').forEach(row => {
           const nameEl = row.querySelector('.prod-name');
           const codeEl = row.querySelector('.prod-code') || row.querySelector('.prod-code-inline');
-          const rowText = (nameEl ? nameEl.textContent : '') + ' ' + (codeEl ? codeEl.textContent : '');
+          const rowText = rowSearchText(row, nameEl, codeEl);
           const show   = varMatch || rowText.toLowerCase().includes(q);
           row.hidden = !show; totalRows++;
           if (show) { visibleRows++; cardVis = true; }
@@ -2194,10 +2294,16 @@ function applySearch(raw) {
     section.querySelectorAll('.process-block .product-row').forEach(row => {
       const nameEl = row.querySelector('.prod-name');
       const codeEl = row.querySelector('.prod-code') || row.querySelector('.prod-code-inline');
-      const rowText = (nameEl ? nameEl.textContent : '') + ' ' + (codeEl ? codeEl.textContent : '');
+      const rowText = rowSearchText(row, nameEl, codeEl);
       const show   = parentMatch || rowText.toLowerCase().includes(q);
       row.hidden = !show; totalRows++;
       if (show) { visibleRows++; sectionVis = true; }
+    });
+    section.querySelectorAll('.prod-subgroup').forEach(sg => { sg.hidden = !sg.querySelector('.product-row:not([hidden])'); });
+    section.querySelectorAll('.druh-hdr').forEach(h => {           // kind heading: only when one of its rows is shown
+      let n = h.nextElementSibling, vid = false;
+      while (n && !n.classList.contains('druh-hdr')) { if (n.classList.contains('product-row') && !n.hidden) { vid = true; break; } n = n.nextElementSibling; }
+      h.hidden = !vid;
     });
     section.hidden = !sectionVis;
   });
