@@ -190,21 +190,35 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
     title('🎥 Návod'); wait();
     if (!PL) await prep();
     let n; try { n = await api('navod/' + encodeURIComponent(kod)); } catch (e) { return err(e); }
+    // gift: standard procedure from our data (postupy_darku.py) — default until a leader writes the guide with photos
+    const pinfo = n.postup ? `<div class="s">⏱ ${n.postup.ks_h ? String(n.postup.ks_h).replace('.', ',') + ' ks/h' : '—'}${n.postup.ks_h_zdroj ? ' (' + esc(n.postup.ks_h_zdroj) + ')' : ''}`
+      + (n.postup.mereni ? ` · 📏 naměřeno ${String(n.postup.mereni.ks_h).replace('.', ',')} ks/h` : '') + `</div>`
+      + (n.postup.overit || []).map(o => `<div class="s" style="color:#da1668">⚠️ OVĚŘIT: ${esc(o)}</div>`).join('') : '';
+    const plink = n.postup ? `<button class="big b-l" onclick="open('postupy-darku.html?kod=${encodeURIComponent(kod)}','_blank')">📋 Všechny postupy dárků</button>` : '';
+    if (n.novy && n.vychozi && n.vychozi.length) {
+      box().innerHTML = css + extra + `<div class="card"><div class="h">${esc(n.nazev || kod)}</div><div class="s">${esc(kod)} · 📋 standardní postup z dat (bez fotek)</div>${pinfo}
+        ${n.vychozi.map((k, i) => `<div class="krok"><div class="c">${i + 1}</div><div style="flex:1;font-size:17px">${esc(k.text)}</div></div>`).join('')}</div>
+        ${PL && PL.navody_upravuje ? `<div class="row2"><button class="big b-h" onclick="go('navod-upravit/${encodeURIComponent(kod)}')">✏️ Doplnit fotky / upravit</button><button class="big b-l" id="nv-qr">🖨 QR na stůl</button></div>` : ''}${plink}`;
+      if ($('#nv-qr')) $('#nv-qr').onclick = () => open('navod-qr.html?kod=' + encodeURIComponent(kod));
+      return;
+    }
     if (n.novy) {
       box().innerHTML = css + `<div class="card"><div class="h">${esc(n.nazev || kod)}</div><div class="s">K tomuhle zatím návod není.</div></div>`
         + (PL && PL.navody_upravuje ? `<button class="big b-h" onclick="go('navod-upravit/${encodeURIComponent(kod)}')">✏️ Napsat návod</button>` : '<div class="s" style="margin:8px">Zeptej se vedoucí.</div>');
       return;
     }
-    box().innerHTML = css + extra + `<div class="card"><div class="h">${esc(n.nazev)}</div><div class="s">${esc(n.kod)} · upravil(a) ${esc(n.autor)} ${fmtD(n.upraveno)}</div>
+    box().innerHTML = css + extra + `<div class="card"><div class="h">${esc(n.nazev)}</div><div class="s">${esc(n.kod)} · upravil(a) ${esc(n.autor)} ${fmtD(n.upraveno)}</div>${pinfo}
+      ${n.zmena ? '<div class="s" style="color:#da1668;font-weight:700">🔄 Složení dárku se od uložení návodu změnilo — zkontroluj kroky (vedoucí: ✏️ Upravit).</div>' : ''}
       ${n.kroky.map((k, i) => `<div class="krok"><div class="c">${i + 1}</div><div style="flex:1">${k.text ? `<div style="font-size:17px;margin-bottom:6px">${esc(k.text)}</div>` : ''}${k.foto ? `<img src="/api/appka/foto/${esc(k.foto)}" style="width:100%;border-radius:12px">` : ''}</div></div>`).join('')}</div>
-      ${PL && PL.navody_upravuje ? `<div class="row2"><button class="big b-l" onclick="go('navod-upravit/${encodeURIComponent(n.kod)}')">✏️ Upravit</button><button class="big b-l" id="nv-qr">🖨 QR na stůl</button></div>` : ''}`;
+      ${PL && PL.navody_upravuje ? `<div class="row2"><button class="big b-l" onclick="go('navod-upravit/${encodeURIComponent(n.kod)}')">✏️ Upravit</button><button class="big b-l" id="nv-qr">🖨 QR na stůl</button></div>` : ''}${plink}`;
     if ($('#nv-qr')) $('#nv-qr').onclick = () => open('navod-qr.html?kod=' + encodeURIComponent(n.kod));
   }
   async function drawNavodUpravit(kod) {
     kod = decodeURIComponent(kod || ''); if (!kod) return go('navody');   // no code -> list of guides, not a 400
     title('✏️ Návod'); wait();
     let n; try { n = await api('navod/' + encodeURIComponent(kod)); } catch (e) { return err(e); }
-    const K = n.kroky.length ? n.kroky.map(k => ({...k})) : [{text: '', foto: ''}];
+    // a gift without a guide starts from its standard procedure (postupy_darku.py) — the leader adds photos / fixes OVĚŘIT
+    const K = n.kroky.length ? n.kroky.map(k => ({...k})) : (n.vychozi && n.vychozi.length ? n.vychozi.map(k => ({...k})) : [{text: '', foto: ''}]);
     const draw = () => {
       box().innerHTML = css + extra + `<div class="card"><div class="lab">Název</div><input class="num" id="ne-n" value="${esc(n.nazev || '')}" style="font-size:17px"><div class="s">kód ${esc(kod)}</div>
         ${K.map((k, i) => `<div class="krok"><div class="c">${i + 1}</div><div style="flex:1"><textarea data-i="${i}" rows="2" placeholder="Co udělat (krátce)">${esc(k.text)}</textarea>

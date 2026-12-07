@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<title>Pročistit dárky</title>
+<script>
+  // server-only page (decisions + Shoptet actions live on the server) — the GitHub copy forwards to the tools server 1:1
+  if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+:root{--bg:#fdf8f4;--card:#fff;--soft:#f1e6da;--line:#e2d5c8;--brown:#83502e;--dark:#5c381f;--text:#2a1509;--muted:#8c6045;
+  --pink:#da1668;--amber:#f7ab31;--leaf:#6fa044;--ok:#4a7c2f;--shadow:0 2px 12px rgba(83,50,46,.10);color-scheme:light}
+body{background:var(--bg);color:var(--text);font:15px/1.45 'Source Sans 3',Arial,sans-serif;padding:0 max(14px,env(safe-area-inset-right)) 90px max(14px,env(safe-area-inset-left))}
+header{max-width:1100px;margin:0 auto;padding:18px 0 8px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+h1{font:800 26px 'Exo 2',Arial;color:var(--dark)}
+.count{background:var(--pink);color:#fff;border-radius:20px;padding:2px 12px;font:700 15px 'Exo 2'}
+.sub{color:var(--muted);font-size:14px;flex-basis:100%}
+main{max-width:1100px;margin:0 auto}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:8px 0 14px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:10px 12px}
+.tile b{display:block;font:800 24px 'Exo 2';color:var(--dark)}
+.tile span{color:var(--muted);font-size:13px}
+.tile.k b{color:#2d5a1b}.tile.o b{color:#8a5a00}.tile.v b{color:var(--pink)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1.5px solid var(--line);background:var(--card);border-radius:20px;padding:5px 12px;font:600 13.5px 'Source Sans 3';color:var(--dark);cursor:pointer}
+.chip.on{background:var(--dark);border-color:var(--dark);color:#fff}
+.chip b{margin-left:4px}
+input.q{flex:1;min-width:180px;border:1.5px solid var(--line);border-radius:10px;padding:7px 10px;font:14px 'Source Sans 3';color:var(--text);background:#fff}
+button.a{border:0;border-radius:10px;padding:7px 12px;font:700 13.5px 'Source Sans 3';cursor:pointer;background:var(--soft);color:var(--dark)}
+button.a.main{background:var(--ok);color:#fff}
+button.a.warn{background:var(--pink);color:#fff}
+button.a:disabled{opacity:.5;cursor:default}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);margin-bottom:10px;overflow:hidden}
+.gh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--soft);padding:8px 12px;border-bottom:1px solid var(--line)}
+.gh b{font:700 15px 'Exo 2';color:var(--dark);flex:1;min-width:200px}
+.gh span{color:var(--muted);font-size:13px}
+.row{display:grid;grid-template-columns:minmax(220px,1.4fr) minmax(220px,1.6fr) auto;gap:10px;padding:10px 12px;border-top:1px dashed #eadccd;align-items:start}
+.row:first-of-type{border-top:0}
+.row>*{min-width:0}
+html,body{overflow-x:hidden}
+.row .nm b{display:block;font-weight:700;word-break:break-word}
+.row .nm code{font:12.5px ui-monospace,Menlo,monospace;color:var(--brown)}
+.meta{color:var(--muted);font-size:12.5px;margin-top:2px}
+.tag{display:inline-block;border-radius:8px;padding:1px 7px;font-size:12px;font-weight:700;margin:2px 4px 0 0;background:#f4ece3;color:var(--dark)}
+.tag.off{background:#fde7ef;color:var(--pink)}.tag.on{background:#eaf3e2;color:var(--ok)}
+.rec{font-size:13.5px}
+.rec .r{display:inline-block;border-radius:8px;padding:1px 8px;font-weight:700;font-size:12.5px;margin-bottom:3px}
+.r.nechat{background:#eaf3e2;color:#2d5a1b}.r.objednavka{background:#fff4dd;color:#8a5a00}.r.vypnout{background:#fde7ef;color:var(--pink)}
+.dec{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.dec button{border:1.5px solid var(--line);background:#fff;border-radius:9px;padding:5px 9px;font:700 13px 'Source Sans 3';cursor:pointer;color:var(--dark);white-space:nowrap}
+.dec button.on.nechat{background:#4a7c2f;border-color:#4a7c2f;color:#fff}
+.dec button.on.objednavka{background:#b8860b;border-color:#b8860b;color:#fff}
+.dec button.on.vypnout{background:var(--pink);border-color:var(--pink);color:#fff}
+.done{font-size:12.5px;color:var(--ok);font-weight:700;margin-top:4px;text-align:right}
+.done a{color:var(--brown);cursor:pointer;margin-left:6px;font-weight:600}
+.empty{text-align:center;color:var(--muted);padding:40px 10px;font-size:16px}
+.dock{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:2px solid var(--soft);box-shadow:0 -2px 12px rgba(83,50,46,.12);
+  padding:10px max(14px,env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.dock .in{max-width:1100px;margin:0 auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dock .in span{flex:1;min-width:200px;font-size:14px;color:var(--dark)}
+.modal{position:fixed;inset:0;background:rgba(42,21,9,.45);display:flex;align-items:center;justify-content:center;padding:14px;z-index:50}
+.box{background:#fff;color:var(--text);border-radius:14px;max-width:640px;width:100%;max-height:86vh;overflow:auto;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+.box h2{font:800 19px 'Exo 2';color:var(--dark);margin-bottom:6px}
+.box ul{margin:8px 0 8px 18px;font-size:13.5px}
+.box .warnbox{background:#fff5f7;border:1.5px solid var(--pink);border-radius:10px;padding:8px 10px;font-size:13.5px;margin:8px 0}
+.box .btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
+.msg{font-size:13.5px;font-weight:600;margin-top:6px}.msg.err{color:var(--pink)}.msg.ok{color:var(--ok)}
+@media (max-width:760px){.row{grid-template-columns:minmax(0,1fr)}.dec{justify-content:flex-start}.done{text-align:left}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🧹 Pročistit dárky</h1><span class="count" id="count">…</span>
+  <div class="sub" id="sub">Dárky prodané méně než 12× za rok. Každý dárek znamená vlastní obal, komponenty, postup a štítek.
+    U každého je doporučení z dat a důvod — rozhodni Nechat / Jen na objednávku / Vypnout. V Shoptetu se nic nezmění, dokud neklikneš „Provést“ (nejdřív náhled).</div>
+</header>
+<main>
+  <div data-nw-asistent></div>
+  <div class="tiles" id="tiles"></div>
+  <div class="bar">
+    <div class="chips" id="fRec"></div>
+    <div class="chips" id="fStav"></div>
+  </div>
+  <div class="bar">
+    <div class="chips" id="fDruh"></div>
+    <input class="q" id="q" type="search" placeholder="Hledat kód nebo název…">
+    <button class="a main" id="allRec">✨ Použít doporučení pro všechny nerozhodnuté</button>
+  </div>
+  <div id="list"><div class="empty">Načítám…</div></div>
+</main>
+
+<div class="dock" id="dock" hidden><div class="in">
+  <span id="dockTxt"></span>
+  <button class="a warn" id="runBtn">🚫 Provést vypnutí v Shoptetu…</button>
+</div></div>
+
+<div class="modal" id="modal" hidden><div class="box" id="box"></div></div>
+
+<script>
+const API = '/api/nastenky/procistit';
+const AK = {nechat: '✅ Nechat', objednavka: '🛠 Jen na objednávku', vypnout: '🚫 Vypnout'};
+const DRUH = {darek: '🎁 Dárky', namixuj: '🥣 Namixuj', zbozi: '📦 Zboží'};
+let D = {polozky: [], souhrn: {}}, F = {rec: '', stav: 'nerozhodnute', druh: '', q: ''};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+async function api(path, body) {
+  const r = await fetch(API + path, body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, credentials: 'same-origin', body: JSON.stringify(body)}
+                                        : {credentials: 'same-origin', cache: 'no-store'});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.chyba || ('chyba ' + r.status));
+  return j;
+}
+
+async function load() {
+  try { D = await api(''); } catch (e) { document.getElementById('list').innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  const s = D.souhrn;
+  document.getElementById('count').textContent = s.nerozhodnuto;
+  try { window.parent !== window && window.parent.postMessage({nwBadge: 'darky-procistit', n: s.nerozhodnuto}, '*'); } catch (e) {}
+  draw();
+}
+
+const stav = p => p.provedeno && !p.provedeno.vraceno ? 'provedene' : p.rozhodnuti ? 'rozhodnute' : 'nerozhodnute';
+const akce = p => (p.rozhodnuti || {}).akce || '';
+
+function filtered() {
+  const q = F.q.trim().toLowerCase();
+  return D.polozky.filter(p => (!F.rec || p.doporuceni === F.rec) && (!F.stav || stav(p) === F.stav) && (!F.druh || p.druh === F.druh)
+    && (!q || p.kod.toLowerCase().includes(q) || p.nazev.toLowerCase().includes(q) || (p.skupina.nazev || '').toLowerCase().includes(q)));
+}
+
+function chips(id, key, opts) {
+  document.getElementById(id).innerHTML = opts.map(([v, l, n]) =>
+    `<button class="chip ${F[key] === v ? 'on' : ''}" data-f="${key}" data-v="${esc(v)}">${esc(l)}${n != null ? `<b>${n}</b>` : ''}</button>`).join('');
+}
+
+function draw() {
+  const s = D.souhrn, P = D.polozky, cnt = fn => P.filter(fn).length;
+  document.getElementById('tiles').innerHTML = `
+    <div class="tile"><b>${s.celkem}</b><span>dárků · ${s.ks} ks za rok dohromady<br>${esc(D.obdobi || '')}</span></div>
+    <div class="tile k"><b>${s.doporuceni.nechat}</b><span>doporučuji nechat</span></div>
+    <div class="tile o"><b>${s.doporuceni.objednavka}</b><span>jen na objednávku (nepředvyrábět)</span></div>
+    <div class="tile v"><b>${s.doporuceni.vypnout}</b><span>vypnout</span></div>
+    <div class="tile"><b>${s.celkem - s.nerozhodnuto} / ${s.celkem}</b><span>rozhodnuto · ${s.provedeno} provedeno v Shoptetu</span></div>`;
+  chips('fRec', 'rec', [['', 'Doporučení: vše'], ...Object.entries(AK).map(([k, l]) => [k, l, cnt(p => p.doporuceni === k)])]);
+  chips('fStav', 'stav', [['', 'Vše'], ['nerozhodnute', 'Nerozhodnuté', cnt(p => stav(p) === 'nerozhodnute')],
+    ['rozhodnute', 'Rozhodnuté', cnt(p => stav(p) === 'rozhodnute')], ['provedene', 'Provedené', cnt(p => stav(p) === 'provedene')]]);
+  chips('fDruh', 'druh', [['', 'Vše'], ...Object.entries(DRUH).map(([k, l]) => [k, l, cnt(p => p.druh === k)])]);
+  const nr = cnt(p => !p.rozhodnuti);
+  const b = document.getElementById('allRec');
+  b.disabled = !nr; b.textContent = `✨ Použít doporučení pro všechny nerozhodnuté (${nr})`;
+
+  const L = filtered(), G = new Map();
+  L.forEach(p => { const k = p.skupina.id; if (!G.has(k)) G.set(k, []); G.get(k).push(p); });
+  document.getElementById('list').innerHTML = L.length ? [...G.values()].map(group).join('') : '<div class="empty">🎉 Nic tu není (zkus jiný filtr).</div>';
+
+  const k = s.k_provedeni;
+  document.getElementById('dock').hidden = !k;
+  document.getElementById('dockTxt').innerHTML = `<b>${k}</b> dárků rozhodnutých „Vypnout“ čeká na provedení v Shoptetu (CZ i SK).`;
+}
+
+function group(ps) {
+  const g = ps[0].skupina, multi = g.variant > 1 && ps.length > 1;
+  const head = multi ? `<div class="gh"><b>${esc(g.nazev)}</b><span>${g.ks_produkt} ks/rok celý produkt · ${g.variant} variant, slabých ${g.slabych}</span>
+    <span class="dec" data-grp="${esc(g.id)}">${Object.entries(AK).map(([k, l]) => `<button data-g="${k}">celá skupina: ${esc(l)}</button>`).join('')}</span></div>` : '';
+  return `<div class="grp">${head}${ps.map(row).join('')}</div>`;
+}
+
+function vis(p) {
+  return ['cz', 'sk'].map(sh => p.viditelne[sh] == null ? '' :
+    `<span class="tag ${p.viditelne[sh] ? 'on' : 'off'}">${sh.toUpperCase()} ${p.viditelne[sh] ? 'na webu' : 'skryté'}</span>`).join('');
+}
+
+function row(p) {
+  const a = akce(p), pv = p.provedeno && !p.provedeno.vraceno;
+  const meta = [`${p.ks} ks/rok`, `${p.objednavek} objedn.`, p.zeme, p.sablona ? 'obal: ' + p.sablona : '', p.vytvoreno ? 'založeno ' + p.vytvoreno : ''].filter(Boolean).join(' · ');
+  const tags = [...(p.sezona || []).map(x => `<span class="tag">${esc(x)}</span>`), p.druh !== 'darek' ? `<span class="tag">${esc(DRUH[p.druh])}</span>` : '',
+    (p.firmy || []).length ? '<span class="tag on">🏢 firmy</span>' : ''].join('') + vis(p);
+  return `<div class="row" data-kod="${esc(p.kod)}">
+    <div class="nm"><b>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(p.nazev)}</a>` : esc(p.nazev)}</b>
+      <code>${esc(p.kod)}</code><div class="meta">${esc(meta)}</div><div>${tags}</div></div>
+    <div class="rec"><span class="r ${p.doporuceni}">Doporučuji: ${esc(AK[p.doporuceni])}</span><div>${esc(p.duvod)}</div></div>
+    <div><div class="dec">${pv ? '' : Object.entries(AK).map(([k, l]) => `<button class="${k} ${a === k ? 'on' : ''}" data-a="${k}">${esc(l)}</button>`).join('')}</div>
+      ${pv ? `<div class="done">🚫 Vypnuto v Shoptetu ${esc((p.provedeno.kdy || '').slice(0, 10))}<a data-undo="${esc(p.kod)}">↩ Vrátit</a></div>`
+           : a ? `<div class="done" style="color:#8c6045">rozhodl(a) ${esc(p.rozhodnuti.kdo || '')} ${esc((p.rozhodnuti.kdy || '').slice(0, 10))} · <a data-clear="${esc(p.kod)}">zrušit</a></div>` : ''}
+    </div></div>`;
+}
+
+async function decide(kody, a) {
+  try { await api('/rozhodnuti', {kody, akce: a}); } catch (e) { alert('Nepovedlo se: ' + e.message); }
+  await load();
+}
+
+function modal(html) { document.getElementById('box').innerHTML = html; document.getElementById('modal').hidden = false; }
+function closeModal() { document.getElementById('modal').hidden = true; }
+
+async function preview() {
+  const kody = D.polozky.filter(p => akce(p) === 'vypnout' && !(p.provedeno && !p.provedeno.vraceno)).map(p => p.kod).slice(0, 60);
+  modal('<h2>Náhled…</h2>');
+  let r;
+  try { r = await api('/provest', {kody}); } catch (e) { modal(`<h2>Chyba</h2><p class="msg err">${esc(e.message)}</p><div class="btns"><button class="a" data-close>Zavřít</button></div>`); return; }
+  const real = r.kroky.filter(k => k.uroven !== 'nic');
+  const nm = k => (D.polozky.find(p => p.kod === k) || {}).nazev || '';
+  modal(`<h2>🚫 Vypnout v Shoptetu — náhled</h2>
+    <p>${r['dárků']} dárků${kody.length >= 60 ? ' (dávka max 60, zbytek v další)' : ''}. Co se stane:</p>
+    <ul>${r.kroky.map(k => `<li><b>${esc(k.kod)}</b> ${esc(k.shop.toUpperCase())} — ${esc(k.popis)} <span style="color:#8c6045">${esc(nm(k.kod).slice(0, 60))}</span></li>`).join('')}</ul>
+    <div class="warnbox">⚠️ Běží produkce — změna je na e-shopu hned (CZ i SK). Původní stav se uloží, u každého jde ↩ Vrátit.
+      Vypnuté dárky se 23. 12. po DÁRKY STOP znovu neotevřou.</div>
+    <div class="btns"><button class="a" data-close>Zrušit</button>
+      ${real.length || r.kroky.length ? `<button class="a warn" id="doRun" data-kody='${esc(JSON.stringify(kody))}'>Ano, provést (${r['dárků']})</button>` : ''}</div>
+    <div class="msg" id="runMsg" hidden></div>`);
+}
+
+async function runReal(btn) {
+  const kody = JSON.parse(btn.dataset.kody), m = document.getElementById('runMsg');
+  document.querySelectorAll('#box button').forEach(b => b.disabled = true);
+  m.hidden = false; m.className = 'msg'; m.textContent = 'Provádím v Shoptetu… (může trvat minutu)';
+  try {
+    const r = await api('/provest', {kody, ostre: true});
+    m.className = r.ok ? 'msg ok' : 'msg err';
+    m.innerHTML = `✓ Provedeno ${r.provedeno} dárků.` + (r.chyby.length ? `<br>Nepovedlo se:<br>${r.chyby.map(esc).join('<br>')}` : '');
+  } catch (e) { m.className = 'msg err'; m.textContent = 'Nepovedlo se: ' + e.message; }
+  document.querySelectorAll('#box button').forEach(b => b.disabled = false);
+  document.getElementById('box').querySelector('.btns').innerHTML = '<button class="a main" data-close>Hotovo</button>';
+  load();
+}
+
+function confirmAll() {
+  const n = D.polozky.filter(p => !p.rozhodnuti).length;
+  modal(`<h2>Použít doporučení pro všech ${n} nerozhodnutých?</h2>
+    <p>Každý nerozhodnutý dárek dostane rozhodnutí podle doporučení. V Shoptetu se tím nic nemění — vypnutí se provádí zvlášť (nejdřív náhled).
+      Rozhodnutí jde u každého změnit.</p>
+    <div class="btns"><button class="a" data-close>Zrušit</button><button class="a main" id="doAll">Ano, použít</button></div>`);
+}
+
+async function applyAll() {
+  const by = {};
+  D.polozky.filter(p => !p.rozhodnuti).forEach(p => (by[p.doporuceni] = by[p.doporuceni] || []).push(p.kod));
+  closeModal();
+  try { for (const [a, kody] of Object.entries(by)) await api('/rozhodnuti', {kody, akce: a}); } catch (e) { alert('Nepovedlo se: ' + e.message); }
+  load();
+}
+
+async function undo(kod) {
+  modal(`<h2>↩ Vrátit ${esc(kod)}?</h2><p>Dárek se v Shoptetu vrátí do původního stavu (CZ i SK) a rozhodnutí se zruší.</p>
+    <div class="btns"><button class="a" data-close>Zrušit</button><button class="a warn" id="doUndo" data-kod="${esc(kod)}">Ano, vrátit</button></div><div class="msg" id="undoMsg" hidden></div>`);
+}
+
+document.addEventListener('click', async e => {
+  const t = e.target;
+  const f = t.closest('[data-f]');
+  if (f) { F[f.dataset.f] = f.dataset.v; draw(); return; }
+  const a = t.closest('[data-a]');
+  if (a) { const kod = a.closest('.row').dataset.kod; return decide([kod], a.classList.contains('on') ? '' : a.dataset.a); }
+  const g = t.closest('[data-g]');
+  if (g) { const id = g.closest('[data-grp]').dataset.grp; return decide(D.polozky.filter(p => p.skupina.id === id && !(p.provedeno && !p.provedeno.vraceno)).map(p => p.kod), g.dataset.g); }
+  const c = t.closest('[data-clear]');
+  if (c) return decide([c.dataset.clear], '');
+  const u = t.closest('[data-undo]');
+  if (u) return undo(u.dataset.undo);
+  if (t.closest('[data-close]') || t.id === 'modal') return closeModal();
+  if (t.id === 'allRec') return confirmAll();
+  if (t.id === 'doAll') return applyAll();
+  if (t.id === 'runBtn') return preview();
+  if (t.id === 'doRun') return runReal(t);
+  if (t.id === 'doUndo') {
+    const m = document.getElementById('undoMsg'); m.hidden = false; m.className = 'msg'; m.textContent = 'Vracím…';
+    try { await api('/vratit', {kod: t.dataset.kod}); closeModal(); load(); } catch (err) { m.className = 'msg err'; m.textContent = 'Nepovedlo se: ' + err.message; }
+  }
+});
+document.getElementById('q').addEventListener('input', e => { F.q = e.target.value; draw(); });
+load();
+</script>
+<script src="nw-asistent.js" defer></script>
+</body>
+</html>

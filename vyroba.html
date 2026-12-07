@@ -1011,6 +1011,7 @@ function buildFirmaCard(card){
         <span class="darek-name">${prod.nazev}</span>
         <span class="darek-ks">${prod.ks} ks</span>
         ${darekKg?`<span class="darek-kg">${fmtKg(darekKg)}</span>`:''}
+        ${[...new Set(prod.slozeni.map(getDarkyKod).filter(Boolean))].slice(0,3).map(dk=>`<a href="/postupy-darku.html?kod=${encodeURIComponent(dk)}" target="_blank" rel="noopener" title="Standardní postup výroby dárku ${dk}" style="font-size:13px;font-weight:700;color:#5c381f;text-decoration:none;border:1.5px solid #c8976a;border-radius:8px;padding:1px 7px;background:#fff">📋 Postup ${dk}</a>`).join(' ')}
       </div>
     `;
     if(!prod.isSluzba&&prod.slozeni.length>1){   // one click ticks all items of this product (Jan 2026-11-27)
