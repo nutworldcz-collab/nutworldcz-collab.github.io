@@ -97,7 +97,13 @@
       <div data-x="sout"></div>
       <h3>🧺 Polotovary na skladě</h3>
       <div class="tb"><table><thead><tr><th>Bedna / kbelík</th><th>Polotovar</th><th class="n">Zbývá</th><th>Šarže</th><th>DMT</th><th>Kde</th><th></th></tr></thead><tbody data-x="st"></tbody></table></div>
-      <div data-x="stout"></div>`;
+      <div data-x="stout"></div>
+      <details data-x="hist"><summary><h3 style="display:inline">📜 Co se kdy míchalo</h3> <span class="m">(dohledání: šarže a DMT každé suroviny)</span></summary>
+        <div class="r"><div><label class="l">Od</label><input type="date" data-x="hod"></div><div><label class="l">Do</label><input type="date" data-x="hdo"></div>
+          <div><label class="l">Hledat (směs, šarže suroviny)</label><input data-x="hq" placeholder="např. 161 nebo P000418"></div></div>
+        <div class="tb"><table><thead><tr><th>Kdy</th><th>Směs</th><th class="n">Kg</th><th>Šarže směsi</th><th>DMT směsi</th><th>Suroviny (šarže · DMT)</th><th>Kdo</th><th></th></tr></thead><tbody data-x="htb"></tbody></table></div>
+        <div data-x="hout"></div>
+        <p class="m">DMT směsi = nejkratší DMT ze surovin. 🔍 = kam šarže šla dál (výroba, dárky).</p></details>`;
     const $ = k => el.querySelector(`[data-x="${k}"]`);
     let PT = null;
     const msg = (k, cls, h) => { $(k).innerHTML = `<div class="msg ${cls}">${h}</div>`; };
@@ -153,7 +159,7 @@
         $('mok').disabled = true;
         try { const kg_ = body(false).kg, r = await post('polotovary/namichat', body(true));
           msg('mix', 'ok', `✓ Namícháno ${fmt(kg_)} kg ${esc(r.nazev)} → kbelík <span class="k j">${esc(r.bedna)}</span> (doklad ${esc(r.doklad.cislo)}). Složky odepsané.
-            <button class="b lite" data-x="mtisk">🖨 Štítek kbelíku</button>` + sarze(r));
+            <button class="b lite" data-x="mtisk">🖨 Štítek kbelíku</button> <a class="b lite" style="text-decoration:none" href="/denik-michani.html?doklad=${encodeURIComponent(r.doklad.cislo)}" target="_blank">📒 Zapsat do deníku míchání</a>` + sarze(r));
           $('mtisk').onclick = () => tisk(r.bedna); load();
         } catch (e) { msg('mout', 'err', esc(e.message)); $('mok').disabled = false; }
       };
@@ -185,7 +191,7 @@
     function stav() {
       $('st').innerHTML = PT.stav.map(x => `<tr><td><span class="k j">${esc(x.jednotka)}</span></td><td>${x.typ === 'smes' ? '🥣' : '🛍'} <span class="k">${esc(x.kod)}</span> ${esc(x.nazev)}</td>
         <td class="n"><b>${fmt(x.mn)} ${esc(x.mj)}</b></td><td>${esc(x.sarze)}</td><td style="${dmtSt(x.dmt)}">${fdate(x.dmt)}</td><td>${esc(x.misto)}</td>
-        <td style="white-space:nowrap">${x.zona !== 'DARKOVNA' && x.typ === 'sacek' ? `<button class="b lite" data-vzit="${esc(x.jednotka)}" data-mn="${x.mn}" data-mj="${esc(x.mj)}">🎁 Do dárkovny</button> ` : ''}<button class="b lite" data-opr="${esc(x.jednotka)}" data-mn="${x.mn}" data-mj="${esc(x.mj)}">⚖ Přepočítat</button> <button class="b lite" data-tisk="${esc(x.jednotka)}">🖨</button></td></tr>`).join('')
+        <td style="white-space:nowrap">${x.zona !== 'DARKOVNA' && x.typ === 'sacek' ? `<button class="b lite" data-vzit="${esc(x.jednotka)}" data-mn="${x.mn}" data-mj="${esc(x.mj)}">🎁 Do dárkovny</button> ` : ''}<button class="b lite" data-opr="${esc(x.jednotka)}" data-mn="${x.mn}" data-mj="${esc(x.mj)}">⚖ Přepočítat</button> <button class="b lite" data-tisk="${esc(x.jednotka)}">🖨</button>${x.typ === 'smes' && x.doklad ? ` <a class="b lite" style="text-decoration:none" title="Deník míchání (HACCP) předvyplněný z tohoto namíchání" href="/denik-michani.html?doklad=${encodeURIComponent(x.doklad)}" target="_blank">📒</a>` : ''}</td></tr>`).join('')
         || '<tr><td colspan="7" class="m">Žádné polotovary — namíchej směs nebo naplň sáčky dopředu.</td></tr>';
     }
     $('st').addEventListener('click', async e => {
@@ -204,6 +210,33 @@
         load();
       } catch (err) { msg('stout', 'err', esc(err.message)); }
     });
+    // 📜 mixing history (PM documents) — lazy, only when opened
+    let HI = null;
+    async function hist() {
+      try { HI = await get('michani?od=' + encodeURIComponent($('hod').value) + '&do=' + encodeURIComponent($('hdo').value)); } catch (e) { msg('hout', 'err', esc(e.message)); return; }
+      histR();
+    }
+    function histR() {
+      const q = $('hq').value.trim().toLowerCase();
+      const R = (HI || []).filter(x => !q || hledej(q, x.kod, x.nazev) || (x.sarze || '').toLowerCase().includes(q)
+        || x.suroviny.some(r => (r.sarze || '').toLowerCase().includes(q) || hledej(q, r.kod, r.nazev)));
+      $('htb').innerHTML = R.map(x => `<tr><td style="white-space:nowrap">${esc(new Date(x.cas).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}<br><span class="m">${esc(x.cislo)}</span></td>
+        <td><span class="k">${esc(x.kod)}</span> ${esc(x.nazev)}</td><td class="n">${fmt(x.kg)}</td><td><b>${esc(x.sarze)}</b></td><td style="${dmtSt(x.dmt)}"><b>${fdate(x.dmt)}</b></td>
+        <td>${x.suroviny.map(r => `<div class="m"><span class="k">${esc(r.kod)}</span> ${esc(r.nazev)} · ${fmt(r.kg, 2)} kg · šarže <b>${esc(r.sarze || '—')}</b> · DMT ${r.dmt ? fdate(r.dmt) : '—'}${r.dmt && r.dmt === x.dmt ? ' ⬅ nejkratší' : ''}</div>`).join('')}</td>
+        <td>${esc(x.kdo || '')}</td><td style="white-space:nowrap"><button class="b lite" data-hs="${esc(x.sarze)}" title="Kam šarže směsi šla dál">🔍</button> <a class="b lite" style="text-decoration:none" href="/denik-michani.html?doklad=${encodeURIComponent(x.cislo)}" target="_blank" title="Deník míchání">📒</a></td></tr>`).join('')
+        || '<tr><td colspan="8" class="m">V tomto období se nic nemíchalo.</td></tr>';
+    }
+    $('hist').addEventListener('toggle', () => { if ($('hist').open && !HI) hist(); });
+    ['hod', 'hdo'].forEach(k => $(k).addEventListener('change', hist));
+    $('hq').addEventListener('input', histR);
+    $('htb').addEventListener('click', async e => {
+      const b = e.target.closest('[data-hs]'); if (!b) return;
+      try { const D = await get('sarze?q=' + encodeURIComponent(b.dataset.hs));
+        msg('hout', 'ok', `<b>🔍 Šarže ${esc(b.dataset.hs)}</b>` + (D.map(d => `<div class="m" style="margin-left:${(d.uroven || 0) * 14}px">${'↳ '.repeat(d.uroven ? 1 : 0)}${esc(d.typ)} ${esc(d.cislo)} · ${esc(new Date(d.cas).toLocaleDateString('cs-CZ'))}${d.ref ? ' · ' + esc(d.ref) : ''}: `
+          + d.radky.map(r => `${r.mn > 0 ? '+' : ''}${fmt(r.mn, 3)} ${esc(r.mj || '')} <span class="k">${esc(r.kod)}</span> ${esc(r.nazev || '')} (${esc(r.sarze || '')})`).join(' · ') + '</div>').join('') || '<div class="m">Zatím nikam dál nešla.</div>'));
+      } catch (err) { msg('hout', 'err', esc(err.message)); }
+    });
+    if (opt.historie) { $('hist').open = true; }
     load();
     return { reload: load };
   }
