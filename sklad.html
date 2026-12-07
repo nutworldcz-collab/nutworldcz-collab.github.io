@@ -495,7 +495,8 @@ details summary { cursor: pointer; }
   };
 
   // ---------- 🧪 POLOTOVARY (Jan 2026-12-07): polotovary.js
-  LOAD.polotovary = () => NWPolotovary.render($('pt-root'));
+  LOAD.polotovary = () => window.NWPolotovary ? NWPolotovary.render($('pt-root'))   // deep link #polotovary runs before polotovary.js loads
+    : window.addEventListener('load', () => NWPolotovary.render($('pt-root')), { once: true });
 
   // ---------- MÍSTA & BEDNY
   let KOS = [];
