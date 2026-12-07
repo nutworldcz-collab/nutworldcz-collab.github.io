@@ -402,6 +402,7 @@ body.nh-trzby .nh-trz { display: flex !important; }
   <button class="view-btn active" id="view-druh"   onclick="setView('druh',this)">🌰 Druh</button>
   <button class="view-btn"        id="view-vyroba" onclick="setView('vyroba',this)">🏭 Výroba</button>
   <button class="view-btn"        id="view-darkovna" onclick="setView('darkovna',this)" hidden title="Dárky ke kompletaci — co už balírna předala">🎁 Dárkovna</button>
+  <button class="view-btn" id="btn-polo" onclick="NWPolotovary.open()" hidden title="Kolik které směsi namíchat (den / období), namíchat do kbelíku, sáčky do dárků dopředu">🧪 Polotovary</button>
   <details class="nh-more"><summary class="view-btn">⋯ Další akce</summary><div class="nh-more-box">
   <button class="view-btn" id="btn-vyriz" onclick="vyrizToggle()" hidden title="Objednávky vyřízené v Shoptetu (Vyřízena / Vybavená) se z nadělávání schovají — klik = ukázat i je">✓ Vyřízené schované</button>
   <button class="view-btn" id="btn-dofas" onclick="dofasDen()" hidden title="Suroviny na balírnu pro celý den (nebo vybraný den) — které pytle vydat">🥜 Dofas na den</button>
@@ -892,6 +893,7 @@ function skladBadges(shopKey) {
     if (code.startsWith('giftslozka_')) return;
     predatBadge(row, code, qty);
     stitekBadge(row, code, qty);
+    polotovarBadge(row, code);
     // a bag of a gift (component „89“ = Mandle uzené 50 g) is not finished stock — only 📤 do dárkovny (Jan 2026-11-29)
     const darky = new Set(SKLAD_HOT._darky || []), base = code.replace(/^SKX/, '');
     if (row.querySelector('.gift-badge') && !darky.has(code) && !darky.has(base) && !darky.has(base.split('/')[0])) return;
@@ -1090,6 +1092,31 @@ function stitekBadge(row, code, qty) {
 async function skPost(url, body) {
   const r = await fetch(url, {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.chyba || r.status); return j;
+}
+// 🧪 hint for whoever makes it: the mix is already mixed (bucket) / the bags are already filled (crate) — Jan 2026-12-07
+function polotovarBadge(row, code) {
+  if (!window.NWPolotovary || !NWPolotovary.on || row.querySelector('.pt-badge')) return;
+  const P = SKLAD_HOT._polotovary || {smesi: {}, sacky: {}}, base = code.replace(/^SKX/i, '').split('/')[0];
+  const nm = (row.querySelector('.prod-name') || row).firstChild.textContent.trim();
+  const darky = new Set(SKLAD_HOT._darky || []), bag = row.querySelector('.gift-badge') && !darky.has(code) && !darky.has(base);
+  let x = null, txt = '', tit = '', opt = {};
+  if (bag) {
+    const gm = nm.match(/(\d+)\s*g\b/i), kg = nm.match(/(\d+(?:[.,]\d+)?)\s*kg\b/i);
+    const gram = kg ? Math.round(parseFloat(kg[1].replace(',', '.')) * 1000) : gm ? +gm[1] : 0;
+    x = gram ? P.sacky[base + '/' + gram] : null;
+    if (!x) return;
+    txt = `🛍 připraveno ${x.mn} ks`; tit = 'Sáčky jsou už naplněné dopředu — vezmi je z bedny: '; opt = {sacek: base + '/' + gram};
+  } else if ((SKLAD_HOT._smesi || []).includes(base)) {
+    x = P.smesi[base];
+    txt = x ? `🥣 namícháno ${x.mn} kg` : '🥣 směs — namíchat'; opt = {smes: base};
+    tit = x ? 'Směs je už namíchaná — ber z kbelíku (pípni ho při Vyrobeno): ' : 'Směs se míchá dopředu — kolik namíchat na den / období';
+  } else return;
+  const b = document.createElement('a');
+  b.className = 'sklad-badge pt-badge ' + (x ? 'ok' : 'nic'); b.href = '#';
+  b.textContent = txt + (x && x.jednotky.length ? ' · ' + x.jednotky.map(j => j.jednotka).slice(0, 3).join(', ') : '');
+  b.title = tit + (x ? x.jednotky.map(j => `${j.jednotka} ${j.mn} ${x.mj} (${j.misto})`).join(' · ') : '');
+  b.onclick = e => { e.preventDefault(); e.stopPropagation(); NWPolotovary.open(opt); };
+  (row.querySelector('.prod-name') || row).appendChild(b);
 }
 function predatBadge(row, code, qty) {
   if (!row.querySelector('.gift-badge') || row.querySelector('.dk-badge')) return;
@@ -1297,7 +1324,7 @@ function dofasDen() {
 }
 // #sklad-balirny = open the balírna stock straight away (app Domů tile for workers, Jan 2026-12-05)
 if (SKLAD_ON && location.hash === '#sklad-balirny') window.addEventListener('load', () => setTimeout(() => window.NWDofas && NWDofas.dilna('BALIRNA'), 300));
-if (SKLAD_ON) document.addEventListener('DOMContentLoaded', () => { ['btn-dofas', 'btn-dilna', 'btn-archiv-df', 'view-darkovna', 'btn-stavobj'].forEach(i => { const b = document.getElementById(i); if (b) b.hidden = false; }); });
+if (SKLAD_ON) document.addEventListener('DOMContentLoaded', () => { ['btn-dofas', 'btn-dilna', 'btn-archiv-df', 'view-darkovna', 'btn-stavobj', 'btn-polo'].forEach(i => { const b = document.getElementById(i); if (b) b.hidden = false; }); });
 
 /* ── Done stav ───────────────────────────────────────────── */
 const TODAY = (d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)(new Date());   // local day, not UTC
@@ -2278,6 +2305,7 @@ NWUkoly.load('eshop', () => { if (!REPORT) return; renderCurrentView('cz'); rend
   .then(d => { if (d && d.smi && REPORT) { renderCurrentView('cz'); renderCurrentView('sk'); applyDoneState(); } });
 </script>
 <script src="nw-asistent.js" defer></script>
+<script src="polotovary.js"></script>
 <script src="dofas-modal.js"></script>
 <script src="rozklad-novy.js"></script>
 </body>

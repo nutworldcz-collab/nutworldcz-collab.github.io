@@ -193,6 +193,7 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
         <select id="nwdl-z"><option value="BALIRNA">🏭 Balírna</option><option value="DARKOVNA"${zona === 'DARKOVNA' ? ' selected' : ''}>🎁 Dárkovna</option></select></div>
       <div class="nwdf-row"><input id="nwdl-q" placeholder="🔍 hledat surovinu, kód, šarži…" style="width:280px" value="${esc(S.q || '')}">
         <span class="nwdf-muted">${druhy.map(dr => `<a href="#nwdl-${esc(dr)}" data-skok="${esc(dr)}" style="color:#83502e;margin-right:8px">${esc(dr)} (${P.filter(x => x.druh === dr).length})</a>`).join('')}</span></div>
+      <div class="nwdf-row"><a href="/sklad.html#polotovary" style="color:#83502e;font-weight:700">🧪 Polotovary — plán míchání směsí, namíchat, sáčky do dárků dopředu →</a></div>
       <div id="nwdl-msg">${S.msg}</div>
       <div id="nwdl-box" style="overflow-x:auto;max-height:62vh"><table><thead><tr><th>Položka</th><th class="num">Má být</th><th>Pytle (pytel · kg · šarže · DMT)</th><th>⚖ Zbylo skutečně</th><th>↩ Vrátit do skladu</th></tr></thead>` +
       (druhy.map(dr => `<tbody data-druh="${esc(dr)}"><tr class="nwdl-h"><td colspan="5" id="nwdl-${esc(dr)}" style="background:#f1e6da;font-weight:800;color:#5c381f;font-family:'Exo 2',sans-serif">${esc(dr)}</td></tr>` +
