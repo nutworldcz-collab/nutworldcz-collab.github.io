@@ -85,6 +85,7 @@ details summary { cursor: pointer; }
     <button class="tab on" data-t="prehled">📊 Přehled</button>
     <button class="tab" data-t="plan">📋 Plán</button>
     <button class="tab" data-t="dofas">🥜 Dofas</button>
+    <button class="tab" data-t="polotovary">🧪 Polotovary</button>
     <button class="tab" data-t="vyroba">🏭 Vyrobeno / 🎁 Dárek</button>
     <button class="tab" data-t="mista">📍 Místa &amp; bedny</button>
     <button class="tab" data-t="vychystat">📦 Vychystat</button>
@@ -121,6 +122,9 @@ details summary { cursor: pointer; }
     <div class="tbl"><table><thead><tr><th>Kód</th><th>Obal</th><th class="num">Potřeba ks</th><th class="num">Skladem</th><th class="num">Chybí</th></tr></thead><tbody id="tb-plan-ob"></tbody></table></div>
   </div>
 
+  <!-- POLOTOVARY (Jan 2026-12-07) — module polotovary.js (same window as in objednavky.html / vyroba.html) -->
+  <div class="panel" id="p-polotovary" hidden><div id="pt-root"></div></div>
+
   <!-- VÝROBA -->
   <div class="panel" id="p-vyroba" hidden>
     <p class="muted" style="margin-bottom:10px">1) ▶ Začít práci (měří skutečnou normu) · 2) pípni kód výrobku (<span class="kod">110/200</span>) nebo dárku (<span class="kod">3061</span>) a počet · 3) Uložit → vytiskne se štítek bedny. Suroviny a obaly se odepíšou samy podle receptury, šarže z pytlů vydaných na balírnu (nejkratší DMT).</p>
@@ -133,6 +137,7 @@ details summary { cursor: pointer; }
       <div class="f"><label>Kód</label><input id="v-kod" class="scan" autocomplete="off" placeholder="pípni / napiš"></div>
       <div class="f"><label>Kusů</label><input id="v-ks" type="number" min="1" value="1" style="width:100px;font-size:20px;font-weight:700"></div>
       <div class="f"><label>Do bedny</label><input id="v-bedna" placeholder="nová / pípni B…" style="width:150px"></div>
+      <div class="f"><label>Z polotovaru</label><input id="v-polo" placeholder="pípni kbelík / bednu B…" style="width:170px" title="směs / sáčky se vezmou nejdřív odsud"></div>
       <div class="f"><label>Kam</label><select id="v-cil"><option value="HOTOVE">✅ Hotové (e-shop)</option><option value="FIRMY">🏢 Firmy (B2B)</option></select></div>
       <button class="btn ok" id="v-ulozit" disabled>✓ Uložit výrobu</button>
     </div>
@@ -299,7 +304,7 @@ details summary { cursor: pointer; }
   const API = location.origin + '/api/sklad/';
   const NA_SERVERU = !location.hostname.endsWith('github.io');
   let SKLADY = {}, ZONY = {}, MISTA = [], DATA = null, filtrSklad = 'SUROVINY', KOD_PRESNE = '';
-  const TYPY = { PR: '📥 Příjemka', VY: '🏭 Výroba', DA: '🎁 Dárek', 'PŘ': '🔀 Převod', 'VÝ': '📦 Výdej', OD: '🗑 Odpis', VZ: '🎁 Vzorek', IN: '🔢 Inventura', MI: '📍 Přemístění', ST: '↩ Storno' };
+  const TYPY = { PR: '📥 Příjemka', VY: '🏭 Výroba', DA: '🎁 Dárek', 'PŘ': '🔀 Převod', 'VÝ': '📦 Výdej', OD: '🗑 Odpis', VZ: '🎁 Vzorek', IN: '🔢 Inventura', MI: '📍 Přemístění', ST: '↩ Storno', PM: '🥣 Míchání směsi', PS: '🛍 Sáčky do zásoby' };
   const JE_JEDNOTKA = s => /^[BP]\d{6}$/.test(s);
 
   if (!NA_SERVERU) {
@@ -457,7 +462,7 @@ details summary { cursor: pointer; }
     $('v-ulozit').disabled = true; vPosledni = null;
     if (!kod || ks < 1) { $('v-out').innerHTML = ''; return; }
     try {
-      const r = await post('vyroba', { kod, ks, cil: $('v-cil').value, bedna: $('v-bedna').value.trim(), ulozit: false });
+      const r = await post('vyroba', { kod, ks, cil: $('v-cil').value, bedna: $('v-bedna').value.trim(), polotovary: vPolo(), ulozit: false });
       vPosledni = { kod, ks };
       $('v-out').innerHTML = `<h2>${r.typ === 'darek' ? '🎁' : '🏭'} ${esc(r.nazev)} × ${ks}</h2>` +
         (r.upozorneni.length ? `<div class="msg warn">📍 ${r.upozorneni.map(esc).join('<br>📍 ')}<br><span class="muted">Pytel nejdřív vydej na ${esc(ZONY[r.zona] || r.zona)} (📍 Místa: pípni pytel → ${esc(r.zona)}).</span></div>` : '') +
@@ -466,7 +471,8 @@ details summary { cursor: pointer; }
       $('v-ulozit').disabled = false;
     } catch (e) { msg('v-out', 'err', esc(e.message)); }
   }
-  ['v-kod', 'v-ks', 'v-bedna'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(vT); vT = setTimeout(nahledVyroby, 350); }));
+  function vPolo() { return $('v-polo').value.toUpperCase().split(/[\s,;]+/).filter(JE_JEDNOTKA); }
+  ['v-kod', 'v-ks', 'v-bedna', 'v-polo'].forEach(id => $(id).addEventListener('input', () => { clearTimeout(vT); vT = setTimeout(nahledVyroby, 350); }));
   $('v-cil').addEventListener('change', nahledVyroby);
   $('v-kod').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('v-ks').focus(); $('v-ks').select(); } });
   $('v-ks').addEventListener('keydown', e => { if (e.key === 'Enter' && !$('v-ulozit').disabled) $('v-ulozit').click(); });
@@ -474,7 +480,7 @@ details summary { cursor: pointer; }
     if (!vPosledni) return; $('v-ulozit').disabled = true;
     const minut = start ? (Date.now() - start) / 60000 : 0;
     try {
-      const r = await post('vyroba', { ...vPosledni, cil: $('v-cil').value, bedna: $('v-bedna').value.trim(), minut, lidi: +$('t-lidi').value || 1, ulozit: true });
+      const r = await post('vyroba', { ...vPosledni, cil: $('v-cil').value, bedna: $('v-bedna').value.trim(), polotovary: vPolo(), minut, lidi: +$('t-lidi').value || 1, ulozit: true });
       beep(true);
       const ksh = minut ? vPosledni.ks / (minut / 60) / (+$('t-lidi').value || 1) : 0;
       msg('v-out', 'ok', `✓ Doklad <b>${esc(r.doklad.cislo)}</b>: +${vPosledni.ks} ks ${esc(r.nazev)} do bedny ${jTag(r.bedna)} (${esc(ZONY[r.zona] || r.zona)}). Suroviny a obaly odepsané.` +
@@ -484,9 +490,12 @@ details summary { cursor: pointer; }
         sarzeBox(r.sarze_vyrobku, r.dmt, r.doklad.cislo));
       $('v-tisk').onclick = () => tiskJednotky(r.bedna);
       if (start) { start = null; clearInterval(tI); try { localStorage.removeItem('nwSkladStart'); } catch (e) {} $('t-start').textContent = '▶ Začít práci'; kresliCas(); }
-      $('v-kod').value = ''; $('v-ks').value = 1; $('v-bedna').value = ''; vPosledni = null; DATA = null;
+      $('v-kod').value = ''; $('v-ks').value = 1; $('v-bedna').value = ''; $('v-polo').value = ''; vPosledni = null; DATA = null;
     } catch (e) { msg('v-out', 'err', esc(e.message)); $('v-ulozit').disabled = false; }
   };
+
+  // ---------- 🧪 POLOTOVARY (Jan 2026-12-07): polotovary.js
+  LOAD.polotovary = () => NWPolotovary.render($('pt-root'));
 
   // ---------- MÍSTA & BEDNY
   let KOS = [];
@@ -1047,10 +1056,12 @@ details summary { cursor: pointer; }
   if (QP.get('kod')) { filtrSklad = 'HOTOVE'; KOD_PRESNE = QP.get('kod'); $('q-prehled').value = KOD_PRESNE; }
   nactiPrehled();
   if (/^#dofas/.test(location.hash)) otevri('dofas');
+  if (/^#polotovary/.test(location.hash)) otevri('polotovary');
   if (/^#(chybi|vychystat)/.test(location.hash)) otevri('vychystat');
   window.addEventListener('hashchange', () => { const h = location.hash.match(/dofas=(DF\d+)/); if (h) { otevri('dofas'); otevriDf(h[1]); } });
 })();
 </script>
+<script src="polotovary.js"></script>
 <script src="dofas-modal.js"></script>
 <script src="pin-guard.js"></script>
 </body>
