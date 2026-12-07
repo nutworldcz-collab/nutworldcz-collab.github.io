@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<script src="nw-hledej.js"></script>
+<script>
+  // server only (data /api/appka/postupy behind login) — the GitHub copy forwards to the tools server (1:1)
+  if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Postupy výroby dárků — Nutworld</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Standard production procedure of every active gift (Jan 2026-12-07 „zavést procesy výroby u jednotlivých dárků“).
+     Data: GET /api/appka/postupy (postupy_darku.py from darky.csv + obaly_slozeni.csv + normy-data.js, measured vukoly).
+     Times only — never prices (the dárkovna sees this). Edited guide in the app (🎥 Návody) wins over the generated steps. */
+  :root{--hn:#83502e;--tm:#5c381f;--kr:#f1e6da;--ru:#da1668;--zl:#f7ab31;--ze:#6fa044}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--kr);color:#2a1a0e;font:15px/1.45 'Source Sans 3',Arial,sans-serif}
+  header{background:linear-gradient(135deg,#7a5200 0%,#b8860b 55%,#c9982e 100%);color:#fff;padding:16px 18px 14px}
+  header h1{margin:0;font:800 22px 'Exo 2',Arial,sans-serif}
+  header .sub{font-size:13px;opacity:.92;margin-top:3px}
+  .wrap{max-width:1100px;margin:0 auto;padding:12px}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+  .bar input,.bar select{font:inherit;padding:8px 10px;border:2px solid #c8976a;border-radius:10px;background:#fff;color:#2a1a0e}
+  .bar input{flex:1 1 180px;min-width:0}
+  .bar select{max-width:100%;flex:1 1 180px;min-width:0}
+  .chip{border:2px solid #c8976a;background:#fff;border-radius:999px;padding:5px 11px;cursor:pointer;font:600 13px 'Source Sans 3',Arial;color:var(--tm)}
+  .chip.on{background:var(--tm);color:#fff;border-color:var(--tm)}
+  .btn{border:0;border-radius:10px;padding:8px 12px;font:700 14px 'Source Sans 3',Arial;cursor:pointer;background:var(--zl);color:#2a1a0e;text-decoration:none;display:inline-block}
+  .btn.l{background:#fff;border:2px solid #c8976a}
+  .stats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .st{background:#fff;border:2px solid #c8976a;border-radius:12px;padding:6px 12px;font-size:14px}
+  .st b{font:800 18px 'Exo 2',Arial}
+  .card{background:#fff;border:2px solid #c8976a;border-radius:12px;margin-bottom:8px;overflow-wrap:anywhere}
+  .card .hd{padding:10px 12px;cursor:pointer;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .card .hd .n{font-weight:700;flex:1 1 200px;min-width:0}
+  .card .hd .k{font-size:13px;color:#6b5240}
+  .tag{font-size:12px;border-radius:999px;padding:2px 8px;background:var(--kr);color:var(--tm);white-space:nowrap}
+  .tag.w{background:#fff5f7;color:var(--ru);border:1px solid var(--ru)}
+  .tag.g{background:#eef6e7;color:#2d5a1b}
+  .body{padding:0 12px 12px;display:none}
+  .card.open .body{display:block}
+  ol.kroky{margin:4px 0 8px;padding-left:24px}
+  ol.kroky li{margin:5px 0}
+  .t{font-size:12px;color:#6b5240;white-space:nowrap}
+  .ov{background:#fff5f7;border:1.5px solid var(--ru);border-radius:10px;padding:7px 10px;font-size:13px;margin:6px 0}
+  .ok{background:#eef6e7;border:1.5px solid var(--ze);border-radius:10px;padding:7px 10px;font-size:13px;margin:6px 0}
+  .msg{background:#fff7e6;border:1.5px solid var(--zl);border-radius:12px;padding:10px 12px}
+  .acts{display:flex;gap:8px;flex-wrap:wrap}
+  /* A4 card for the work table */
+  .a4{display:none}
+  @page{size:A4 portrait;margin:12mm}
+  @media print{
+    body{background:#fff}.wrap,header{display:none}.a4{display:block}
+    .sheet{page-break-after:always;font:12pt/1.35 Arial,sans-serif;color:#000}
+    .sheet:last-child{page-break-after:auto}
+    .sheet h2{font:bold 20pt Arial;margin:0 0 2mm;color:#5c381f}
+    .sheet .top{display:flex;gap:6mm;align-items:flex-start}
+    .sheet .top>div{flex:1}
+    .sheet img{width:38mm;height:38mm}
+    .sheet ol{padding-left:8mm}.sheet li{margin:2.2mm 0}
+    .sheet .meta{font-size:11pt;color:#333}
+    .sheet .ov{border:1px solid #000;background:#fff}
+  }
+</style>
+</head>
+<body>
+<header><h1>📋 Postupy výroby dárků</h1>
+  <div class="sub">Standardní postup ke každému aktivnímu dárku — z našich dat (obsah, obal, komponenty, normy). Upravený návod v aplikaci má přednost.</div></header>
+<div class="wrap">
+  <div data-nw-asistent></div>
+  <div class="stats" id="stats"></div>
+  <div class="bar">
+    <input id="q" type="search" placeholder="Hledej dárek, kód, obal, produkt…">
+    <select id="obal"><option value="">Všechny obaly</option></select>
+    <button class="btn l" id="tisk">🖨 Karty A4 (vybrané)</button>
+  </div>
+  <div class="bar" id="chips"></div>
+  <div id="list"><div class="msg">Načítám…</div></div>
+</div>
+<div class="a4" id="a4"></div>
+<script>
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const P = new URLSearchParams(location.search);
+  const cz = x => String(x).replace('.', ',');
+  const sec = s => !s ? '' : s < 60 ? `${s} s` : `${Math.floor(s / 60)} min${s % 60 ? ' ' + (s % 60) + ' s' : ''}`;
+  let D = [], filtr = P.get('filtr') || 'vse', open1 = P.get('kod') || '';
+  const FILTRY = [['vse', 'Vše'], ['overit', '⚠️ OVĚŘIT'], ['uplne', '✅ Úplné'], ['upraveny', '✏️ Upravený návod'], ['zmena', '🔄 Data se změnila']];
+  const navodUrl = k => '/aplikace.html#/navod/' + encodeURIComponent(k);
+  const kap = d => d.ks_h ? `${cz(d.ks_h)} ks/h · ${sec(Math.round(3600 / d.ks_h))}/ks` : '—';
+  function mer(d) {
+    const m = d.mereni; if (!m) return '';
+    const o = d.ks_h ? Math.round((m.ks_h - d.ks_h) / d.ks_h * 100) : null;
+    return `📏 Naměřeno ${cz(m.ks_h)} ks/h (${m.ukolu} úkolů, ${m.ks} ks)` + (o !== null ? ` — ${o > 0 ? '+' : ''}${o} % proti postupu` : '');
+  }
+  function steps(d) {
+    return `<ol class="kroky">${d.kroky.map(s => `<li>${esc(s.ikona)} ${esc(s.text)}${s.cas_s ? ` <span class="t">⏱ ${sec(s.cas_s)}${s.zdroj ? ' · ' + esc(s.zdroj) : ''}</span>` : ''}`
+      + (s.overit ? `<div class="ov">⚠️ OVĚŘIT: ${esc(s.overit)}</div>` : '') + '</li>').join('')}</ol>`;
+  }
+  function vyhovuje(d, q) {
+    if (filtr === 'overit' && !d.overit.length) return false;
+    if (filtr === 'uplne' && d.overit.length) return false;
+    if (filtr === 'upraveny' && d.navod.stav !== 'upraveny') return false;
+    if (filtr === 'zmena' && !d.navod.zmena) return false;
+    if ($('#obal').value && d.obal !== $('#obal').value) return false;
+    return !q || nwHledej(q, [d.kod, d.nazev, d.obal, d.sablona, d.kroky.map(s => s.text)]);
+  }
+  const vybrane = () => D.filter(d => vyhovuje(d, $('#q').value.trim().toLowerCase()));
+  function draw() {
+    const L = vybrane();
+    $('#chips').innerHTML = FILTRY.map(([k, n]) => `<button class="chip${filtr === k ? ' on' : ''}" data-f="${k}">${n}</button>`).join('');
+    $('#chips').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { filtr = b.dataset.f; draw(); });
+    $('#tisk').textContent = `🖨 Karty A4 (${L.length})`;
+    $('#list').innerHTML = L.map(d => `<div class="card${d.kod === open1 ? ' open' : ''}" data-k="${esc(d.kod)}">
+      <div class="hd"><div class="n">${esc(d.nazev)}<div class="k">${esc(d.kod)} · ${esc(d.obal)}${d.vlastni_slozeni ? ' · vlastní složení' : ''}</div></div>
+        <span class="tag">⏱ ${kap(d)}</span>
+        ${d.overit.length ? `<span class="tag w">⚠️ OVĚŘIT ${d.overit.length}</span>` : '<span class="tag g">✅ úplný</span>'}
+        ${d.navod.stav === 'upraveny' ? '<span class="tag">✏️ návod</span>' : ''}${d.navod.zmena ? '<span class="tag w">🔄 data se změnila</span>' : ''}
+        ${d.mereni ? '<span class="tag g">📏 měřeno</span>' : ''}</div>
+      <div class="body">${steps(d)}
+        <div class="meta">⏱ Kapacita: <b>${kap(d)}</b>${d.ks_h_zdroj ? ' (' + esc(d.ks_h_zdroj) + ')' : ''}${d.soucet_s ? ` · součet kroků ${sec(d.soucet_s)}` : ''}</div>
+        ${d.mereni ? `<div class="ok">${esc(mer(d))}</div>` : ''}
+        ${d.overit.filter(o => !o.startsWith('plnění:')).map(o => `<div class="ov">⚠️ OVĚŘIT: ${esc(o)}</div>`).join('')}
+        ${d.navod.zmena ? '<div class="ov">🔄 Složení dárku se od uložení návodu změnilo — zkontroluj návod v aplikaci.</div>' : ''}
+        <div class="acts"><a class="btn" href="${navodUrl(d.kod)}" target="_top">🎥 Návod v aplikaci</a>
+          <button class="btn l" data-p="${esc(d.kod)}">🖨 Karta A4</button></div></div></div>`).join('')
+      || '<div class="msg">Nic nevyhovuje filtru.</div>';
+    $('#list').querySelectorAll('.card .hd').forEach(h => h.onclick = () => h.parentNode.classList.toggle('open'));
+    $('#list').querySelectorAll('[data-p]').forEach(b => b.onclick = () => tisk(D.filter(d => d.kod === b.dataset.p)));
+    if (open1) { const c = document.querySelector(`.card[data-k="${CSS.escape(open1)}"]`); if (c) c.scrollIntoView({block: 'center'}); open1 = ''; }
+  }
+  function tisk(L) {
+    if (!L.length) return;
+    if (L.length > 60 && !confirm(`Tisknout ${L.length} karet?`)) return;
+    $('#a4').innerHTML = L.map(d => `<div class="sheet"><div class="top"><div><h2>${esc(d.nazev)}</h2>
+        <div class="meta">${esc(d.kod)} · ${esc(d.obal)} · ⏱ ${kap(d)}</div></div>
+        <img src="/api/appka/navod-qr.svg?kod=${encodeURIComponent(d.kod)}" alt="QR návodu"></div>
+      ${steps(d)}${d.overit.filter(o => !o.startsWith('plnění:')).map(o => `<div class="ov">⚠️ OVĚŘIT: ${esc(o)}</div>`).join('')}
+      <div class="meta">📱 QR = návod s fotkami v aplikaci Nutworld · vytištěno ${new Date().toLocaleDateString('cs-CZ')}</div></div>`).join('');
+    const imgs = [...$('#a4').querySelectorAll('img')];
+    Promise.all(imgs.map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }))).then(() => print());
+  }
+  $('#q').oninput = draw; $('#obal').onchange = draw; $('#tisk').onclick = () => tisk(vybrane());
+  if (P.get('q')) $('#q').value = P.get('q');
+  fetch('/api/appka/postupy', {credentials: 'same-origin'}).then(async r => {
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(r.status === 403 ? 'Postupy jsou součást 🎥 Návodů — zatím nejsou spuštěné pro tvoji roli (spouští Honza 🚀 v aplikaci).' : (j.chyba || 'Chyba ' + r.status));
+    return j;
+  }).then(j => {
+    D = j.darky || [];
+    const obaly = [...new Set(D.map(d => d.obal))].sort((a, b) => a.localeCompare(b, 'cs'));
+    $('#obal').innerHTML += obaly.map(o => `<option>${esc(o)}</option>`).join('');
+    if (P.get('obal')) $('#obal').value = P.get('obal');
+    const upr = D.filter(d => d.navod.stav === 'upraveny').length, mer_ = D.filter(d => d.mereni).length;
+    $('#stats').innerHTML = `<div class="st"><b>${D.length}</b> aktivních dárků</div><div class="st"><b>${j.uplne}</b> ✅ úplný postup</div>
+      <div class="st"><b>${j.overit}</b> ⚠️ OVĚŘIT</div><div class="st"><b>${upr}</b> ✏️ upravený návod</div><div class="st"><b>${mer_}</b> 📏 naměřeno</div>
+      <div class="st">obnoveno ${esc(j.cas)}</div>`;
+    draw();
+    if (P.get('tisk') && P.get('kod')) tisk(D.filter(d => d.kod === P.get('kod')));
+  }).catch(e => { $('#list').innerHTML = `<div class="msg">${esc(e.message)}</div>`; });
+</script>
+<script src="nw-asistent.js" defer></script>
+</body>
+</html>

@@ -83,6 +83,7 @@
     el.classList.add('nwpt');
     el.innerHTML = `<p class="m" style="margin-bottom:8px">Polotovar = směs namíchaná dopředu nebo sáčky do dárků naplněné dopředu. Suroviny se odepíšou <b>jednou</b> — při namíchání / naplnění. Kdo pak balí směs nebo skládá dárek, bere z kbelíku / bedny; suroviny se podruhé neodepisují.</p>
       <div data-x="uk"></div>
+      <div data-x="dop"></div>
       <h3>📋 Kolik které směsi namíchat</h3>
       <div class="r"><div><label class="l">Období</label><select data-x="obd"><option value="0">Dnes</option><option value="1">Do zítřka</option><option value="7" selected>Týden</option><option value="14">2 týdny</option><option value="9999">Vše</option></select></div>
         <div><label class="l">Hledat</label><input data-x="q" placeholder="směs"></div>
@@ -112,8 +113,39 @@
     async function load() {
       try { PT = await get('polotovary'); } catch (e) { msg('mix', 'err', esc(e.message)); return; }
       $('cas').textContent = PT.plan.objednavky_cas ? 'objednávky ' + new Date(PT.plan.objednavky_cas).toLocaleString('cs-CZ') : '';
-      plan(); stav(); if (typeof ukDraw === 'function' && UK) ukDraw();
+      plan(); stav(); dopredu(); if (typeof ukDraw === 'function' && UK) ukDraw();
     }
+    // 📦 Dárkovna dopředu (Jan 2026-12-07 „komponenty dopředu šikovně“): month plan from vyroba_abc_report.py —
+    // boxes to fold / ribbons to tie in the quieter months before the gifts are made; suggestion = this month's plan,
+    // at most what the next 3 months need minus what is already folded
+    function dopredu() {
+      const D = PT.dopredu || {}, el_ = $('dop');
+      if (!D.poskladat) { el_.innerHTML = ''; return; }
+      const MES = ['', 'leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
+      const m = new Date().getMonth() + 1, nx = i => (m - 1 + i) % 12 + 1;
+      const plan_ = D.poskladat[m] || {}, slo = Object.fromEntries((PT.krabice || []).map(k => [k.klic, k.slozeno || 0]));
+      const potr = b => [0, 1, 2, 3].reduce((a, i) => a + ((D.potreba[nx(i)] || {})[b] || 0), 0);
+      const keys = [...new Set([...Object.keys(plan_), ...Object.keys(D.potreba[m] || {}), ...Object.keys(D.potreba[nx(1)] || {})])]
+        .filter(b => (plan_[b] || 0) >= 10 || potr(b) >= 10).sort((a, b) => (plan_[b] || 0) - (plan_[a] || 0) || potr(b) - potr(a));
+      const navrh = b => Math.max(0, Math.min(plan_[b] || 0, potr(b) - (slo[b] || 0)));
+      const r10 = x => Math.ceil(x / 10) * 10;
+      const ml = (D.masle_uvazat || {})[m] || 0, mlP = [0, 1, 2, 3].reduce((a, i) => a + ((D.masle_potreba || {})[nx(i)] || 0), 0);
+      el_.innerHTML = `<h3>📦 Dárkovna dopředu — ${MES[m]}</h3>
+        <p class="m">Krabice a mašle se chystají v klidnějších měsících dopředu (plán výroby z prodejů za 12 měsíců). Návrh = plán na tento měsíc, nejvýš co je potřeba na 3 měsíce dopředu, minus už složené.</p>
+        <div class="tb"><table><thead><tr><th>Co</th><th class="n">Plán ${MES[m]}</th><th class="n">Potřeba ${MES[m]} – ${MES[nx(3)]}</th><th class="n">Složeno</th><th class="n">Navrhuji</th><th></th></tr></thead><tbody>` +
+        keys.map(b => { const nv = navrh(b);
+          return `<tr><td>📦 ${esc(D.nazvy[b] || b)}</td><td class="n">${fmt(plan_[b] || 0, 0)}</td><td class="n">${fmt(potr(b), 0)}</td><td class="n">${fmt(slo[b] || 0, 0)}</td>
+          <td class="n ${nv ? 'minus' : 'plus'}"><b>${nv ? fmt(r10(nv), 0) : '✓'}</b></td>
+          <td>${nv && ukZadat() ? `<button class="b lite" data-dk="${esc(b)}" data-mn="${r10(nv)}">📋 Úkol</button>` : ''}${ukChips('polotovar:krabice:' + b)}</td></tr>`; }).join('') +
+        (ml || mlP ? `<tr><td>🎀 Mašličky</td><td class="n">${fmt(ml, 0)}</td><td class="n">${fmt(mlP, 0)}</td><td class="n m">—</td><td class="n"><b>${ml ? fmt(r10(ml), 0) : '✓'}</b></td>
+          <td>${ml && ukZadat() ? `<button class="b lite" data-dm="${r10(ml)}">📋 Úkol</button>` : ''}</td></tr>` : '') +
+        (keys.length || ml ? '' : `<tr><td colspan="6" class="m">V ${MES[m]} se dopředu nic nechystá.</td></tr>`) +
+        `</tbody></table></div><p class="m">Celý plán po měsících: plán výroby (Jan) · přepočet z prodejů ${D.vytvoreno ? fdate(D.vytvoreno) : ''}.</p>`;
+    }
+    $('dop').addEventListener('click', e => {
+      const b = e.target.closest('[data-dk]'); if (b) ukForm('krabice', { kod: b.dataset.dk, mn: b.dataset.mn });
+      const r = e.target.closest('[data-dm]'); if (r) ukForm('vazani', { kod: 'mašličky na dárky', mn: r.dataset.dm });
+    });
     function doData() { const d = new Date(); d.setDate(d.getDate() + Math.min(+$('obd').value, 3650)); return d.toISOString().slice(0, 10); }
     function plan() {
       if (!PT) return;

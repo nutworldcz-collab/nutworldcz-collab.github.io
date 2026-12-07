@@ -833,6 +833,15 @@ window.NW_STRANKY = [
   "hlavni": 1
  },
  {
+  "soubor": "darky-procistit.html",
+  "skupina": "jan",
+  "ikona": "🧹",
+  "nazev": "Pročistit dárky",
+  "popis": "Dárky prodané méně než 12× za rok — doporučení z dat (nechat / jen na objednávku / vypnout) s důvodem, rozhodnutí a vypnutí v Shoptetu CZ+SK (náhled, ↩ vrátit)",
+  "v": "schvalit.html",
+  "jen": ["Jan Vlček"]
+ },
+ {
   "soubor": "chybi.html",
   "skupina": "sklad",
   "jen": [
@@ -895,6 +904,14 @@ window.NW_STRANKY = [
   "nazev": "QR návodu (tisk)",
   "popis": "Arch A5 s QR na pracovní stůl — naskenuj a v aplikaci se otevře návod s fotkami",
   "skryto": 1
+ },
+ {
+  "soubor": "postupy-darku.html",
+  "skupina": "vyroba",
+  "ikona": "📋",
+  "nazev": "Postupy výroby dárků",
+  "popis": "Standardní postup ke každému dárku: co připravit, plnění, tavení, mašle, štítek, čas na kus — karta A4 s QR na stůl",
+  "v": "vyroba.html"
  },
  {
   "soubor": "predavka-tisk.html",
