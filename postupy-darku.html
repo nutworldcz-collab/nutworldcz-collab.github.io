@@ -46,6 +46,10 @@
   ol.kroky{margin:4px 0 8px;padding-left:24px}
   ol.kroky li{margin:5px 0}
   .t{font-size:12px;color:#6b5240;white-space:nowrap}
+  .dil{margin:8px 0 2px;padding:5px 10px;border-radius:8px;font-weight:800;font-family:'Exo 2',Arial,sans-serif;font-size:14px;display:flex;justify-content:space-between;gap:8px}
+  .dil.balirna{background:#f6ead9;color:#5c381f;border-left:5px solid #83502e}
+  .dil.darkovna{background:#fdf3dc;color:#7a5200;border-left:5px solid #f7ab31}
+  .dil span{font-weight:400;font-size:12px}
   .ov{background:#fff5f7;border:1.5px solid var(--ru);border-radius:10px;padding:7px 10px;font-size:13px;margin:6px 0}
   .ok{background:#eef6e7;border:1.5px solid var(--ze);border-radius:10px;padding:7px 10px;font-size:13px;margin:6px 0}
   .msg{background:#fff7e6;border:1.5px solid var(--zl);border-radius:12px;padding:10px 12px}
@@ -64,6 +68,7 @@
     .sheet ol{padding-left:8mm}.sheet li{margin:2.2mm 0}
     .sheet .meta{font-size:11pt;color:#333}
     .sheet .ov{border:1px solid #000;background:#fff}
+    .sheet .dil{background:#fff;border:1px solid #000;border-left:4mm solid #000;font:bold 13pt Arial}
   }
 </style>
 </head>
@@ -76,6 +81,7 @@
   <div class="bar">
     <input id="q" type="search" placeholder="Hledej dárek, kód, obal, produkt…">
     <select id="obal"><option value="">Všechny obaly</option></select>
+    <select id="dil" title="Kterou část postupu ukázat / tisknout"><option value="">🥜+🎁 Obě dílny</option><option value="balirna">🥜 Jen balírna</option><option value="darkovna">🎁 Jen dárkovna</option></select>
     <button class="btn l" id="tisk">🖨 Karty A4 (vybrané)</button>
   </div>
   <div class="bar" id="chips"></div>
@@ -97,16 +103,27 @@
     const o = d.ks_h ? Math.round((m.ks_h - d.ks_h) / d.ks_h * 100) : null;
     return `📏 Naměřeno ${cz(m.ks_h)} ks/h (${m.ukolu} úkolů, ${m.ks} ks)` + (o !== null ? ` — ${o > 0 ? '+' : ''}${o} % proti postupu` : '');
   }
-  function steps(d) {
-    return `<ol class="kroky">${d.kroky.map(s => `<li>${esc(s.ikona)} ${esc(s.text)}${s.cas_s ? ` <span class="t">⏱ ${sec(s.cas_s)}${s.zdroj ? ' · ' + esc(s.zdroj) : ''}</span>` : ''}`
-      + (s.overit ? `<div class="ov">⚠️ OVĚŘIT: ${esc(s.overit)}</div>` : '') + '</li>').join('')}</ol>`;
+  // Jan 2026-12-07: the procedure is split — balírna fills (and hands the crate over), dárkovna completes;
+  // the split = the warehouse's packaging split per component (sklad obaly_dilna)
+  const DIL = {balirna: '🥜 Balírna', darkovna: '🎁 Dárkovna'};
+  const dilOf = s => s.dilna || 'darkovna';
+  function steps(d, dil = $('#dil').value) {
+    const grp = Object.keys(DIL).filter(k => (!dil || dil === k) && d.kroky.some(s => dilOf(s) === k));
+    if (!grp.length) return `<div class="msg">${dil === 'balirna' ? 'Balírna u tohoto dárku nic nedělá — vše na dárkovně.' : 'Dárkovna u tohoto dárku nic nedělá.'}</div>`;
+    let n = 0;
+    return grp.map(k => { const S = d.kroky.filter(s => dilOf(s) === k), t = S.reduce((a, s) => a + (s.cas_s || 0), 0);
+      return `<div class="dil ${k}">${DIL[k]}${t ? `<span>⏱ ${sec(t)} / ks</span>` : ''}</div><ol class="kroky" start="${n + 1}">${S.map(s => { n++;
+        return `<li>${esc(s.ikona)} ${esc(s.text)}${s.cas_s ? ` <span class="t">⏱ ${sec(s.cas_s)}${s.zdroj ? ' · ' + esc(s.zdroj) : ''}</span>` : ''}`
+        + (s.overit ? `<div class="ov">⚠️ OVĚŘIT: ${esc(s.overit)}</div>` : '') + '</li>'; }).join('')}</ol>`; }).join('');
   }
+  const dilTag = d => Object.keys(DIL).filter(k => d.kroky.some(s => dilOf(s) === k)).map(k => DIL[k].split(' ')[0]).join('+');
   function vyhovuje(d, q) {
     if (filtr === 'overit' && !d.overit.length) return false;
     if (filtr === 'uplne' && d.overit.length) return false;
     if (filtr === 'upraveny' && d.navod.stav !== 'upraveny') return false;
     if (filtr === 'zmena' && !d.navod.zmena) return false;
     if ($('#obal').value && d.obal !== $('#obal').value) return false;
+    if ($('#dil').value && !d.kroky.some(s => dilOf(s) === $('#dil').value)) return false;
     return !q || nwHledej(q, [d.kod, d.nazev, d.obal, d.sablona, d.kroky.map(s => s.text)]);
   }
   const vybrane = () => D.filter(d => vyhovuje(d, $('#q').value.trim().toLowerCase()));
@@ -117,7 +134,7 @@
     $('#tisk').textContent = `🖨 Karty A4 (${L.length})`;
     $('#list').innerHTML = L.map(d => `<div class="card${d.kod === open1 ? ' open' : ''}" data-k="${esc(d.kod)}">
       <div class="hd"><div class="n">${esc(d.nazev)}<div class="k">${esc(d.kod)} · ${esc(d.obal)}${d.vlastni_slozeni ? ' · vlastní složení' : ''}</div></div>
-        <span class="tag">⏱ ${kap(d)}</span>
+        <span class="tag" title="Které dílny na dárku pracují">${dilTag(d)}</span><span class="tag">⏱ ${kap(d)}</span>
         ${d.overit.length ? `<span class="tag w">⚠️ OVĚŘIT ${d.overit.length}</span>` : '<span class="tag g">✅ úplný</span>'}
         ${d.navod.stav === 'upraveny' ? '<span class="tag">✏️ návod</span>' : ''}${d.navod.zmena ? '<span class="tag w">🔄 data se změnila</span>' : ''}
         ${d.mereni ? '<span class="tag g">📏 měřeno</span>' : ''}</div>
@@ -136,15 +153,17 @@
   function tisk(L) {
     if (!L.length) return;
     if (L.length > 60 && !confirm(`Tisknout ${L.length} karet?`)) return;
-    $('#a4').innerHTML = L.map(d => `<div class="sheet"><div class="top"><div><h2>${esc(d.nazev)}</h2>
-        <div class="meta">${esc(d.kod)} · ${esc(d.obal)} · ⏱ ${kap(d)}</div></div>
+    const dv = $('#dil').value;
+    $('#a4').innerHTML = L.map(d => `<div class="sheet"><div class="top"><div><h2>${dv ? DIL[dv] + ' · ' : ''}${esc(d.nazev)}</h2>
+        <div class="meta">${esc(d.kod)} · ${esc(d.obal)} · ⏱ ${kap(d)}${dv ? '' : ' · část 🥜 balírna + 🎁 dárkovna'}</div></div>
         <img src="/api/appka/navod-qr.svg?kod=${encodeURIComponent(d.kod)}" alt="QR návodu"></div>
       ${steps(d)}${d.overit.filter(o => !o.startsWith('plnění:')).map(o => `<div class="ov">⚠️ OVĚŘIT: ${esc(o)}</div>`).join('')}
       <div class="meta">📱 QR = návod s fotkami v aplikaci Nutworld · vytištěno ${new Date().toLocaleDateString('cs-CZ')}</div></div>`).join('');
     const imgs = [...$('#a4').querySelectorAll('img')];
     Promise.all(imgs.map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }))).then(() => print());
   }
-  $('#q').oninput = draw; $('#obal').onchange = draw; $('#tisk').onclick = () => tisk(vybrane());
+  $('#q').oninput = draw; $('#obal').onchange = draw; $('#dil').onchange = draw;
+  if (DIL[P.get('dilna')]) $('#dil').value = P.get('dilna'); $('#tisk').onclick = () => tisk(vybrane());
   if (P.get('q')) $('#q').value = P.get('q');
   fetch('/api/appka/postupy', {credentials: 'same-origin'}).then(async r => {
     const j = await r.json().catch(() => ({}));
