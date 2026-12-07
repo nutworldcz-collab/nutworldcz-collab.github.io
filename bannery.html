@@ -109,6 +109,7 @@ textarea{min-height:64px;resize:vertical}
 .st-arch b{font-family:'Exo 2',sans-serif;color:var(--bd)}
 .vd-odhad{background:#fff3dc;border:1.5px solid var(--amb);border-radius:10px;padding:10px 14px;margin:10px 0;font-size:13px}
 .vd-odhad b{font-family:'Exo 2',sans-serif;font-size:16px;color:var(--bd)}
+.vd-prod{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px}
 .vd-videa{display:flex;flex-wrap:wrap;gap:14px;margin:8px 0}
 .vd-videa video{height:360px;max-width:100%;border-radius:10px;background:#000;display:block}
 .vd-videa .f{font-size:12px;color:#8a7360;text-align:center}
@@ -982,11 +983,15 @@ async function vdNacti(){
     const acts = VD.admin ? `<div class="acts">${r.stav === 'chyba' ? `<button class="btn small" type="button" onclick="vdZnovu('${r.id}',this)">↻ Zkusit znovu (zaplacené části se použijí)</button>` : ''}
       ${r.stav === 'hotovo' ? `<button class="btn small" type="button" onclick="vdPopup('${r.id}',this)">📣 ${r.popup ? 'Znovu do popupu' : 'Do popupu na e-shop'}</button>` : ''}
       ${r.popup ? '<a class="btn ghost small" href="/popupy.html">Otevřít popupy ↗</a>' : ''}
+      ${r.stav === 'hotovo' ? `<span class="vd-prod">🛒 Na stránce produktu: <input id="vdp-${r.id}" value="${esc((r.produkty && r.produkty.length ? r.produkty : (r.produkt_kod ? [String(r.produkt_kod).split('/')[0]] : [])).join(', '))}" placeholder="kódy, např. 89, 110" style="width:130px">
+        <button class="btn small" type="button" onclick="vdProdukt('${r.id}',this)">${r.produkty && r.produkty.length ? '💾 Uložit' : '▶ Zobrazit na produktu'}</button>
+        ${r.produkty && r.produkty.length ? `✅ běží na ${esc(r.produkty.join(', '))}` : ''}
+        ${r.produkt && r.produkt.url ? `<a class="btn ghost small" target="_blank" rel="noopener" href="${esc(r.produkt.url)}?nwvideo=${r.id}">👀 Náhled</a>` : ''}</span>` : ''}
       ${r.stav !== 'bezi' ? `<button class="btn ghost small" type="button" onclick="vdSmazat('${r.id}')">🗑 Smazat</button>` : ''}</div>` : '';
     return `<div class="card${location.hash === '#video-'+r.id ? ' hl' : ''}" id="video-${r.id}"><h3>${esc(r.nazev)}</h3>
       <div class="meta">${esc(T[r.typ] || r.typ)} · ${r.jazyky.map(j => j.toUpperCase()).join(' + ')} · ${esc(r.autor || '')} · ${new Date(r.vytvoreno).toLocaleString('cs-CZ')}
       ${r.cena_kc != null ? ' · stálo ' + Math.round(r.cena_kc) + ' Kč' : r.odhad_kc ? ' · odhad ' + r.odhad_kc + ' Kč' : ''}</div>
-      ${stav}<div class="vd-videa">${files}</div>${acts}</div>`; }).join('') : '<div class="hint">Zatím žádná videa.</div>';
+      ${stav}${vdKontrola(r)}<div class="vd-videa">${files}</div>${acts}</div>`; }).join('') : '<div class="hint">Zatím žádná videa.</div>';
   clearTimeout(vdTimer);
   if (VD.videa.some(x => x.stav === 'ceka' || x.stav === 'bezi')) vdTimer = setTimeout(vdNacti, 10000);
 }
@@ -995,6 +1000,38 @@ async function vdPopup(id, b){   // small web copy for the e-shop popup (nothing
   try { const r = await api(`/videa/${id}/popup`, {});
     b.textContent = `✅ Připraveno (${Object.entries(r.velikost_kb).map(([j,k]) => j.toUpperCase()+' '+k+' kB').join(', ')}) — vyber ho v Popupech`; vdNacti(); }
   catch(e) { alert(e.message); b.disabled = false; b.textContent = '📣 Do popupu na e-shop'; }
+}
+function vdKontrola(r){   // AI quality check (nw_videa: start frame before paying, finished video frame by frame)
+  let h = '';
+  if (r.stav === 'chyba' && /^Kontrola startovního/.test(r.chyba || '') && VD.admin)
+    h += `<div class="acts"><a class="btn ghost small" target="_blank" href="${vdF(r.id)}start_zamitnuty.png">👀 Zamítnutý obrázek</a>
+      <button class="btn small" type="button" onclick="vdStartOk('${r.id}',this)">✅ Obrázek je OK, pokračovat</button></div>`;
+  const k = r.kontrola || {};
+  const j = Object.keys(k);
+  if (j.length) {
+    const vady = j.flatMap(x => (k[x].vady || []).map(v => `<li><b>${x.toUpperCase()}${v.cas ? ' ' + esc(v.cas) : ''}</b> – ${esc(v.co)}</li>`));
+    h += vady.length ? `<div class="msg err">🤖 AI kontrola našla ${vady.length} ${vady.length === 1 ? 'vadu' : vady.length < 5 ? 'vady' : 'vad'} – projdi před zveřejněním:<ul style="margin:4px 0 0 18px">${vady.join('')}</ul></div>`
+      : '<div class="msg info">🤖 AI kontrola: bez nalezených vad (i tak se podívej sám).</div>';
+  }
+  if (r.stav === 'hotovo' && VD.admin)
+    h += `<div class="acts"><input id="vdv-${r.id}" placeholder="Vada, kterou AI přehlédla (např. bílý okraj za sáčkem)" style="flex:1;min-width:220px">
+      <button class="btn ghost small" type="button" onclick="vdPoucka('${r.id}',this)">📝 Naučit – hlídat u dalších videí</button></div>`;
+  return h;
+}
+async function vdStartOk(id, b){ b.disabled = true; try { await api(`/videa/${id}/schvalit_start`, {}); vdNacti(); } catch(e) { alert(e.message); b.disabled = false; } }
+async function vdPoucka(id, b){
+  const t = $('#vdv-'+id).value.trim(); if (!t) return;
+  b.disabled = true;
+  try { const r = await api(`/videa/${id}/poucka`, {text: t}); $('#vdv-'+id).value = ''; b.textContent = `✅ Uloženo – AI teď hlídá ${r.poucky.length} pravidel`; }
+  catch(e) { alert(e.message); b.disabled = false; }
+}
+async function vdProdukt(id, b){   // video bubble on e-shop product pages (CZ+SK); empty = remove
+  const kody = $('#vdp-'+id).value.trim();
+  if (!kody && !confirm('Odebrat video ze stránek produktů?')) return;
+  b.disabled = true; b.innerHTML = '<span class="spin"></span>Ukládám…';
+  try { const r = await api(`/videa/${id}/produkt`, {produkty: kody});
+    b.textContent = r.produkty.length ? '✅ Do pár minut na e-shopu' : '✅ Odebráno'; setTimeout(vdNacti, 1500); }
+  catch(e) { alert(e.message); b.disabled = false; b.textContent = '💾 Uložit'; }
 }
 async function vdZnovu(id, b){ b.disabled = true; try { await api(`/videa/${id}/znovu`, {}); vdNacti(); } catch(e) { alert(e.message); b.disabled = false; } }
 function vdSmazat(id){
