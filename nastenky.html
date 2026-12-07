@@ -588,7 +588,8 @@ async function loadZakazka(id) {
     `<div class="row" style="gap:6px;flex-wrap:wrap">` +
     [`DK_105x148|Dárkovna 3|105×148 mm`,`DK_74x105|Dárkovna 1|74×105 mm`,`DK_69x75|Dárkovna 2|69×75 mm`].map(t => {
       const [tkey, tname, tsize] = t.split('|');
-      return `<button class="btn sm" onclick="zkTisk('${tkey}','${esc(tname)}','${tsize}')">${tname} <span style="color:var(--muted);font-weight:400">${tsize}</span></button>`;
+      const spdf = JSON.stringify(z.stitky_pdf.map(p => p.nazev)).replace(/'/g, "\\'");
+      return `<button class="btn sm" onclick="zkTisk('${tkey}','${esc(tname)}','${tsize}',${spdf})">${tname} <span style="color:var(--muted);font-weight:400">${tsize}</span></button>`;
     }).join('') + `</div>` +
     `<div id="zkfform" style="margin-top:8px"></div>`;
   h += `<div class="sec">🌐 Pro zákazníka</div><div class="row" style="gap:6px">` +
@@ -637,23 +638,46 @@ async function zakaznikOdkaz() {
   } catch (e) { toast(e.message); }
 }
 let _zkTiskKey = null;
-function zkTisk(tkey, tname, tsize) {
+function zkTisk(tkey, tname, tsize, stitkyPdf) {
   const box = $('zkfform'); if (!box) return;
   if (_zkTiskKey === tkey) { box.innerHTML = ''; _zkTiskKey = null; return; }
   _zkTiskKey = tkey;
+  // auto-detect default language from attached štítky: if only SK štítky present → SK
+  const hasCZ = (stitkyPdf || []).some(p => /\bCZ\b/i.test(p));
+  const hasSK = (stitkyPdf || []).some(p => /\bSK\b/i.test(p));
+  const defJaz = (!hasCZ && hasSK) ? 'sk' : 'cz';
   box.innerHTML = `<div style="background:var(--bg2,#f5f5f5);border:1px solid var(--border,#ddd);border-radius:8px;padding:12px;margin-top:4px">` +
     `<div style="font-weight:600;margin-bottom:8px">🖨 ${esc(tname)} — ${esc(tsize)}</div>` +
     `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">` +
     `<label style="font-size:12px">Kód produktu<br><input class="inp" id="zktk_kod" placeholder="např. 4038" style="width:100%;margin-top:2px"></label>` +
-    `<label style="font-size:12px">Jazyk<br><select class="inp" id="zktk_jaz" style="width:100%;margin-top:2px"><option value="cz">CZ</option><option value="sk">SK</option></select></label>` +
+    `<label style="font-size:12px">Jazyk<br><select class="inp" id="zktk_jaz" style="width:100%;margin-top:2px"><option value="cz"${defJaz==='cz'?' selected':''}>CZ</option><option value="sk"${defJaz==='sk'?' selected':''}>SK</option></select></label>` +
     `<label style="font-size:12px">Šarže<br><input class="inp" id="zktk_sarze" placeholder="např. E13260454D" style="width:100%;margin-top:2px"></label>` +
     `<label style="font-size:12px">DMT (RRRR-MM-DD)<br><input class="inp" id="zktk_dmt" placeholder="2027-07-27" style="width:100%;margin-top:2px"></label>` +
     `</div>` +
     `<label style="font-size:12px;display:block;margin-bottom:8px">Počet kusů<br><input class="inp" id="zktk_ks" type="number" min="1" value="1" style="width:80px;margin-top:2px"></label>` +
     `<div class="row" style="gap:6px">` +
-    `<button class="btn sm pri" onclick="zkTiskOdeslat('${tkey}','${esc(tname)}')">🖨 Tisknout</button>` +
-    `<button class="btn sm" onclick="zkTisk('${tkey}','${esc(tname)}','${esc(tsize)}')">Zrušit</button>` +
+    `<button class="btn sm pri" onclick="zkTiskPotvrd('${tkey}','${esc(tname)}','${esc(tsize)}')">Zkontrolovat →</button>` +
+    `<button class="btn sm" onclick="zkTisk('${tkey}')">Zrušit</button>` +
     `</div><div id="zktk_msg" style="font-size:12px;margin-top:6px"></div></div>`;
+}
+function zkTiskPotvrd(tkey, tname, tsize) {
+  const kod = $('zktk_kod')?.value.trim();
+  const jaz = $('zktk_jaz')?.value || 'cz';
+  const sarze = $('zktk_sarze')?.value.trim();
+  const dmt = $('zktk_dmt')?.value.trim();
+  const ks = parseInt($('zktk_ks')?.value || '1', 10);
+  const msg = $('zktk_msg');
+  if (!kod) { if (msg) msg.innerHTML = '<span style="color:var(--pink)">Zadej kód produktu.</span>'; return; }
+  if (msg) msg.innerHTML =
+    `<div style="background:#fff9ed;border:1.5px solid #f7ab31;border-radius:7px;padding:10px 12px;margin-top:4px">` +
+    `<div style="font-size:13px;margin-bottom:8px">` +
+    `<b>Tisknout ${ks}× na ${esc(tname)}</b> (${esc(tsize)})<br>` +
+    `<span style="color:var(--muted)">Produkt: ${esc(kod)} · Jazyk: ${jaz.toUpperCase()}` +
+    (sarze ? ` · Šarže: ${esc(sarze)}` : '') + (dmt ? ` · DMT: ${esc(dmt)}` : '') + `</span></div>` +
+    `<div class="row" style="gap:6px">` +
+    `<button class="btn sm pri" onclick="zkTiskOdeslat('${tkey}','${esc(tname)}')">✅ Ano, tisknout ${ks}×</button>` +
+    `<button class="btn sm" onclick="$('zktk_msg').innerHTML=''">← Zpět</button>` +
+    `</div></div>`;
 }
 async function zkTiskOdeslat(tkey, tname) {
   const kod = $('zktk_kod')?.value.trim();
@@ -662,7 +686,6 @@ async function zkTiskOdeslat(tkey, tname) {
   const dmt = $('zktk_dmt')?.value.trim();
   const ks = parseInt($('zktk_ks')?.value || '1', 10);
   const msg = $('zktk_msg');
-  if (!kod) { if (msg) msg.innerHTML = '<span style="color:var(--pink)">Zadej kód produktu.</span>'; return; }
   if (msg) msg.innerHTML = '<span style="color:var(--muted)">Odesílám do fronty…</span>';
   try {
     const r = await fetch('/api/sklad/stitek_vyrobku/zebra', {method: 'POST', credentials: 'same-origin',
@@ -670,7 +693,7 @@ async function zkTiskOdeslat(tkey, tname) {
       body: JSON.stringify({kod, jazyk: jaz, sarze: sarze || null, dmt: dmt || null, kusu: ks, tiskar: tkey})});
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.chyba || ('Chyba ' + r.status));
-    if (msg) msg.innerHTML = `<span style="color:green">✅ ${j.zprava || 'Přidáno do fronty — tiskárna vytiskne za chvíli.'}</span>`;
+    if (msg) msg.innerHTML = `<span style="color:green">✅ ${j.zprava || `${ks}× odesláno na ${esc(tname)} — tiskárna vytiskne za chvíli.`}</span>`;
   } catch (e) {
     if (msg) msg.innerHTML = `<span style="color:var(--pink)">❌ ${esc(e.message)}</span>`;
   }
