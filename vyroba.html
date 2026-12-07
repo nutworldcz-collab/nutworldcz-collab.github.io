@@ -1356,6 +1356,7 @@ function obInnerText(text,g){
 // packaging template of a whole product (title, or the box written at its items)
 function obProductKey(prod){
   const g=prod.slozeni.reduce((a,c)=>a+(parseFloat(c.gram)||0),0);
+  const own=prod.kod&&NW_OBALY.darky&&NW_OBALY.darky[String(prod.kod).trim().replace(/^SKX/i,'')]; if(own) return own;   // gift's own packaging (Jan 2026-12-07)
   for(const c of prod.slozeni){ const x=obKey(c.obal,parseFloat(c.gram)||0); if(x&&obIsBox(x.key)) return x.key; }   // written at the items = most exact
   let o=obKey(prod.nazev,g); if(o&&obIsBox(o.key)) return o.key;
   if(prod.slozeni.length===1){ const x=obKey(prod.slozeni[0].obal||prod.nazev,g); if(x) return x.key; }
