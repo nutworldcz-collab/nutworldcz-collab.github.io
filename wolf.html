@@ -662,6 +662,13 @@ async function loadPublic() {
   const ch = W.chat || {};
   if (ch.konverzace7 !== undefined) k.push(['💬 Chat', ch.ceka ? ch.ceka + ' čeká' : (ch.konverzace7 || 0) + ' za 7 dní',
     `7 dní: ${ch.konverzace7||0} konverzací · 🛒 ${ch.kosik7||0} · poptávky ${ch.b2b7||0} · 👎 ${ch.neg7||0} · nevěděla ${ch.mezery||0}`]);
+  // 🤖 Claude API spend (nw_usage.py on the server, 2026-12-08): month, today, $100 monthly credit from the Max plan
+  const ai = W.anthropic || {};
+  if (ai.kredit_usd) { const usd = x => '$' + (x || 0).toFixed(2).replace('.', ',');
+    const top = (ai.top || []).slice(0, 3).map(t => `${t.n} ${usd(t.usd)}`).join(' · ');
+    k.push(['🤖 Claude API (měsíc)', `${usd(ai.mesic_usd)} · ${Math.round(ai.mesic_kc || 0).toLocaleString('cs-CZ')} Kč`,
+      (ai.nad_kredit_usd ? `⚠️ nad kredit ${usd(ai.nad_kredit_usd)} z karty` : `kredit $100: zbývá ${usd(ai.kredit_zbyva_usd)}`)
+      + ` · dnes ${usd(ai.dnes_usd)}` + (top ? ` · ${top}` : '') + (ai.mereno_od > TODAY().slice(0, 8) + '01' ? ` · měřeno od ${ai.mereno_od.slice(8, 10)}. ${ai.mereno_od.slice(5, 7)}.` : '')]); }
   $('kpis').innerHTML = k.map(([l,v,s]) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
   // 👥 people right now (lide.html, live from píchačka + úkoly + dofas; Jan only) — 2026-11-29
   fetch('/api/nastenky/lide-ted', {credentials: 'same-origin', cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(L => {
