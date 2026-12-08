@@ -410,7 +410,9 @@
     ov.querySelector('.ok').onclick = async () => {
       const z = ov.querySelector('input[name="zb"]:checked');
       try { const j = await api(`${API}/${t.id}`, { akce: potvrdit ? 'potvrdit' : 'hotovo', ks: +i.value, zbytek: z && !zb.hidden ? z.value : '' }); ov.remove(); await refresh();
-        if (j && j.sklad) alert(j.sklad); }
+        if (j && j.sklad) alert(j.sklad);
+        // the page that owns the row (objednavky.html) finishes it: lot / production + hand-over window (Jan 2026-12-08)
+        if (!potvrdit) document.dispatchEvent(new CustomEvent('nw-ukol-hotovo', { detail: { ref: t.ref, ks: +i.value } })); }
       catch (e) { const er = ov.querySelector('.err'); er.hidden = false; er.textContent = e.message; }
     };
   }
