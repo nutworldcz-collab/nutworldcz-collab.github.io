@@ -1586,6 +1586,19 @@ async function toggleDone(code, row) {
   } catch (e) { alert(e.message); }
   finally { BUSY.delete(bk); }
 }
+// ✅ Hotovo of a task = the same as ticking its row: lot / production + the Hotovo window with the hand-over to dárkovna
+// (Jan 2026-12-08 „dal jsem Hotovo, odškrtlo se to, ale nenabídlo mi to tisk pro dárkovnu“)
+document.addEventListener('nw-ukol-hotovo', async e => {
+  const ref = (e.detail || {}).ref; if (!ref) return;
+  const row = [...document.querySelectorAll('.product-row[data-vref]')].find(r => vuRef(r.dataset.shop || 'cz', r.dataset.vref) === ref);
+  if (!row) return;
+  await syncDone();
+  if (zbyvaKs(portionsOf(row)) > 0) return toggleDone('', row);
+  if (row.querySelector('.ing-src-row'))          // already ticked -> window only for the hand-over (like 📤 do dárkovny)
+    apiJ('/api/appka/prace', {porce: portionsOf(row).map(p => ({den: p.den, key: p.key, delta: 0}))})
+      .then(w => hotovoOkno(row, {id: w.id, nove: portionsOf(row).map(p => ({den: p.den, key: p.key, delta: 0, made: 0})), made: 0}, hotovoKs(portionsOf(row))))
+      .catch(err => alert(err.message));
+});
 setInterval(syncDone, 10000);
 document.addEventListener('visibilitychange', syncDone);
 function applyDoneState() {
@@ -1819,6 +1832,7 @@ async function hotovoOkno(row, W, jiz = 0) {
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #efe5da;padding:7px 0">
         <div style="flex:1;min-width:180px"><input class="ho-ks" data-k="${h(x.kod)}" type="number" min="0" inputmode="numeric" value="${jiz ? '' : x.ks}" placeholder="${x.ks}"
             style="width:64px;font:800 18px 'Exo 2',sans-serif;color:#2d5a1b;border:1.5px solid #c8976a;border-radius:8px;padding:2px 6px">×
+          <span style="font-size:12px;color:#83502e" title="Kolik sáčků tenhle dárek potřebuje do dnešních objednávek">(potřeba <b>${x.ks}</b>)</span>
           ${x.pozice ? `<span style="font-family:'Exo 2',sans-serif;font-size:20px;font-weight:800;color:#da1668">${h(x.pozice)}</span> z` : 'do'} kód: <b style="font-size:16px">${h(x.kod)}</b><br>
           <span style="font-size:12.5px;color:#83502e">${h(x.nazev)}</span>${x.kombi ? `<div style="font-size:12px;color:#5c381f;margin-top:2px">${stTxt(x.st)}</div>` : ''}</div>
         <span style="font-size:11.5px;color:#8a6a4a">štítek až na krabici v dárkovně</span></div>`).join('')
