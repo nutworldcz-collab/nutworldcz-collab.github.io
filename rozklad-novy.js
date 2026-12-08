@@ -202,7 +202,7 @@
     const rows = L.map(x => {
       let h = makeProductRow(x.it, x.q, p.color, gs);
       const src = x.src;
-      const kam1 = src.length ? `<span class="nv-do">→ ${src.map(s => `${at(s.name)} <b>${s.qty}×</b>`).join(' · ')}</span>` : '';
+      const kam1 = src.length ? `<span class="nv-do">→ ${src.map(s => `${at(s.name)}${s.code ? `<span class="nv-kod" data-nvk="${at(cist(s.code))}" title="Klikni — náhled dárku">${at(cist(s.code))}</span>` : ''} <b>${s.qty}×</b>`).join(' · ')}</span>` : '';
       h = h.replace(`<span class="prod-name">${x.it.name}`, `<span class="prod-name" title="${at(x.it.name)}"><span class="nv-orig">${x.it.name}</span>${radekNazev(x.it, naz, x.sl)}${kam1}`);
       return h.replace(/<\/div>\s*$/, '<span class="nv-vic" title="Beru si / Zadat úkol">›</span></div>');
     }).join('');
