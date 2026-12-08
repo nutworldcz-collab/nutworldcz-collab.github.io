@@ -125,6 +125,7 @@ textarea{min-height:70px;resize:vertical}
      <label class="chip"><input type="radio" name="f" value="predano"><span>Předané</span></label>
      <label class="chip"><input type="radio" name="f" value="b2b"><span>Poptávky</span></label>
      <label class="chip"><input type="radio" name="f" value="neg"><span>👎</span></label>
+     <label class="chip"><input type="radio" name="f" value="archiv"><span>🗄 Archiv</span></label>
      <label class="chip"><input type="checkbox" name="sh" value="cz" checked><span>CZ</span></label>
      <label class="chip"><input type="checkbox" name="sh" value="sk" checked><span>SK</span></label>
     </div>
@@ -280,16 +281,16 @@ function avatar(k) {
 function renderList() {
   const f = document.querySelector('input[name=f]:checked').value;
   const shops = [...document.querySelectorAll('input[name=sh]:checked')].map(i => i.value);
-  const rows = S.konverzace.filter(k => shops.includes(k.shop) && (f === 'vse' || (f === 'ceka' && k.ceka) || (f === 'predano' && k.predano) || (f === 'b2b' && k.b2b) || (f === 'neg' && k.palec_dolu)));
+  const rows = S.konverzace.filter(k => shops.includes(k.shop) && (f === 'archiv' ? k.archiv : !k.archiv) && (f === 'vse' || f === 'archiv' || (f === 'ceka' && k.ceka) || (f === 'predano' && k.predano) || (f === 'b2b' && k.b2b) || (f === 'neg' && k.palec_dolu)));
   const n = S.konverzace.filter(k => k.ceka).length;
   $('cekaB').hidden = !n; $('cekaB').textContent = n;
   $('list').innerHTML = rows.length ? rows.map(k => `<div class="it${cur && cur.sid === k.sid ? ' on' : ''}" data-sid="${k.sid}">
     <div class="hd">${avatar(k)}<div class="who"><div class="nm">${esc(k.kdo)}</div>
     <div class="mini">${esc(k.stranka || '')}${k.zarizeni ? ' · ' + (k.zarizeni === 'mobil' ? '📱' : '💻') : ''}${k.konv_celkem > 1 ? ` · ${k.konv_celkem}. konverzace` : ''}${k.pozn ? ' · 📝' : ''}</div></div></div>
-    <div class="t" style="margin-top:6px"><span><span class="tag shop">${k.shop.toUpperCase()}</span>${k.ceka ? '<span class="tag ceka">čeká na vás</span>' : k.stav === 'clovek' ? '<span class="tag clovek">předáno</span>' : k.stav === 'vyrizeno' ? '<span class="tag ok">vyřízeno</span>' : ''}${k.b2b ? '<span class="tag b2b">poptávka</span>' : ''}${k.palec_dolu ? '👎' : k.palec_nahoru ? '👍' : ''}</span><span>${when(k.last)}</span></div>
+    <div class="t" style="margin-top:6px"><span><span class="tag shop">${k.shop.toUpperCase()}</span>${k.ceka ? '<span class="tag ceka">čeká na vás</span>' : k.stav === 'clovek' ? '<span class="tag clovek">předáno</span>' : k.stav === 'vyrizeno' ? '<span class="tag ok">vyřízeno</span>' : ''}${k.b2b ? '<span class="tag b2b">poptávka</span>' : ''}${k.archiv ? `<span class="tag ok">✅ hotovo${k.archiv_kdo ? ' · ' + esc(k.archiv_kdo) : ''}</span>` : ''}${k.palec_dolu ? '👎' : k.palec_nahoru ? '👍' : ''}</span><span>${when(k.last)}</span></div>
     <div class="q">${esc(k.shrnuti || k.prvni)}</div>
     <div class="mini">${k.n} zpráv${k.karty ? ` · ${k.karty} produktů ukázáno` : ''}${k.kontakt ? ' · ' + esc(k.kontakt) : ''}</div></div>`).join('')
-    : '<div class="empty">Zatím žádné konverzace.</div>';
+    : `<div class="empty">${f === 'archiv' ? 'V archivu zatím nic není. Hotové konverzace sem pošlete tlačítkem ✅ Hotovo.' : 'Zatím žádné konverzace.'}</div>`;
   $('list').querySelectorAll('.it').forEach(e => e.onclick = () => openKonv(e.dataset.sid));
 }
 async function openKonv(sid, keepDraft) {
@@ -304,6 +305,9 @@ async function openKonv(sid, keepDraft) {
     const b2b = k.b2b ? `<div class="note"><b>💼 Firemní poptávka:</b> ${esc([k.b2b.firma, k.b2b.ico && 'IČO ' + k.b2b.ico, k.b2b.pocet && k.b2b.pocet + ' ks', k.b2b.rozpocet, k.b2b.termin].filter(Boolean).join(' · '))}<br>${esc(k.b2b.poznamka)}</div>` : '';
     $('det').innerHTML = `<div class="hd" style="display:flex;gap:10px;align-items:center;margin-bottom:6px">${avatar({kdo: k.kdo, cislo: k.cislo})}<div><b style="font-size:16px;color:var(--bd)">${esc(k.kdo)}</b>
       <div class="mini">Návštěvník #${k.cislo || '?'} · e-shop .${k.shop} · ${esc(kont)}${k.zarizeni ? ' · ' + k.zarizeni : ''} · začátek ${when(k.start)} · psal ze stránky <a href="${esc(k.url)}" target="_blank">${esc(k.stranka)}</a></div></div></div>
+      ${S.muze_upravit ? `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:4px 0 8px">${k.archiv
+        ? `<span class="mini">🗄 V archivu — hotovo ${esc(k.archiv.kdo || '')} ${when(k.archiv.kdy)}. Když zákazník napíše znovu, vrátí se mezi aktivní sám.</span><button class="btn ghost small" id="arch" data-a="0" type="button">↩ Vrátit z archivu</button>`
+        : `<button class="btn dark small" id="arch" data-a="1" type="button" title="Jen pro nás — zákazník nic neuvidí">✅ Hotovo → do archivu</button><span class="mini">jen interně, zákazník nic neuvidí</span>`}</div>` : ''}
       ${k.shrnuti ? `<div class="info"><b>${esc(k.shrnuti)}</b></div>` : ''}
       ${S.muze_upravit ? `<div class="pozn"><input type="text" id="pzJm" maxlength="60" placeholder="Vlastní jméno (např. Paní z Brna – svatba)" value="${esc(k.poznamka_jmeno || '')}"><input type="text" id="pzTx" maxlength="300" placeholder="Poznámka pro vás" value="${esc(k.poznamka || '')}"><button class="btn ghost small" id="pzSave" type="button">Uložit</button></div>` : ''}${b2b}
       <div class="hist" id="hist">Načítám historii zákazníka…</div>
@@ -321,6 +325,17 @@ async function openKonv(sid, keepDraft) {
         <button class="btn ghost small" data-st="ai">🐿️ Vrátit NutWorldce</button><button class="btn ghost small" data-st="vyrizeno">✓ Vyřízeno</button></div><div id="repMsg"></div>` : ''}`;
     $('tr').scrollTop = $('tr').scrollHeight;
     loadHist(k.sid);
+    if ($('arch')) $('arch').onclick = async () => {
+      const on = $('arch').dataset.a === '1';
+      try {
+        await api('/archiv', {sid: k.sid, archiv: on ? 1 : 0}); await reload();
+        if (on) {
+          const f = document.querySelector('input[name=f]:checked').value;
+          const next = f === 'archiv' ? null : [...document.querySelectorAll('#list .it')].map(e => e.dataset.sid).find(x => x !== k.sid);
+          if (next) openKonv(next); else { cur = null; renderList(); $('det').innerHTML = '<div class="empty">✅ Hotovo, konverzace je v archivu.</div>'; }
+        } else openKonv(k.sid);
+      } catch (e) { alert(e.message); }
+    };
     if ($('pzSave')) $('pzSave').onclick = async () => {
       try { await api('/poznamka', {sid: k.sid, jmeno: $('pzJm').value, poznamka: $('pzTx').value}); await reload(); openKonv(k.sid); }
       catch (e) { alert(e.message); }
