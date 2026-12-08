@@ -192,18 +192,11 @@
     const L = b.L.slice().sort((x, y) => (x.sl - y.sl) || (x.it.is_gift - y.it.is_gift) || gramy(y.it) - gramy(x.it) || y.q - x.q);
     const naz = jmeno(L), id = shop + '|' + p.parent + '|' + b.k;
     const kg = L.reduce((a, x) => a + x.q * gramy(x.it), 0) / 1000;
-    const doy = [...new Set(L.filter(x => !x.it.is_gift).map(x => fG(gramy(x.it))).filter(Boolean))];
-    const sac = L.filter(x => x.sl), sacG = [...new Set(sac.map(x => fG(gramy(x.it))).filter(Boolean))];
-    const darky = new Set(sac.flatMap(x => x.src.map(s => s.code)));
-    const jed = L.filter(x => x.it.is_gift && !x.sl).length;
-    // codes always visible (Jan 2026-12-07): the main product number (89) + every gift code made from this kind
+    // header: only the main product number (89); gift codes/sizes are on each row with a quick look (Jan 2026-12-08)
     const cist = c => String(c || '').replace(/^SKX/i, '');
     const motiv = c => /^\d+X\d\dX/i.test(c);           // 9604X01XHARA = a gift with a motif (kelímek…), not the product
     const vlastni = L.filter(x => !x.it.is_gift || x.sl).map(x => cist(x.it.code).split('/')[0]).filter(Boolean);
     const hlavni = [...new Set(vlastni.filter(c => !motiv(c)))];
-    const darkyKody = [...new Set([...darky].map(cist).concat(L.filter(x => x.it.is_gift && !x.sl).map(x => cist(x.it.code)), vlastni.filter(motiv)).filter(Boolean))];
-    const kam = [doy.length ? `⚖️ ${doy.join(' · ')}` : '', sac.length ? `🎁 sáčky ${sacG.join(' · ')} do ${darky.size || sac.length} ${(darky.size || sac.length) === 1 ? 'dárku' : 'dárků'}` : '',
-                 jed ? `🎁 ${jed}× hotový dárek` : ''].filter(Boolean).join(' &nbsp;·&nbsp; ');
     NV.dofas[id] = {};
     L.forEach(x => { const c = kodVarianty(x.it); NV.dofas[id][c] = (NV.dofas[id][c] || 0) + x.q; });
     const rows = L.map(x => {
@@ -222,7 +215,6 @@
         <span class="nv-pp"></span>
         <button type="button" class="nh-cela" onclick="event.stopPropagation();celaKarta(this)" title="Odškrtnout celý blok najednou (znovu = vrátit)">✓ Celé</button>
         <span class="nv-tog">▾</span>
-        <div class="nv-kam">${kam}${darkyKody.length ? `<div class="nv-dkody" title="Kódy dárků, do kterých se tenhle druh vyrábí">🎁 dárky: ${darkyKody.map(c => `<span class="nv-kod" data-nvk="${at(c)}" title="Klikni — co je to za dárek">${at(c)}</span>`).join(' ')}</div>` : ''}</div>
         <span class="variant-total" data-vtotal="${b.q}" hidden></span>
       </div>
       <div class="variant-items">${rows}</div></div>`;
