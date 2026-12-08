@@ -162,7 +162,7 @@
   async function poll() {
     if (!live || timer || pushing || document.hidden || dirty()) return;
     const a = document.activeElement;
-    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.dataset.expSearch) return;
     try {
       const sh = await fetchMaster();
       if (sh && stable(sh) !== stable(synced) && !dirty() && !timer) apply(sh);
@@ -251,7 +251,7 @@
       const sig = txt.length + ':' + h;
       if (pageSig && sig !== pageSig && !timer && !pushing && !dirty()) {
         const a = document.activeElement;
-        if (!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) { location.reload(); return; }
+        if (!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && !a.dataset.expSearch)) { location.reload(); return; }
       }
       if (!pageSig) pageSig = sig;
     } catch (e) {}
