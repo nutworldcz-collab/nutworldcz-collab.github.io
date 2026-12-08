@@ -214,7 +214,7 @@ input:focus,select:focus{outline:none;border-color:var(--br)}
             <option value="">— vyber produkt —</option>
           </select>
           <input type="number" id="p-gramaz-custom" placeholder="vlastní gramáž v g" min="1"
-                 style="display:none;margin-top:6px" oninput="pCalculate()"/>
+                 style="display:none;margin-top:6px" oninput="pFillDoypack()"/>
         </div>
         <div class="field">
           <label>Počet kusů</label>
@@ -225,24 +225,28 @@ input:focus,select:focus{outline:none;border-color:var(--br)}
       <div style="margin-top:10px">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
           <label style="margin:0;font-size:12px;font-weight:600;color:#666;text-transform:uppercase;letter-spacing:.5px">Obal a práce (Kč bez DPH)</label>
-          <button class="rollup-toggle" style="width:auto;padding:5px 14px;font-size:12px;margin:0" onclick="pFillDoypack()">🎒 Doypack</button>
+          <span id="p-doypack-hint" style="font-size:12px;color:#83502e;font-weight:600">🎒 Doypack — vyplní se samo podle gramáže</span>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <div class="field" style="margin:0">
             <label>Obal</label>
-            <input type="number" id="p-obal" placeholder="0" min="0" step="0.5" oninput="pCalculate()"/>
+            <input type="number" id="p-obal" placeholder="0" min="0" step="0.5" oninput="pDoypackManual()"/>
           </div>
           <div class="field" style="margin:0">
             <label>Práce plnění</label>
-            <input type="number" id="p-prace" placeholder="0" min="0" step="0.1" oninput="pCalculate()"/>
+            <input type="number" id="p-prace" placeholder="0" min="0" step="0.1" oninput="pDoypackManual()"/>
           </div>
           <div class="field" style="margin:0">
             <label>Etiketa</label>
-            <input type="number" id="p-etiketa" placeholder="0" min="0" step="0.5" oninput="pCalculate()"/>
+            <input type="number" id="p-etiketa" placeholder="0" min="0" step="0.5" oninput="pDoypackManual()"/>
           </div>
           <div class="field" style="margin:0">
             <label>Tavení + etiket.</label>
-            <input type="number" id="p-taveni" placeholder="0" min="0" step="0.5" oninput="pCalculate()"/>
+            <input type="number" id="p-taveni" placeholder="0" min="0" step="0.5" oninput="pDoypackManual()"/>
+          </div>
+          <div class="field" style="margin:0">
+            <label>Potisk doypacku</label>
+            <input type="number" id="p-tisk" placeholder="0" min="0" step="0.5" oninput="pDoypackManual()"/>
           </div>
         </div>
         <div class="hint" id="p-obal-total" style="margin-top:4px"></div>
@@ -878,6 +882,7 @@ const PRODUKTY = window.NW_PRODUKTY.filter(p=>p.kg_czk>0&&!p.mimo_cenik).map(p=>
 const DOYPACK_OBAL = [{max:50,v:2},{max:100,v:2.5},{max:250,v:3.5},{max:550,v:4.5},{max:1000,v:7.5},{max:99999,v:9}];
 const DOYPACK_PRACE = [{max:50,v:2.5},{max:100,v:3.5},{max:250,v:3.9},{max:550,v:4.5},{max:1000,v:5},{max:99999,v:6}];
 const DOYPACK_TAVENI = [{max:50,v:1},{max:100,v:1},{max:250,v:1},{max:550,v:1.5},{max:1000,v:1.5},{max:99999,v:2}];
+const DOYPACK_TISK = [{max:50,v:1},{max:100,v:1.5},{max:250,v:2},{max:550,v:3},{max:1000,v:4},{max:99999,v:3}];  // our print on every doypack (obaly.csv tisk)
 const DOYPACK_ETIKETA = [{max:50,v:1},{max:100,v:1},{max:250,v:1},{max:550,v:2},{max:1000,v:2},{max:99999,v:2}];  // obaly.csv (generate_kalkulator.py)
 // Potisk — finální zákazníkova cena Kč/ks
 const DOYPACK_POTISK_BRK = [
@@ -963,6 +968,15 @@ function pPotiskUpdate() {
   pCalculate();
 }
 
+// Doypack packaging is filled automatically from the gramáž (obaly.csv rules); editing a field = own packaging
+let _pDoypackAuto = false;
+function pDoypackManual() {
+  _pDoypackAuto = false;
+  const hint = document.getElementById('p-doypack-hint');
+  if (hint) { hint.textContent = '✏️ Vlastní obal — doypack se doplní znovu při změně gramáže'; hint.style.color = '#888'; }
+  pCalculate();
+}
+
 function pFillDoypack() {
   const gramazSel = document.getElementById('p-gramaz').value;
   const g = gramazSel === 'custom'
@@ -971,12 +985,16 @@ function pFillDoypack() {
   if (!g) { return; }
   const obal    = DOYPACK_OBAL.find(t => g <= t.max)?.v ?? 9;
   const prace   = DOYPACK_PRACE.find(t => g <= t.max)?.v ?? 6;
-  const etiketa = g <= 250 ? 1 : 2;
+  const etiketa = DOYPACK_ETIKETA.find(t => g <= t.max)?.v ?? 2;
   const taveni  = DOYPACK_TAVENI.find(t => g <= t.max)?.v ?? 2;
+  _pDoypackAuto = true;
+  const hint = document.getElementById('p-doypack-hint');
+  if (hint) { hint.textContent = '🎒 Doypack — vyplněno podle gramáže'; hint.style.color = '#83502e'; }
   document.getElementById('p-obal').value    = obal;
   document.getElementById('p-prace').value   = prace;
   document.getElementById('p-etiketa').value = etiketa;
   document.getElementById('p-taveni').value  = taveni;
+  document.getElementById('p-tisk').value    = DOYPACK_TISK.find(t => g <= t.max)?.v ?? 0;
   pCalculate();
 }
 
@@ -1004,7 +1022,8 @@ function packCost(g) {
   const p = DOYPACK_PRACE.find(t => g <= t.max)?.v ?? 6;
   const t = DOYPACK_TAVENI.find(x => g <= x.max)?.v ?? 2;
   const e = DOYPACK_ETIKETA.find(x => g <= x.max)?.v ?? 2;
-  return o + p + e + t;
+  const k = DOYPACK_TISK.find(x => g <= x.max)?.v ?? 0;
+  return o + p + e + t + k;
 }
 function floorPrice(costNet, dph) { return costNet / (1 - MIN_MARGIN) * (dph || 1.12); }
 function moCZ(g, kc) {
@@ -1100,17 +1119,14 @@ function pSelectProduct(idx) {
   sel.innerHTML = GRAMAZE.map(g =>
     `<option value="${g}">${g < 1000 ? g + ' g' : (g/1000) + ' kg'}</option>`
   ).join('') + '<option value="custom">✏️ Vlastní gramáž…</option>';
-  pCalculate();
+  pFillDoypack();
 }
 
 function pOnGramazChange() {
   const val = document.getElementById('p-gramaz').value;
   document.getElementById('p-gramaz-custom').style.display = val === 'custom' ? 'block' : 'none';
-  const doypackActive = (parseFloat(document.getElementById('p-obal').value)    || 0) +
-                        (parseFloat(document.getElementById('p-prace').value)   || 0) +
-                        (parseFloat(document.getElementById('p-etiketa').value) || 0) +
-                        (parseFloat(document.getElementById('p-taveni').value)  || 0);
-  if (doypackActive > 0) pFillDoypack(); else pCalculate();
+  if (val === 'custom' && !(parseInt(document.getElementById('p-gramaz-custom').value) || 0)) { pCalculate(); return; }
+  pFillDoypack();
 }
 
 function pToggleRollup() {
@@ -1203,11 +1219,13 @@ function pCalculate() {
 }
 
 function pShow(g, kc, pocet) {
+  window._pLastG = g;   // grams of the current product calc → složení for nabídka/zakázka
   const obal     = parseFloat(document.getElementById('p-obal').value)    || 0;
   const prace    = parseFloat(document.getElementById('p-prace').value)   || 0;
   const etiketa  = parseFloat(document.getElementById('p-etiketa').value) || 0;
   const taveni   = parseFloat(document.getElementById('p-taveni').value)  || 0;
-  const obalPrace = obal + prace + etiketa + taveni;
+  const tisk     = parseFloat(document.getElementById('p-tisk')?.value)   || 0;
+  const obalPrace = obal + prace + etiketa + taveni + tisk;
   const nakup = nakupCena(g, kc);
   const celkNakl = nakup + obalPrace;
   let mo;
@@ -1249,9 +1267,10 @@ function pShow(g, kc, pocet) {
   if (prace > 0)   subParts.push('práce ' + prace);
   if (etiketa > 0) subParts.push('etiketa ' + etiketa);
   if (taveni > 0)  subParts.push('tavení ' + taveni);
+  if (tisk > 0)    subParts.push('potisk ' + tisk);
   document.getElementById('p-r-nakup-sub').textContent = subParts.join(' + ') + ' Kč';
   document.getElementById('p-obal-total').textContent = obalPrace > 0
-    ? 'Celkem obal + práce + etiketa: ' + obalPrace.toFixed(1) + ' Kč'
+    ? 'Celkem obal + práce + etiketa + potisk: ' + obalPrace.toFixed(1) + ' Kč'
     : '';
   document.getElementById('p-r-marze').textContent = marze + ' %';
   document.getElementById('p-r-marze-czk').textContent = 'zisk ' + Math.round(zisk) + ' Kč / ks';
@@ -1905,14 +1924,22 @@ function kalkAddProdItem() {
   const vo = finalBezDPH;
   const nakupEl = document.getElementById('p-r-nakup');
   const nakl = parseFloat(nakupEl?.textContent) || 0;
-  const nazev = document.getElementById('p-kalk-nazev').value.trim() || (pProduct?.nazev || 'Produkt');
+  const _g = window._pLastG || 0;
+  const _gTxt = _g ? (_g < 1000 ? _g + ' g' : (_g / 1000).toLocaleString('cs') + ' kg') : '';
+  const _obal = !pRollupActive && _pDoypackAuto ? 'doypack' : '';
+  const nazev = document.getElementById('p-kalk-nazev').value.trim()
+    || (pProduct ? [pProduct.nazev, pRollupActive ? '' : _gTxt, _obal].filter(Boolean).join(' ') : 'Produkt');
   const kod = pProduct?.kod || '';
   const ks = parseInt(document.getElementById('p-kalk-ks').value) || 1;
   const _ptyp = document.getElementById('p-potisk-typ')?.value;
   const pripravy = (_ptyp === 'logo' || _ptyp === 'celo' || (_ptyp === 'vlastni' && potisk > 0))
     ? [{ nazev: 'Tisková příprava', cena: 450, sluzba: true }]
     : [];
-  KALK_ITEMS.push({ nazev, kod, ks, mo: finalBezDPH, vo, nakl, nadstavby: [], pripravy });
+  // Složení (kód + gramáž) → nabídka shows it and the order card gets a production breakdown
+  const slozeni = pRollupActive
+    ? pRollupRows.filter(r => r && r.product && r.gramaz > 0).map(r => ({ kod: r.product.kod, nazev: r.product.nazev, gram: r.gramaz, obal: '' }))
+    : (pProduct && _g ? [{ kod: pProduct.kod, nazev: pProduct.nazev, gram: _g, obal: _obal }] : []);
+  KALK_ITEMS.push({ nazev, kod, ks, mo: finalBezDPH, vo, nakl, nadstavby: [], pripravy, slozeni });
   kalkRender();
   document.getElementById('p-kalk-nazev').value = '';
   document.getElementById('p-kalk-ks').value = '1';
