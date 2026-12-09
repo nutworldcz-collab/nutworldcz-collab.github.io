@@ -207,6 +207,17 @@ tr.ship-row td{padding:0;}
 .mix-recipe-item{display:flex;align-items:center;gap:5px;background:var(--surface);border:1px solid var(--border-soft);border-radius:6px;padding:4px 9px;font-size:12px;}
 .mix-recipe-ing{color:var(--fg);}
 .mix-recipe-kg{font-family:var(--font-ui);font-weight:700;color:var(--brown);white-space:nowrap;}
+/* Task pills */
+.task-row{display:flex;gap:4px;margin-top:5px;flex-wrap:wrap;}
+.task-btn{
+  border:1.5px solid var(--border);background:transparent;color:var(--fg-muted);
+  font-size:10px;font-family:var(--font-ui);font-weight:700;letter-spacing:0.3px;
+  padding:2px 8px;border-radius:99px;cursor:pointer;line-height:1.5;
+  transition:all .15s;white-space:nowrap;
+}
+.task-btn:hover{border-color:var(--brown);color:var(--brown);}
+.task-btn.tb-on{border-color:var(--leaf);background:var(--leaf-bg);color:var(--leaf);}
+.task-btn.tb-z{border-color:var(--amber);background:var(--amber-bg);color:var(--amber);}
 /* Packaging + labels */
 .pack{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);margin-bottom:14px;overflow:hidden;}
 .pack-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;}
@@ -386,6 +397,23 @@ function onSlot(id,i,field,v){
   if(slot){const sh=r.shipments[i];slot.classList.toggle('has-data',!!(sh.date||sh.amount));}
 }
 
+function toggleTask(id,key){
+  const r=state.rows.find(r=>r.id===id);if(!r)return;
+  if(!r.tasks)r.tasks={};
+  // cycle: nothing -> assigned ('z') -> done (true) -> nothing
+  const cur=r.tasks[key];
+  if(key==='vyroba')r.tasks[key]=!cur;            // production hand-off: simple on/off
+  else r.tasks[key]=cur==='z'?true:(cur===true?false:'z');
+  save();
+  const btn=document.querySelector(`.task-btn[data-id="${id}"][data-key="${key}"]`);
+  if(btn){btn.className='task-btn'+taskCls(r.tasks[key]);btn.textContent=taskTxt(key,r.tasks[key]);}
+}
+const TASK_LABELS={vyroba:'Do výroby',label:'Štítek',bag:'Polepení',mix:'Míchání'};
+function taskCls(v){return v===true?' tb-on':(v==='z'?' tb-z':'');}
+function taskTxt(key,v){
+  if(key==='vyroba')return v?'Zadáno do výroby ✓':'Zadat do výroby';
+  const lbl=TASK_LABELS[key];return v===true?lbl+' ✓':(v==='z'?lbl+' · zadáno':lbl);
+}
 function toggleManualDone(id){
   const r=state.rows.find(r=>r.id===id);if(!r)return;
   r.manualDone=!r.manualDone;save();refreshRow(id);renderStats();
@@ -520,6 +548,8 @@ function orderHeaderHtml(ord,rows){
 }
 
 function rowHtml(r,idx){
+  const tasks=r.tasks||{};
+  const taskBtns=Object.keys(TASK_LABELS).map(k=>`<button class="task-btn${taskCls(tasks[k])}" data-id="${r.id}" data-key="${k}" title="${k==='vyroba'?'Klik: zadáno do výroby / zrušit':'Klik: zadáno → hotovo → nic'}" onclick="event.stopPropagation();toggleTask(${r.id},'${k}')">${taskTxt(k,tasks[k])}</button>`).join('');
   const {sent,zbyvá,over,done,pct}=rowMeta(r);
   const isExp=expanded.has(r.id);
   const rowCls=`prod-row${isExp?' is-expanded':''}${done?' is-done':''}${over?' is-over':''}`;
@@ -534,7 +564,8 @@ function rowHtml(r,idx){
   const main=`<tr class="${rowCls}" data-id="${r.id}" onclick="handleRowClick(event,${r.id})">
     <td class="num-col c-center">${idx+1}</td>
     <td><input class="name-inp" type="text" value="${esc(r.name)}" placeholder="Název produktu"
-      oninput="onName(${r.id},this.value)" onclick="event.stopPropagation()"></td>
+      oninput="onName(${r.id},this.value)" onclick="event.stopPropagation()">
+      <div class="task-row">${taskBtns}</div></td>
     <td><input class="total-inp" type="number" min="0" value="${r.total}"
       onchange="onTotal(${r.id},this.value)" oninput="onTotal(${r.id},this.value)" onclick="event.stopPropagation()"></td>
     <td><span class="sent-sum">${sent}</span></td>
