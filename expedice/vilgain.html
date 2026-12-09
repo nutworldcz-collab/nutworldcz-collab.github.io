@@ -207,6 +207,23 @@ tr.ship-row td{padding:0;}
 .mix-recipe-item{display:flex;align-items:center;gap:5px;background:var(--surface);border:1px solid var(--border-soft);border-radius:6px;padding:4px 9px;font-size:12px;}
 .mix-recipe-ing{color:var(--fg);}
 .mix-recipe-kg{font-family:var(--font-ui);font-weight:700;color:var(--brown);white-space:nowrap;}
+/* Packaging + labels */
+.pack{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);margin-bottom:14px;overflow:hidden;}
+.pack-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;}
+@media(max-width:800px){.pack-grid{grid-template-columns:1fr;}}
+.pack-col{border-top:1px solid var(--border-soft);}
+.pack-col+.pack-col{border-left:1px solid var(--border-soft);}
+@media(max-width:800px){.pack-col+.pack-col{border-left:none;}}
+.pack-sub{padding:6px 14px;background:var(--surface2);font-family:var(--font-ui);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--fg-muted);}
+.pack-row{display:grid;grid-template-columns:1fr 80px 80px 80px;gap:6px;align-items:center;padding:6px 14px;border-top:1px solid var(--border-soft);font-size:13px;font-variant-numeric:tabular-nums;}
+.pack-row.hdr{font-family:var(--font-ui);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--fg-muted);border-top:none;}
+.pack-row.tot{background:var(--amber-bg);font-weight:700;border-top:2px solid var(--border);}
+.pack-row.is-done{opacity:.5;}
+.pack-row > div:not(:first-child){text-align:right;}
+.pack-name{font-weight:600;color:var(--fg);}
+.pack-name small{font-weight:400;color:var(--fg-muted);font-size:11px;}
+.pack-rem{font-weight:700;}
+.pack-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.2);}
 </style>
 
 <div class="topbar">
@@ -214,6 +231,10 @@ tr.ship-row td{padding:0;}
   <a class="back-link" href="/expedice/">← Zpět</a>
   <div class="sheet-title"><input id="sheetTitle" type="text" placeholder="Název"></div>
   <button class="btn-add" onclick="addRow()">+ Přidat produkt</button>
+</div>
+<div class="pack" id="packBox">
+  <div class="summary-hdr">📦 Obaly a štítky — co je potřeba (odečítá se podle odeslaných kusů)</div>
+  <div class="pack-grid"><div class="pack-col" id="packBody"></div><div class="pack-col" id="labelBody"></div></div>
 </div>
 <div class="summary" id="summaryBox">
   <div class="summary-hdr">Souhrn výroby — co zbývá nadělat</div>
@@ -426,7 +447,37 @@ function renderStats(){
   document.getElementById('stShips').textContent=ships;
   document.getElementById('stRem').className='stat-val '+(rem===0&&products>0?'c-leaf':'c-fg');
   renderSummary();
+  renderPacking();
   renderMixProduction();
+}
+
+// --- Packaging + labels (Jan 2026-12-09): Vilgain = only clear bags 250/500/1000 g + 1 white label 105x148 per piece ---
+function vgProduct(name){
+  const n=name.toLowerCase();const g=parseGramaz(name);
+  const type=/nut\s*&\s*seed/.test(n)?'Nut & Seed Topper Mix':(/seed|semín/.test(n)?'Seed Topper Mix':(/nut mix/.test(n)?'Nut Mix':name.replace(/^.*? — /,'')));
+  return {key:type+'|'+g,label:type+(g?' '+(g>=1000?g/1000+' kg':g+' g'):''),g};
+}
+function renderPacking(){
+  const pb=document.getElementById('packBody'),lb=document.getElementById('labelBody');if(!pb||!lb)return;
+  const bags={250:{t:0,s:0},500:{t:0,s:0},1000:{t:0,s:0}};const lab={};
+  for(const r of state.rows){
+    const sent=Math.min(r.total,r.manualDone?r.total:sentSum(r));
+    const p=vgProduct(r.name||'');
+    if(p.g){const b=p.g<=250?250:(p.g<=500?500:1000);bags[b].t+=r.total;bags[b].s+=sent;}
+    if(!lab[p.key])lab[p.key]={label:p.label,g:p.g,t:0,s:0};
+    lab[p.key].t+=r.total;lab[p.key].s+=sent;
+  }
+  const line=(name,t,s,extra)=>{const rem=Math.max(t-s,0);return `<div class="pack-row${rem===0&&t>0?' is-done':''}${extra||''}"><div class="pack-name">${name}</div><div>${t}</div><div style="color:var(--amber)">${s}</div><div class="pack-rem">${rem===0&&t>0?'✓':rem}</div></div>`;};
+  const hdr=f=>`<div class="pack-row hdr"><div>${f}</div><div>Objednáno</div><div>Odesláno</div><div>Zbývá</div></div>`;
+  let h='<div class="pack-sub">Sáčky průhledné</div>'+hdr('Obal');let bt=0,bs=0;
+  for(const b of [250,500,1000]){if(!bags[b].t)continue;bt+=bags[b].t;bs+=bags[b].s;h+=line(`<span class="pack-dot" style="background:#fff"></span>Sáček průhledný ${b===1000?'1000':b} g`,bags[b].t,bags[b].s);}
+  h+=line('Sáčků celkem',bt,bs,' tot');
+  pb.innerHTML=h;
+  const items=Object.values(lab).sort((a,b)=>a.label.localeCompare(b.label)||a.g-b.g);
+  let lt=0,ls=0,l='<div class="pack-sub">Štítky bílé 105 × 148 — 1 na každý sáček</div>'+hdr('Produkt');
+  for(const x of items){lt+=x.t;ls+=x.s;l+=line(esc(x.label),x.t,x.s);}
+  l+=line('Štítků celkem',lt,ls,' tot');
+  lb.innerHTML=l;
 }
 
 function renderSummary(){
