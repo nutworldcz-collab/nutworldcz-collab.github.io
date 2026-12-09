@@ -1628,6 +1628,15 @@ function switchTab(tab) {
 // ══════════════════════════════════════════════
 //  ŠABLONY ZAKÁZEK (Jan 2026-11-26) — shared (NWData ns "sablony_nabidek"), reusable sets of products
 // ══════════════════════════════════════════════
+// Firm-only products (Jan 2026-12-09, e.g. REKSEL 19002/50): agreed prices stay private — NWData ns "firemni_produkty",
+// never in the public repo; merged into DARKY_DATA so code search fills name, price and composition like a gift
+(async () => {
+  try {
+    const items = await NWData.list('firemni_produkty');
+    if (typeof DARKY_DATA === 'undefined') return;
+    items.forEach(i => { if (i.data && i.data.nazev && !DARKY_DATA[i.id]) DARKY_DATA[i.id] = { ...i.data, _firemni: true }; });
+  } catch (e) { console.warn('firemni_produkty', e.message); }
+})();
 const SAB_NS = 'sablony_nabidek', SAB_CACHE = 'nw_sablony_cache';
 let _sab = [], _sabDel = null;
 try { _sab = JSON.parse(localStorage.getItem(SAB_CACHE) || '[]'); } catch (e) {}
