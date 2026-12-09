@@ -535,13 +535,18 @@ function toggleTask(id,key){
   if(!r.tasks)r.tasks={label:false,bag:false,mix:false};
   // cycle: nothing -> assigned ('z') -> done (true) -> nothing
   const cur=r.tasks[key];
-  r.tasks[key]=cur==='z'?true:(cur===true?false:'z');save();
+  if(key==='vyroba')r.tasks[key]=!cur;            // production hand-off: simple on/off
+  else r.tasks[key]=cur==='z'?true:(cur===true?false:'z');
+  save();
   const btn=document.querySelector(`.task-btn[data-id="${id}"][data-key="${key}"]`);
-  if(btn){const lbl=TASK_LABELS[key];btn.className='task-btn'+taskCls(r.tasks[key]);btn.textContent=taskTxt(lbl,r.tasks[key]);}
+  if(btn){btn.className='task-btn'+taskCls(r.tasks[key]);btn.textContent=taskTxt(key,r.tasks[key]);}
 }
-const TASK_LABELS={label:'Štítek',bag:'Polepení',mix:'Míchání'};
+const TASK_LABELS={vyroba:'Do výroby',label:'Štítek',bag:'Polepení',mix:'Míchání'};
 function taskCls(v){return v===true?' tb-on':(v==='z'?' tb-z':'');}
-function taskTxt(lbl,v){return v===true?lbl+' ✓':(v==='z'?lbl+' · zadáno':lbl);}
+function taskTxt(key,v){
+  if(key==='vyroba')return v?'Zadáno do výroby ✓':'Zadat do výroby';
+  const lbl=TASK_LABELS[key];return v===true?lbl+' ✓':(v==='z'?lbl+' · zadáno':lbl);
+}
 function rowMeta(r){
   const sent=sentSum(r);
   const over=sent>r.total&&r.total>0&&!r.manualDone;
@@ -715,7 +720,7 @@ function rowHtml(r,idx){
   else{bCls='badge b-new';bTxt='Nezahájeno';}
 
   const tasks=r.tasks||{label:false,bag:false,mix:false};
-  const taskBtns=Object.keys(TASK_LABELS).map(k=>`<button class="task-btn${taskCls(tasks[k])}" data-id="${r.id}" data-key="${k}" title="Klik: zadáno → hotovo → nic" onclick="event.stopPropagation();toggleTask(${r.id},'${k}')">${taskTxt(TASK_LABELS[k],tasks[k])}</button>`).join('');
+  const taskBtns=Object.keys(TASK_LABELS).map(k=>`<button class="task-btn${taskCls(tasks[k])}" data-id="${r.id}" data-key="${k}" title="${k==='vyroba'?'Klik: zadáno do výroby / zrušit':'Klik: zadáno → hotovo → nic'}" onclick="event.stopPropagation();toggleTask(${r.id},'${k}')">${taskTxt(k,tasks[k])}</button>`).join('');
 
   const main=`<tr class="${rowCls}" data-id="${r.id}" onclick="handleRowClick(event,${r.id})">
     <td class="num-col c-center">${idx+1}</td>
