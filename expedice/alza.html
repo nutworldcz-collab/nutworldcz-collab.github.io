@@ -227,12 +227,34 @@ tr.ship-row td{padding:0;}
 }
 .task-btn:hover{border-color:var(--brown);color:var(--brown);}
 .task-btn.tb-on{border-color:var(--leaf);background:var(--leaf-bg);color:var(--leaf);}
+.task-btn.tb-z{border-color:var(--amber);background:var(--amber-bg);color:var(--amber);}
+/* Packaging + labels */
+.pack{background:var(--surface);border:1px solid var(--border);border-radius:var(--r);margin-bottom:14px;overflow:hidden;}
+.pack-grid{display:grid;grid-template-columns:1fr 1fr;gap:0;}
+@media(max-width:800px){.pack-grid{grid-template-columns:1fr;}}
+.pack-col{border-top:1px solid var(--border-soft);}
+.pack-col+.pack-col{border-left:1px solid var(--border-soft);}
+@media(max-width:800px){.pack-col+.pack-col{border-left:none;}}
+.pack-sub{padding:6px 14px;background:var(--surface2);font-family:var(--font-ui);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:var(--fg-muted);}
+.pack-row{display:grid;grid-template-columns:1fr 80px 80px 80px;gap:6px;align-items:center;padding:6px 14px;border-top:1px solid var(--border-soft);font-size:13px;font-variant-numeric:tabular-nums;}
+.pack-row.hdr{font-family:var(--font-ui);font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:var(--fg-muted);border-top:none;}
+.pack-row.tot{background:var(--amber-bg);font-weight:700;border-top:2px solid var(--border);}
+.pack-row.is-done{opacity:.5;}
+.pack-row > div:not(:first-child){text-align:right;}
+.pack-name{font-weight:600;color:var(--fg);}
+.pack-name small{font-weight:400;color:var(--fg-muted);font-size:11px;}
+.pack-rem{font-weight:700;}
+.pack-dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid rgba(0,0,0,.2);}
 </style>
 
 <div class="topbar">
   <div class="brand">Nut<span>world</span></div>
   <div class="sheet-title"><input id="sheetTitle" type="text" placeholder="Název"></div>
   <button class="btn-add" onclick="addRow()">+ Přidat produkt</button>
+</div>
+<div class="pack" id="packBox">
+  <div class="summary-hdr">📦 Obaly a štítky — co je potřeba (odečítá se podle odeslaných kusů)</div>
+  <div class="pack-grid"><div class="pack-col" id="packBody"></div><div class="pack-col" id="labelBody"></div></div>
 </div>
 <div class="summary" id="summaryBox">
   <div class="summary-hdr">Konsolidovaný přehled dle produktu</div>
@@ -511,10 +533,15 @@ function toggleManualDone(id){
 function toggleTask(id,key){
   const r=state.rows.find(r=>r.id===id);if(!r)return;
   if(!r.tasks)r.tasks={label:false,bag:false,mix:false};
-  r.tasks[key]=!r.tasks[key];save();
+  // cycle: nothing -> assigned ('z') -> done (true) -> nothing
+  const cur=r.tasks[key];
+  r.tasks[key]=cur==='z'?true:(cur===true?false:'z');save();
   const btn=document.querySelector(`.task-btn[data-id="${id}"][data-key="${key}"]`);
-  if(btn)btn.classList.toggle('tb-on',r.tasks[key]);
+  if(btn){const lbl=TASK_LABELS[key];btn.className='task-btn'+taskCls(r.tasks[key]);btn.textContent=taskTxt(lbl,r.tasks[key]);}
 }
+const TASK_LABELS={label:'Štítek',bag:'Polepení',mix:'Míchání'};
+function taskCls(v){return v===true?' tb-on':(v==='z'?' tb-z':'');}
+function taskTxt(lbl,v){return v===true?lbl+' ✓':(v==='z'?lbl+' · zadáno':lbl);}
 function rowMeta(r){
   const sent=sentSum(r);
   const over=sent>r.total&&r.total>0&&!r.manualDone;
@@ -572,7 +599,64 @@ function renderStats(){
   document.getElementById('stShips').textContent=ships;
   document.getElementById('stRem').className='stat-val '+(rem===0&&products>0?'c-leaf':'c-fg');
   renderSummary();
+  renderPacking();
   renderMixProduction();
+}
+
+// --- Packaging + labels ---
+// Rules from Jan (2026-12-09): tubus = 400/450 g or "tubus" in name (smoked almonds = black, rest brown);
+// CN-200W01 -> Alza 250g bag; CN-150P01 -> cellophane + cup; 200W02 -> square tin; other "dóza"/200 g -> tall tin;
+// classic bag products (MX/RN/HC with B code) -> Alza bag 250/500/1000 g by weight, chips always 250 g.
+const PACK_ORDER=[
+  ['tubus_hn','Tubus hnědý','#8a5a32'],['tubus_cer','Tubus černý','#222'],
+  ['sacek_250','Sáček Alza 250 g','#f7ab31'],['sacek_500','Sáček Alza 500 g','#f7ab31'],['sacek_1000','Sáček Alza 1000 g','#f7ab31'],
+  ['doza_ctv','Plechová dóza čtvercová','#9aa3ad'],['doza_vys','Plechová dóza vysoká','#9aa3ad'],
+  ['celofan','Celofánek','#e8dfd3'],['kelimek','Kelímek','#e8dfd3'],
+];
+function rowCode(name){const s=name.indexOf(' — ');return (s>-1?name.slice(0,s):name).trim().toUpperCase().replace(/_/g,'-');}
+function packOf(name){
+  const code=rowCode(name);const n=name.toLowerCase();const g=parseGramaz(name);
+  if(/tubus/.test(n)||g===400||g===450||/-0?4[05]0W/.test(code))return [/uzen/.test(n)?'tubus_cer':'tubus_hn'];
+  if(/CN-200W01/.test(code))return ['sacek_250'];
+  if(/CN-150P01/.test(code))return ['celofan','kelimek'];
+  if(/200W02/.test(code))return ['doza_ctv'];
+  if(/d[óo]z/.test(n)||g===200)return ['doza_vys'];
+  if(/^BJ-(MX|RN|HC)-\d+B\d/.test(code)){
+    if(/^BJ-HC-/.test(code)||g<=250)return ['sacek_250'];
+    return [g<=500?'sacek_500':'sacek_1000'];
+  }
+  return [];
+}
+function rowSent(r){return Math.min(r.total,r.manualDone?r.total:sentSum(r));}
+function renderPacking(){
+  const pb=document.getElementById('packBody'),lb=document.getElementById('labelBody');if(!pb||!lb)return;
+  const pk={};const lab={};const labOrd=[];
+  for(const r of state.rows){
+    const sent=rowSent(r);const packs=packOf(r.name||'');
+    for(const p of packs){if(!pk[p])pk[p]={t:0,s:0};pk[p].t+=r.total;pk[p].s+=sent;}
+    if(packs.some(p=>p.startsWith('sacek_'))){
+      const code=rowCode(r.name);
+      if(!lab[code]){const s=r.name.indexOf(' — ');lab[code]={code,name:s>-1?r.name.slice(s+3).trim():'',bag:packs[0],t:0,s:0};labOrd.push(code);}
+      lab[code].t+=r.total;lab[code].s+=sent;
+    }
+  }
+  const line=(name,t,s,extra)=>{const rem=Math.max(t-s,0);return `<div class="pack-row${rem===0&&t>0?' is-done':''}${extra||''}"><div class="pack-name">${name}</div><div>${t}</div><div style="color:var(--amber)">${s}</div><div class="pack-rem">${rem===0&&t>0?'✓':rem}</div></div>`;};
+  const hdr=`<div class="pack-row hdr"><div>Obal</div><div>Objednáno</div><div>Odesláno</div><div>Zbývá</div></div>`;
+  let h='<div class="pack-sub">Obaly</div>'+hdr;
+  for(const [k,lbl,col] of PACK_ORDER){
+    if(!pk[k])continue;
+    h+=line(`<span class="pack-dot" style="background:${col}"></span>${lbl}`,pk[k].t,pk[k].s);
+    if(k==='tubus_cer'&&pk.tubus_hn){const t=pk.tubus_hn.t+pk.tubus_cer.t,s=pk.tubus_hn.s+pk.tubus_cer.s;h+=line('Tubusy celkem',t,s,' tot');}
+  }
+  if(pk.tubus_hn&&!pk.tubus_cer)h+=line('Tubusy celkem',pk.tubus_hn.t,pk.tubus_hn.s,' tot');
+  pb.innerHTML=h;
+  const bagLbl={sacek_250:'250 g',sacek_500:'500 g',sacek_1000:'1000 g'};
+  const items=labOrd.map(c=>lab[c]).sort((a,b)=>Math.max(b.t-b.s,0)-Math.max(a.t-a.s,0));
+  let lt=0,ls=0;
+  let l='<div class="pack-sub">Štítky na sáčky — podle produktu</div><div class="pack-row hdr"><div>Produkt</div><div>Objednáno</div><div>Odesláno</div><div>Zbývá</div></div>';
+  for(const x of items){lt+=x.t;ls+=x.s;l+=line(`${esc(x.code)} <small>${esc(x.name)} · sáček ${bagLbl[x.bag]}</small>`,x.t,x.s);}
+  l+=line('Štítků celkem',lt,ls,' tot');
+  lb.innerHTML=items.length?l:'<div class="sum-empty">Žádné sáčky</div>';
 }
 
 function renderSummary(){
@@ -631,7 +715,7 @@ function rowHtml(r,idx){
   else{bCls='badge b-new';bTxt='Nezahájeno';}
 
   const tasks=r.tasks||{label:false,bag:false,mix:false};
-  const taskBtns=[['label','Štítek'],['bag','Polepení'],['mix','Míchání']].map(([k,lbl])=>`<button class="task-btn${tasks[k]?' tb-on':''}" data-id="${r.id}" data-key="${k}" onclick="event.stopPropagation();toggleTask(${r.id},'${k}')">${lbl}</button>`).join('');
+  const taskBtns=Object.keys(TASK_LABELS).map(k=>`<button class="task-btn${taskCls(tasks[k])}" data-id="${r.id}" data-key="${k}" title="Klik: zadáno → hotovo → nic" onclick="event.stopPropagation();toggleTask(${r.id},'${k}')">${taskTxt(TASK_LABELS[k],tasks[k])}</button>`).join('');
 
   const main=`<tr class="${rowCls}" data-id="${r.id}" onclick="handleRowClick(event,${r.id})">
     <td class="num-col c-center">${idx+1}</td>
