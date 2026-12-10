@@ -894,7 +894,10 @@ function buildAC(id) {
       .sort((a, b) => { const ka=String(a.kod), kb=String(b.kod); if(ka===qk && kb!==qk) return -1; if(kb===qk && ka!==qk) return 1; return ka.length-kb.length; })
       .slice(0, 8);
     const mD = typeof DARKY_DATA !== 'undefined'
-      ? Object.entries(DARKY_DATA).filter(([k]) => k.startsWith(qk)).slice(0, 4).map(([k, d]) => ({...d, kod: k, _isDarek: true}))
+      // case-insensitive, whole code too (firm products "REKSEL/MIXSLAN50" — typed "reksel" or "reksel/mix")
+      ? (() => { const E = Object.entries(DARKY_DATA), Q = q.toUpperCase(), QK = qk.toUpperCase();
+          const full = E.filter(([k]) => k.toUpperCase().startsWith(Q));
+          return (full.length ? full : E.filter(([k]) => k.toUpperCase().startsWith(QK))).slice(0, 8).map(([k, d]) => ({...d, kod: k, _isDarek: true})); })()
       : [];
     showDrop(dropKod, [...m, ...mD], qk, true);
   });
@@ -907,7 +910,7 @@ function buildAC(id) {
     const words = q.split(/\s+/);
     const m = PRODUKTY.filter(p => nwHledej(words, p.nazev)).slice(0, 8);
     const mD = typeof DARKY_DATA !== 'undefined'
-      ? Object.entries(DARKY_DATA).filter(([, d]) => nwHledej(words, d.nazev)).slice(0, 4).map(([k, d]) => ({...d, kod: k, _isDarek: true}))
+      ? Object.entries(DARKY_DATA).filter(([k, d]) => nwHledej(words, d.nazev + ' ' + k)).slice(0, 8).map(([k, d]) => ({...d, kod: k, _isDarek: true}))
       : [];
     showDrop(dropNazev, [...m, ...mD], q, false);
   });
