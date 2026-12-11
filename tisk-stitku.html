@@ -111,7 +111,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const fmtG = g => g >= 1000 ? (g / 1000).toString().replace('.', ',') + ' kg' : g + ' g';
 const fmtS = s => String(s || '').replace('x', '×');
-let D = null, ALL = [], typ = '', cur = null, DET = null, LOTS = null, RUCNE = false;
+let D = null, ALL = [], typ = '', cur = null, DET = null, SL = null, VYB = {}, RUCNE = false;
 let V = {jazyky: ['cz'], tiskarna: localStorage.getItem('nw_tisk_tiskarna') || '', kusu: 1, start: 1, gram: '', druh: '', size: '105x148'};
 
 async function load() {
@@ -184,7 +184,7 @@ function kresli() {
     ${DET && DET.eshop ? `<div class="ln">${Object.entries(DET.eshop).map(([sh, e]) => `<a href="${esc(e.url)}" target="_blank">🛒 e-shop ${sh.toUpperCase()}${e.viditelny === false ? ' (skrytý)' : ''}</a>`).join('')}</div>` : ''}</div></div>
     ${x.typ === 'produkt' ? `<div class="lbl">Gramáž</div><div class="row">${x.gramy.map(g => `<button class="tg${+V.gram === g ? ' on' : ''}" onclick="nastav('gram',${g})">${fmtG(g)}</button>`).join('')}
        <input type="number" min="1" max="30000" placeholder="jiná (g)" value="${x.gramy.includes(+V.gram) ? '' : esc(V.gram)}" onchange="nastav('gram',this.value)"></div>` : ''}
-    ${x.druhy ? `<div class="lbl">Druh v sáčku</div><select onchange="V.druh=this.value" style="width:100%">${x.druhy.map(d => `<option value="${esc(d.kod)}"${d.kod === V.druh ? ' selected' : ''}>${esc(d.kod)} · ${esc(d.nazev)}</option>`).join('')}</select>` : ''}
+    ${x.druhy ? `<div class="lbl">Druh v sáčku</div><select onchange="V.druh=this.value;nactiSarze();kresli()" style="width:100%">${x.druhy.map(d => `<option value="${esc(d.kod)}"${d.kod === V.druh ? ' selected' : ''}>${esc(d.kod)} · ${esc(d.nazev)}</option>`).join('')}</select>` : ''}
     <div class="lbl">Jazyk</div><div class="row">${jaz}</div>
     <div class="lbl">Tiskárna</div><div class="pr">${T.map(a => `<button class="tg${a.id === V.tiskarna ? ' on' : ''}" ${a.ok ? '' : 'disabled title="Jiná velikost štítku"'} onclick="nastav('tiskarna','${a.id}')">
        <span>${a.typ === 'zebra' ? '🦓' : a.typ === 'arch' ? '📄' : '⬇️'} ${esc(a.nazev)}</span>${a.size && a.typ === 'zebra' ? '' : ''}</button>`).join('')}</div>
@@ -193,8 +193,7 @@ function kresli() {
       <div class="row"><input type="number" min="1" max="300" value="${V.kusu}" onchange="V.kusu=+this.value||1">
       ${t.typ === 'arch' ? `<span class="hint" style="margin:0">od štítku</span><input type="number" min="1" max="15" value="${V.start}" onchange="V.start=+this.value||1" title="1 = nový arch; u načatého číslo prvního volného (řádek po řádku)">` : ''}</div>` : ''}
     ${x.typ !== 'archiv' ? `<div class="lbl">Šarže a datum trvanlivosti</div>
-      ${LOTS === null ? '<div class="hint" style="margin:0 0 6px">⏳ Hledám šarže z výroby…</div>' : LOTS.length ? `<div class="pr" style="margin-bottom:6px">${LOTS.map((l, i) => `<button class="tg${V.sarze === l.sarze ? ' on' : ''}" onclick="vemSarzi(${i})"><span>🏷 ${esc(l.sarze)} · DMT ${esc(fmtD(l.dmt))}</span><small>${esc(l.zdroj)} · ${esc(fmtD(l.kdy))}</small></button>`).join('')}</div>`
-        : '<div class="hint" style="margin:0 0 6px">Z výroby za posledních 120 dní tu šarži nemám — doplň ji ručně, nebo nech prázdné a dopíše se rukou.</div>'}
+      ${sarzeHtml()}
       <div class="row"><input type="date" value="${esc(V.dmt || '')}" onchange="V.dmt=this.value;RUCNE=true;kresli()" title="Minimální trvanlivost do">
       <input type="text" placeholder="Šarže" maxlength="40" value="${esc(V.sarze || '')}" onchange="V.sarze=this.value.trim();RUCNE=true;kresli()" style="flex:1">
       ${V.sarze || V.dmt ? '<button class="tg" onclick="V.sarze=V.dmt=\'\';RUCNE=true;kresli()" title="Bez šarže — dopíše se rukou">✕</button>' : ''}</div>` : ''}
@@ -233,17 +232,45 @@ function obsahHtml() {
 
 const fmtD = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${+m[3]}. ${+m[2]}. ${m[1]}` : (d || '—'); };
 function nactiSarze() {
-  const x = cur; LOTS = null;
-  if (!x || x.typ === 'archiv' || (x.typ === 'produkt' && !(+V.gram > 0))) { LOTS = []; return; }
-  const p = new URLSearchParams({typ: x.typ, kod: x.kod, gram: V.gram || ''});
+  const x = cur; SL = null; VYB = {};
+  if (!x || x.typ === 'archiv' || (x.typ === 'produkt' && !(+V.gram > 0))) { SL = []; return; }
+  const p = new URLSearchParams({typ: x.typ, kod: x.kod, gram: V.gram || '', druh: V.druh || ''});
   fetch('/api/sklad/tisk_stitku/sarze?' + p, {credentials: 'same-origin'}).then(r => r.json()).then(j => {
     if (cur !== x) return;
-    LOTS = j.sarze || [];
-    if (!RUCNE) { V.sarze = LOTS[0] ? LOTS[0].sarze : ''; V.dmt = LOTS[0] ? LOTS[0].dmt : ''; }   // newest lot by default
-    kresli();
-  }).catch(() => { LOTS = []; kresli(); });
+    SL = j.slozky || [];
+    SL.forEach(c => { if (c.sarze.length) VYB[c.kod] = 0; });   // newest receipt by default
+    spocti(); kresli();
+  }).catch(() => { SL = []; kresli(); });
 }
-function vemSarzi(i) { const l = LOTS[i]; V.sarze = l.sarze; V.dmt = l.dmt; RUCNE = true; kresli(); }
+// label lot = lots of every component (from goods-in), best-before = the SHORTEST of them
+function spocti() {
+  if (RUCNE || !SL) return;
+  const vyb = SL.filter(c => VYB[c.kod] !== undefined && VYB[c.kod] >= 0).map(c => c.sarze[VYB[c.kod]]);
+  V.sarze = [...new Set(vyb.map(l => l.sarze.replace(/\s+/g, '')))].join('+');
+  const d = vyb.map(l => l.dmt).filter(Boolean).sort();
+  V.dmt = d[0] || '';
+}
+function vemSarzi(kod, i) { VYB[kod] = +i; RUCNE = false; spocti(); kresli(); }
+function sarzeHtml() {
+  if (SL === null) return '<div class="hint" style="margin:0 0 6px">⏳ Hledám šarže v příjmech…</div>';
+  if (!SL.length) return '';
+  const lot = l => `${esc(l.sarze)} · DMT ${esc(fmtD(l.dmt))}`;
+  const det = l => `přijato ${esc(fmtD(l.kdy))}${l.kg ? ' · ' + esc(l.kg) + ' kg' : ''}${l.dodavatel ? ' · ' + esc(l.dodavatel.replace(/,? spol\. s r\. ?o\.?|,? s\.r\.o\.?|,? a\.s\./gi, '')) : ''}`;
+  const chybi = SL.filter(c => !c.sarze.length);
+  let h;
+  if (SL.length === 1) {
+    const c = SL[0];
+    h = c.sarze.length ? `<div class="pr" style="margin-bottom:6px">${c.sarze.map((l, i) => `<button class="tg${VYB[c.kod] === i && !RUCNE ? ' on' : ''}" onclick="vemSarzi('${esc(c.kod)}',${i})"><span>📥 ${lot(l)}</span><small>${det(l)}</small></button>`).join('')}</div>` : '';
+  } else {
+    h = `<div class="pr" style="margin-bottom:6px">${SL.map(c => `<div style="background:var(--kraft);border-radius:10px;padding:7px 9px">
+      <div style="font-size:13px;margin-bottom:4px"><b>${esc(c.kod)}</b> ${esc(c.nazev)}</div>
+      ${c.sarze.length ? `<select style="width:100%;font-size:14px" onchange="vemSarzi('${esc(c.kod)}',this.value)">${c.sarze.map((l, i) => `<option value="${i}"${VYB[c.kod] === i ? ' selected' : ''}>${lot(l)} — ${det(l)}</option>`).join('')}<option value="-1"${VYB[c.kod] === -1 ? ' selected' : ''}>— bez šarže této složky</option></select>`
+        : '<div class="ov" style="font-size:12px;color:#a0124f">⚠️ v příjmech není — doplň ručně</div>'}</div>`).join('')}</div>`;
+  }
+  if (chybi.length && SL.length === 1) h += '<div class="hint" style="margin:0 0 6px">⚠️ Tahle surovina zatím v příjmech není — šarži doplň ručně, nebo nech prázdné a dopíše se rukou.</div>';
+  if (SL.length > 1 && V.sarze && !RUCNE) h += `<div class="hint" style="margin:0 0 6px">Na štítek: šarže všech složek, DMT ${esc(fmtD(V.dmt))} = nejkratší ze složek.</div>`;
+  return h + '<div class="hint" style="margin:0 0 6px">📥 Z příjmů surovin (všechny dodávky) — až budou odpisy, uvidíš jen to, co je zrovna skladem.</div>';
+}
 function jazyk(l) {
   V.jazyky = V.jazyky.includes(l) ? V.jazyky.filter(a => a !== l) : [...V.jazyky, l];
   if (!V.jazyky.length) V.jazyky = [l];
