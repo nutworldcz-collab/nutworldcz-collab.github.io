@@ -411,8 +411,10 @@ const ROLE_HOME = {
   sklad: [['dofasy.html|sklad.html#dofas', '🥜', 'Dofas'], ['prijem-surovin.html', '📦', 'Příjem surovin'], ['archiv-prijmu.html', '🗂️', 'Archiv příjmů'],
           ['#odpis', '💔', 'Odpis'], ['sklad.html', '🏬', 'Sklad'], ['dmt.html', '⏳', 'DMT']],
   // Jan 2026-12-05: dělník balírny = výrobní rozklad objednávek (tisky + dofasy jsou v něm), firemní zakázky
-  vyroba: [['objednavky.html', '🧾', 'Rozklad objednávek'], ['objednavky.html#sklad-balirny', '📦', 'Sklad balírny'], ['vyroba.html', '🏭', 'Firemní zakázky']],
+  vyroba: [['objednavky.html', '🧾', 'Rozklad objednávek'], ['objednavky.html#sklad-balirny', '📦', 'Sklad balírny'], ['vyroba.html', '🏭', 'Firemní zakázky'],
+           ['tisk-stitku.html', '🖨', 'Tisk štítků a dárky']],   // Jan 2026-12-11
 };
+ROLE_HOME.darkovna = ROLE_HOME.vyroba;   // dělníci dárkovny: the same buttons (Jan 2026-12-11)
 function roleHome() {
   const it = (ROLE_HOME[ME.role] || []).map(([t, ic, n]) => {
     if (t.startsWith('#')) return window.APPKA && APPKA.routes && APPKA.routes[t.slice(1)] !== undefined || ON_SERVER ? {r: t.slice(1), ic, n} : null;
