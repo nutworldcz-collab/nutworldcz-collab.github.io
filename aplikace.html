@@ -414,7 +414,7 @@ const ROLE_HOME = {
   vyroba: [['objednavky.html', '🧾', 'Rozklad objednávek'], ['objednavky.html#sklad-balirny', '📦', 'Sklad balírny'], ['vyroba.html', '🏭', 'Firemní zakázky'],
            ['tisk-stitku.html', '🖨', 'Tisk štítků a dárky']],   // Jan 2026-12-11
 };
-ROLE_HOME.darkovna = ROLE_HOME.vyroba;   // dělníci dárkovny: the same buttons (Jan 2026-12-11)
+ROLE_HOME.darkovna = ROLE_HOME.balirna_vedouci = ROLE_HOME.darkovna_vedouci = ROLE_HOME.vyroba;   // dělníci + vedoucí balírny/dárkovny: the same buttons (Jan 2026-12-11)
 function roleHome() {
   const it = (ROLE_HOME[ME.role] || []).map(([t, ic, n]) => {
     if (t.startsWith('#')) return window.APPKA && APPKA.routes && APPKA.routes[t.slice(1)] !== undefined || ON_SERVER ? {r: t.slice(1), ic, n} : null;
