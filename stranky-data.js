@@ -667,6 +667,14 @@ window.NW_STRANKY = [
   "barva": "brown"
  },
  {
+  "soubor": "kdo-co.html",
+  "skupina": "lide",
+  "ikona": "👁",
+  "nazev": "Kdo co dělal",
+  "popis": "Kdo se kdy a kde přihlásil, kdo tiskl který štítek (šarže, DMT, kusy, tiskárna), úkoly, odškrtnutí a předávky — hledání podle člověka, kódu, šarže, zakázky; rozdělané úkoly ↪ předat (Jan + vedoucí)",
+  "hlavni": 1
+ },
+ {
   "soubor": "zamestnanci.html",
   "skupina": "lide",
   "ikona": "👥",
