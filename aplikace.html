@@ -579,6 +579,8 @@ function scanned(raw) {
     if (!u || !(u.origin === location.origin || /(^|\.)nutworld\.cz$|sslip\.io$|nutworldcz-collab\.github\.io$/.test(u.hostname))) return say('Tenhle odkaz není náš');
     if ((m = u.hash.match(/^#\/pich\?(?:.*&)?qr=([\w-]+)/))) { PICH_QR = m[1]; say('Píchačka'); return CUR === 'pich' ? drawPich() : go('pich'); }
     if ((m = u.pathname.match(/^\/P\/([PB]\d{6})$/i))) return go('pytel/' + m[1].toUpperCase());
+    if ((m = u.pathname.match(/^\/D\/(P\d{6}-\d{2,3})$/i)) && window.APPKA) return go('prevzit/' + m[1].toUpperCase());   // hand-over slip
+    if ((m = u.pathname.match(/^\/K\/([A-Z0-9]{2,24})$/i)) && window.APPKA) return go('komplet/' + m[1]);    // collection crate
     if (u.pathname === '/aplikace.html') { location.hash = u.hash || '#/domu'; return; }
     return openInApp(u.pathname + u.search + u.hash);
   }
