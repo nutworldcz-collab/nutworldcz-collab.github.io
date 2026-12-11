@@ -489,8 +489,8 @@ window.NW_STRANKY = [
   "soubor": "tisk-stitku.html",
   "skupina": "produkty",
   "ikona": "🖨",
-  "nazev": "Tisk štítků",
-  "popis": "Najdi štítek (produkt, dárek, zakázka) → jazyk, tiskárna, počet → tisk",
+  "nazev": "Tisk štítků a tvorba dárků",
+  "popis": "Najdi produkt nebo dárek → fotka, co obsahuje, postup přípravy, štítek na tiskárnu",
   "stitek": "nové",
   "hlavni": 1
  },
