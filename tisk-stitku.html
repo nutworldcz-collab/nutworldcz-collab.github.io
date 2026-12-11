@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8"/>
+<script>
+  // server only (prints through the company print queue) — the GitHub copy forwards to the tools server 1:1
+  if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
+</script>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Tisk štítků | Nutworld</title>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--bd:#5c381f;--br:#83502e;--kraft:#f1e6da;--acc:#da1668;--amb:#f7ab31;--leaf:#6fa044;
+  --muted:#8a6a50;--bg:#e8ddd4;--card:#fff;--border:#d4c0a8;--fg:#2a1a0e}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1a1108;--card:#2a1e12;--border:#4a3420;--fg:#e8d5be;--muted:#a08060;--kraft:#3a2a1a;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#1a1108;--card:#2a1e12;--border:#4a3420;--fg:#e8d5be;--muted:#a08060;--kraft:#3a2a1a;color-scheme:dark}
+body{font-family:'Source Sans 3',Arial,sans-serif;background:var(--bg);color:var(--fg);font-size:15px;min-height:100vh}
+.top{background:var(--bd);padding:12px 20px;display:flex;align-items:center;gap:14px}
+.top h1{font-family:'Exo 2',sans-serif;font-size:19px;font-weight:800;color:#fff;flex:1}
+.top a{color:rgba(255,255,255,.7);font-size:13px;text-decoration:none}
+.wrap{max-width:1100px;margin:20px auto;padding:0 14px 60px;display:grid;grid-template-columns:1fr 420px;gap:18px;align-items:start}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+.search{position:relative}
+.search input{width:100%;padding:14px 14px 14px 44px;font-size:18px;font-family:inherit;border:2px solid var(--border);border-radius:14px;background:var(--card);color:var(--fg)}
+.search input:focus{outline:none;border-color:var(--br)}
+.search span{position:absolute;left:15px;top:50%;transform:translateY(-50%);font-size:18px}
+.chips{display:flex;gap:6px;margin:10px 0;flex-wrap:wrap}
+.chip{border:1.5px solid var(--border);background:var(--card);color:var(--fg);border-radius:20px;padding:5px 12px;font:inherit;font-size:13px;cursor:pointer}
+.chip.on{background:var(--br);border-color:var(--br);color:#fff}
+.meta{font-size:12px;color:var(--muted);margin:4px 2px 8px}
+.list{display:flex;flex-direction:column;gap:6px}
+.it{background:var(--card);border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;cursor:pointer;display:flex;gap:10px;align-items:center}
+.it:hover{border-color:var(--br)}
+.it.sel{border-color:var(--acc);box-shadow:0 0 0 2px rgba(218,22,104,.18)}
+.it.off{opacity:.6}
+.badge{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;white-space:nowrap}
+.b-produkt{background:#e7f0dc;color:#2d5a1b}.b-darek{background:#fdf0d8;color:#7a5200}.b-archiv{background:#efe4f5;color:#5a2d6b}
+.it .kod{font-family:'Exo 2',sans-serif;font-weight:700;color:var(--br);min-width:70px}
+.it .nm{flex:1;line-height:1.25}
+.it small{display:block;color:var(--muted);font-size:12px}
+.panel{background:var(--card);border:1.5px solid var(--border);border-radius:16px;padding:18px;position:sticky;top:14px}
+.panel h2{font-family:'Exo 2',sans-serif;font-size:17px;color:var(--bd);margin-bottom:2px;line-height:1.25}
+:root[data-theme=dark] .panel h2{color:var(--amb)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .panel h2{color:var(--amb)}}
+.panel .sub{font-size:12px;color:var(--muted);margin-bottom:12px}
+.lbl{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin:12px 0 6px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tg{border:1.5px solid var(--border);background:var(--card);color:var(--fg);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}
+.tg.on{background:var(--kraft);border-color:var(--br);font-weight:700}
+.tg:disabled{opacity:.35;cursor:not-allowed}
+.pr{display:flex;flex-direction:column;gap:6px}
+.pr .tg{text-align:left;display:flex;justify-content:space-between;gap:8px}
+.pr .tg small{color:var(--muted)}
+select,input[type=number],input[type=text],input[type=date]{font:inherit;font-size:15px;padding:8px 10px;border:1.5px solid var(--border);border-radius:10px;background:var(--card);color:var(--fg)}
+input[type=number]{width:90px}
+details{margin-top:12px}
+summary{cursor:pointer;font-size:13px;color:var(--muted)}
+.go{display:flex;gap:8px;margin-top:16px}
+.btn{flex:1;border:none;border-radius:12px;padding:13px;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
+.btn.p{background:var(--acc);color:#fff}.btn.s{background:var(--kraft);color:var(--bd);flex:0 0 auto;padding:13px 16px}
+.btn:disabled{opacity:.5;cursor:wait}
+.msg{margin-top:12px;font-size:14px;border-radius:10px;padding:10px 12px;display:none}
+.msg.ok{display:block;background:#e7f0dc;color:#2d5a1b}.msg.err{display:block;background:#fff5f7;color:#a0124f;border:1.5px solid var(--acc)}
+.hd{display:flex;gap:12px;align-items:flex-start;margin-bottom:4px}
+.hd img{width:92px;height:92px;object-fit:cover;border-radius:12px;border:1.5px solid var(--border);background:var(--kraft);cursor:zoom-in;flex:0 0 auto}
+.hd .ph{width:92px;height:92px;border-radius:12px;background:var(--kraft);display:flex;align-items:center;justify-content:center;font-size:30px;flex:0 0 auto}
+.hd .ln{font-size:12px;margin-top:4px}.hd .ln a{color:var(--br);margin-right:8px}
+.co{margin-top:18px;border-top:1.5px dashed var(--border);padding-top:12px}
+.co ul{list-style:none;display:flex;flex-direction:column;gap:5px}
+.co li{background:var(--kraft);border-radius:9px;padding:7px 10px;font-size:14px;display:flex;gap:8px;align-items:center}
+.co li b.g{margin-left:auto;white-space:nowrap}
+.co li a{color:var(--br);font-weight:700;text-decoration:none;cursor:pointer}
+.co p{font-size:14px;line-height:1.45;margin-bottom:6px}
+.co ol{padding-left:2px;list-style:none;display:flex;flex-direction:column;gap:5px;font-size:14px;line-height:1.35}
+.co ol li{background:none;padding:0;display:block}
+.co .ov{color:#a0124f;font-size:12px}
+.co .dl{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;margin-top:6px}
+.top{flex-wrap:wrap}
+.empty{color:var(--muted);text-align:center;padding:40px 10px}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:50}
+.modal.open{display:flex}
+.modal div{background:#fff;border-radius:14px;width:min(560px,94vw);height:min(80vh,760px);display:flex;flex-direction:column;overflow:hidden}
+.modal header{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:var(--bd);color:#fff;font-weight:700}
+.modal header button{background:none;border:none;color:#fff;font-size:20px;cursor:pointer}
+.modal iframe{flex:1;border:0}
+</style>
+</head>
+<body>
+<div class="top"><h1>🖨 Tisk štítků</h1><a href="/stitky-archiv.html">📚 Archiv</a><a href="/stitky-objednat.html">✏️ Objednat nový</a></div>
+<div class="wrap">
+  <div>
+    <div class="search"><span>🔎</span><input id="q" type="search" autocomplete="off" autofocus placeholder="Kód nebo název — např. 4707, krabička, kešu, Alza…"></div>
+    <div class="chips" id="chips">
+      <button class="chip on" data-t="">Vše</button>
+      <button class="chip" data-t="produkt">🥜 Produkty</button>
+      <button class="chip" data-t="darek">🎁 Dárky</button>
+      <button class="chip" data-t="archiv">📁 Zakázky a archiv</button>
+    </div>
+    <div class="meta" id="meta">Načítám…</div>
+    <div class="list" id="list"></div>
+  </div>
+  <div class="panel" id="panel"><div class="empty">👈 Najdi štítek a klikni na něj.<br><br>Pak vyber jazyk, tiskárnu a počet.</div></div>
+</div>
+<div class="modal" id="modal" onclick="if(event.target===this)zavri()"><div><header><span>👁 Náhled štítku</span><button onclick="zavri()">✕</button></header><iframe id="frame"></iframe></div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const fmtG = g => g >= 1000 ? (g / 1000).toString().replace('.', ',') + ' kg' : g + ' g';
+const fmtS = s => String(s || '').replace('x', '×');
+let D = null, ALL = [], typ = '', cur = null, DET = null;
+let V = {jazyky: ['cz'], tiskarna: localStorage.getItem('nw_tisk_tiskarna') || '', kusu: 1, start: 1, gram: '', druh: '', size: '105x148'};
+
+async function load() {
+  try {
+    const r = await fetch('/api/sklad/tisk_stitku/data', {credentials: 'same-origin'});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.chyba || 'HTTP ' + r.status);
+    D = j;
+    ALL = [
+      ...j.produkty.map(x => ({...x, typ: 'produkt', hay: norm(x.kod + ' ' + x.nazev + ' ' + x.nazev_sk)})),
+      ...j.darky.map(x => ({...x, typ: 'darek', hay: norm(x.kod + ' ' + x.nazev + ' ' + x.nazev_sk + ' ' + x.obal)})),
+      ...j.archiv.map((x, i) => ({...x, kod: (x.kody || []).join(', '), typ: 'archiv', id: 'a' + i, hay: norm(x.nazev + ' ' + (x.kody || []).join(' '))})),
+    ];
+    const p = new URLSearchParams(location.search);
+    if (p.get('q') || p.get('kod')) $('q').value = p.get('q') || p.get('kod');
+    render();
+    if (p.get('kod')) { const x = ALL.find(a => a.kod === p.get('kod')); if (x) vyber(x); }
+  } catch (e) { $('meta').textContent = '⚠️ ' + e.message; }
+}
+
+function render() {
+  const q = norm($('q').value.trim());
+  const w = q.split(/\s+/).filter(Boolean);
+  let res = ALL.filter(x => (!typ || x.typ === typ) && w.every(t => x.hay.includes(t)));
+  if (q) res.sort((a, b) => (b.kod === q) - (a.kod === q) || (b.kod.startsWith(q)) - (a.kod.startsWith(q)) || (!!b.aktivni) - (!!a.aktivni));
+  $('meta').textContent = `${res.length} štítků` + (res.length > 60 ? ' — zobrazuji 60, upřesni hledání' : '');
+  $('list').innerHTML = res.length ? res.slice(0, 60).map((x, i) => {
+    const B = {produkt: ['b-produkt', '🥜 Produkt'], darek: ['b-darek', '🎁 Dárek'], archiv: ['b-archiv', '📁 Zakázka']}[x.typ];
+    const sub = x.typ === 'produkt' ? (x.gramy.length ? x.gramy.map(fmtG).join(' · ') : 'gramáž zadáš') + (x.sk ? '' : ' · bez SK dat')
+      : x.typ === 'darek' ? (x.obal || '') + (x.druhy ? ' · více druhů' : '')
+      : `${fmtS(x.size)} mm · ${x.ts} · ${Object.keys(x.soubory).map(l => l === 'bilingual' ? 'CZ+SK' : l.toUpperCase()).join(' · ')}`;
+    const off = x.typ !== 'archiv' && !x.aktivni ? ' off' : '';
+    return `<div class="it${off}${cur && cur.typ === x.typ && cur.kod === x.kod && cur.id === x.id ? ' sel' : ''}" data-i="${i}">
+      <span class="badge ${B[0]}">${B[1]}</span><span class="kod">${esc(x.typ === 'archiv' ? '' : x.kod)}</span>
+      <span class="nm">${esc(x.nazev)}<small>${esc(sub)}${off ? ' · není na e-shopu' : ''}</small></span></div>`;
+  }).join('') : `<div class="empty">Nic jsem nenašel. Chybí štítek? <a href="/stitky-objednat.html">Objednej nový</a>.</div>`;
+  [...$('list').children].forEach(el => el.dataset.i && (el.onclick = () => vyber(res[+el.dataset.i])));
+}
+
+function tiskarny() {
+  const size = cur && cur.typ === 'archiv' ? cur.size : '';
+  return D.tiskarny.map(t => ({...t, ok: !size || t.typ === 'pdf' || t.size === size}));
+}
+
+function vyber(x) {
+  cur = x;
+  V.gram = x.typ === 'produkt' ? (x.gramy.includes(+V.gram) ? V.gram : (x.gramy[0] || '')) : '';
+  V.druh = x.druhy ? x.druhy[0].kod : '';
+  if (x.typ === 'archiv') V.jazyky = V.jazyky.filter(l => x.soubory[l]).length ? V.jazyky.filter(l => x.soubory[l]) : [Object.keys(x.soubory)[0]];
+  if (x.typ === 'produkt' && !x.sk) V.jazyky = ['cz'];
+  const T = tiskarny();
+  if (!T.find(t => t.id === V.tiskarna && t.ok)) V.tiskarna = (T.find(t => t.ok && t.typ !== 'pdf') || {}).id || 'PDF';
+  DET = null; kresli(); render();
+  const want = x, p = new URLSearchParams({typ: x.typ, kod: x.typ === 'archiv' ? '' : x.kod, kody: x.typ === 'archiv' ? (x.kody || []).join(',') : ''});
+  fetch('/api/sklad/tisk_stitku/detail?' + p, {credentials: 'same-origin'}).then(r => r.json()).then(j => { if (cur === want) { DET = j; kresli(); } }).catch(() => {});
+  if (innerWidth < 900) $('panel').scrollIntoView({behavior: 'smooth'});
+}
+
+function kresli() {
+  const x = cur, T = tiskarny(), t = T.find(a => a.id === V.tiskarna) || {};
+  const JL = {cz: '🇨🇿 CZ', sk: '🇸🇰 SK', bilingual: '🇨🇿🇸🇰 CZ+SK na jednom'};
+  const jaz = (x.typ === 'archiv' ? Object.keys(x.soubory) : ['cz', 'sk']).map(l => {
+    const ok = x.typ === 'archiv' ? !!x.soubory[l] : (l === 'cz' || x.typ !== 'produkt' || x.sk);
+    return `<button class="tg${V.jazyky.includes(l) ? ' on' : ''}" ${ok ? '' : 'disabled'} onclick="jazyk('${l}')">${JL[l] || esc(l)}</button>`;
+  }).join('');
+  $('panel').innerHTML = `
+    <div class="hd">${DET && DET.foto ? `<img src="${esc(DET.foto)}" alt="" onclick="window.open(this.src)">` : `<div class="ph">${DET ? (x.typ === 'darek' ? '🎁' : x.typ === 'archiv' ? '📁' : '🥜') : '⏳'}</div>`}
+    <div><h2>${esc(x.nazev)}</h2>
+    <div class="sub" style="margin-bottom:0">${x.typ === 'archiv' ? '📁 ' + esc(fmtS(x.size)) + ' mm · ' + esc(x.ts) + (x.kod ? ' · kódy ' + esc(x.kod) : '') : (x.typ === 'darek' ? '🎁 Dárek ' : '🥜 Produkt ') + esc(x.kod)}</div>
+    ${DET && DET.eshop ? `<div class="ln">${Object.entries(DET.eshop).map(([sh, e]) => `<a href="${esc(e.url)}" target="_blank">🛒 e-shop ${sh.toUpperCase()}${e.viditelny === false ? ' (skrytý)' : ''}</a>`).join('')}</div>` : ''}</div></div>
+    ${x.typ === 'produkt' ? `<div class="lbl">Gramáž</div><div class="row">${x.gramy.map(g => `<button class="tg${+V.gram === g ? ' on' : ''}" onclick="nastav('gram',${g})">${fmtG(g)}</button>`).join('')}
+       <input type="number" min="1" max="30000" placeholder="jiná (g)" value="${x.gramy.includes(+V.gram) ? '' : esc(V.gram)}" onchange="nastav('gram',this.value)"></div>` : ''}
+    ${x.druhy ? `<div class="lbl">Druh v sáčku</div><select onchange="V.druh=this.value" style="width:100%">${x.druhy.map(d => `<option value="${esc(d.kod)}"${d.kod === V.druh ? ' selected' : ''}>${esc(d.kod)} · ${esc(d.nazev)}</option>`).join('')}</select>` : ''}
+    <div class="lbl">Jazyk</div><div class="row">${jaz}</div>
+    <div class="lbl">Tiskárna</div><div class="pr">${T.map(a => `<button class="tg${a.id === V.tiskarna ? ' on' : ''}" ${a.ok ? '' : 'disabled title="Jiná velikost štítku"'} onclick="nastav('tiskarna','${a.id}')">
+       <span>${a.typ === 'zebra' ? '🦓' : a.typ === 'arch' ? '📄' : '⬇️'} ${esc(a.nazev)}</span>${a.size && a.typ === 'zebra' ? '' : ''}</button>`).join('')}</div>
+    ${t.typ === 'pdf' && x.typ !== 'archiv' ? `<div class="lbl">Velikost</div><div class="row">${['105x148', '74x105', '70x50', '69x75'].map(s => `<button class="tg${V.size === s ? ' on' : ''}" onclick="nastav('size','${s}')">${fmtS(s)}</button>`).join('')}</div>` : ''}
+    ${t.typ !== 'pdf' ? `<div class="lbl">Kolik štítků${V.jazyky.length > 1 ? ' (od každého jazyka)' : ''}</div>
+      <div class="row"><input type="number" min="1" max="300" value="${V.kusu}" onchange="V.kusu=+this.value||1">
+      ${t.typ === 'arch' ? `<span class="hint" style="margin:0">od štítku</span><input type="number" min="1" max="15" value="${V.start}" onchange="V.start=+this.value||1" title="1 = nový arch; u načatého číslo prvního volného (řádek po řádku)">` : ''}</div>` : ''}
+    ${x.typ !== 'archiv' ? `<details${V.dmt || V.sarze ? ' open' : ''}><summary>➕ Šarže a datum trvanlivosti (jinak se dopíše ručně)</summary>
+      <div class="row" style="margin-top:8px"><input type="date" value="${esc(V.dmt || '')}" onchange="V.dmt=this.value" title="Minimální trvanlivost do">
+      <input type="text" placeholder="Šarže" maxlength="40" value="${esc(V.sarze || '')}" onchange="V.sarze=this.value" style="flex:1"></div></details>` : ''}
+    <div class="go"><button class="btn s" onclick="nahled()">👁 Náhled</button>
+      <button class="btn p" id="go" onclick="${t.typ === 'pdf' ? 'stahni()' : 'tiskni()'}">${t.typ === 'pdf' ? '⬇️ Otevřít PDF' : '🖨 Vytisknout'}</button></div>
+    <div class="msg" id="msg"></div>
+    ${t.typ === 'arch' ? '<div class="hint">Vlož archy Avery 3669 do podavače Ricohu. Tiskne se, když je tiskový pomocník ve firmě zapnutý.</div>' : ''}
+    ${obsahHtml()}`;
+}
+
+const alerg = t => esc(t).replace(/\b([A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽĽĹŔÄÔ]{3,}(?:[ -][A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽĽĹŔÄÔ]{2,})*)\b/g, '<b>$1</b>');
+function hledej(k) { $('q').value = k; typ = ''; [...$('chips').children].forEach((a, i) => a.classList.toggle('on', !i)); render(); const x = ALL.find(a => a.kod === k && a.typ !== 'archiv'); if (x) vyber(x); }
+function obsahHtml() {
+  if (!DET) return '<div class="co"><div class="hint">⏳ Načítám, co obsahuje…</div></div>';
+  if (DET.produkt) {
+    const p = DET.produkt;
+    return `<div class="co"><div class="lbl" style="margin-top:0">🥜 Co obsahuje</div>
+      ${p.druh ? `<p><b>Druh:</b> ${esc(p.druh)}</p>` : ''}
+      ${p.slozeni ? `<p><b>Složení:</b> ${alerg(p.slozeni)}</p>` : '<p class="hint">Složení v datech není.</p>'}
+      ${p.stopy ? `<p><b>Může obsahovat stopy:</b> ${alerg(p.stopy)}</p>` : ''}
+      ${p.zeme_puvodu ? `<p><b>Původ:</b> ${esc(p.zeme_puvodu)}</p>` : ''}</div>`;
+  }
+  if (DET.darek) {
+    const d = DET.darek, sum = d.obsah.reduce((a, o) => a + (+o.gram || 0), 0);
+    let dl = '';
+    const kroky = (d.postup || []).map(k => { const h = k.dilna && k.dilna !== dl ? `<div class="dl">${k.dilna === 'balirna' ? '🥜 Balírna' : k.dilna === 'darkovna' ? '🎁 Dárkovna' : esc(k.dilna)}</div>` : ''; dl = k.dilna || dl;
+      return h + `<li>${esc(k.ikona)} ${esc(k.text)}${k.overit ? `<div class="ov">⚠️ ověřit: ${esc(k.overit)}</div>` : ''}</li>`; }).join('');
+    return `<div class="co"><div class="lbl" style="margin-top:0">🎁 Co obsahuje${d.rollup ? ' (jeden z druhů)' : ''}</div>
+      <ul>${d.obsah.map(o => `<li><a onclick="hledej('${esc(o.kod)}')" title="Najít štítek">${esc(o.kod)}</a> ${esc(o.nazev)}<b class="g">${esc(o.gram)} g</b></li>`).join('')}</ul>
+      <p class="hint">${d.rollup ? '' : `Celkem ${sum} g · `}obal: ${esc(d.obal || '—')}${d.obal_obsahu ? ' · obsah do: ' + esc(d.obal_obsahu) : ''}${d.rozmery ? ' · ' + esc(d.rozmery) + ' mm' : ''}</p>
+      ${kroky ? `<details${innerWidth >= 900 ? ' open' : ''}><summary>🧰 Postup přípravy (${(d.postup || []).length} kroků)</summary><ol style="margin-top:8px">${kroky}</ol></details>` : ''}</div>`;
+  }
+  if (DET.polozky) return `<div class="co"><div class="lbl" style="margin-top:0">📁 Co je na štítku</div><ul>${DET.polozky.map(o => `<li>${o.foto ? `<img src="${esc(o.foto)}" style="width:34px;height:34px;object-fit:cover;border-radius:6px">` : ''}<a onclick="hledej('${esc(o.kod)}')">${esc(o.kod)}</a> ${esc(o.nazev)}</li>`).join('')}</ul></div>`;
+  return '';
+}
+
+function jazyk(l) {
+  V.jazyky = V.jazyky.includes(l) ? V.jazyky.filter(a => a !== l) : [...V.jazyky, l];
+  if (!V.jazyky.length) V.jazyky = [l];
+  if (tiskarny().find(t => t.id === V.tiskarna)?.typ === 'pdf') V.jazyky = [l];
+  kresli();
+}
+function nastav(k, v) {
+  V[k] = v;
+  if (k === 'tiskarna') { localStorage.setItem('nw_tisk_tiskarna', v); if (D.tiskarny.find(t => t.id === v)?.typ === 'pdf') V.jazyky = V.jazyky.slice(0, 1); }
+  kresli();
+}
+
+function velikost() {
+  const t = D.tiskarny.find(a => a.id === V.tiskarna) || {};
+  return cur.typ === 'archiv' ? cur.size : (t.typ === 'pdf' ? V.size : t.size);
+}
+function pdfUrl(lang) {
+  if (cur.typ === 'archiv') return '/api/stitky-pdf/' + encodeURIComponent(cur.soubory[lang]);
+  const p = new URLSearchParams({typ: cur.typ, kod: cur.kod, jazyk: lang, size: velikost()});
+  if (V.gram) p.set('gram', V.gram);
+  if (V.druh) p.set('druh', V.druh);
+  if (V.dmt) p.set('dmt', V.dmt);
+  if (V.sarze) p.set('sarze', V.sarze);
+  return '/api/sklad/tisk_stitku/pdf?' + p;
+}
+function kontrola() {
+  if (cur.typ === 'produkt' && !(+V.gram > 0)) { msg('Vyber gramáž.', 1); return false; }
+  return true;
+}
+async function overPdf(url) {          // show the generator's error instead of a blank tab
+  const r = await fetch(url, {credentials: 'same-origin'});
+  if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.chyba || 'HTTP ' + r.status); }
+  return URL.createObjectURL(await r.blob());
+}
+async function nahled() {
+  if (!kontrola()) return;
+  msg('⏳ Připravuji náhled…');
+  try { $('frame').src = await overPdf(pdfUrl(V.jazyky[0])); $('modal').classList.add('open'); msg(''); }
+  catch (e) { msg('⚠️ ' + e.message, 1); }
+}
+async function stahni() {
+  if (!kontrola()) return;
+  const w = window.open('', '_blank');
+  msg('⏳ Připravuji PDF…');
+  try { const u = await overPdf(pdfUrl(V.jazyky[0])); if (w) w.location = u; else location.href = u; msg(''); }
+  catch (e) { if (w) w.close(); msg('⚠️ ' + e.message, 1); }
+}
+async function tiskni() {
+  if (!kontrola()) return;
+  const b = $('go'); b.disabled = true; b.textContent = '⏳ Posílám…';
+  try {
+    const body = {typ: cur.typ, kod: cur.typ === 'archiv' ? '' : cur.kod, gram: V.gram, druh: V.druh, dmt: V.dmt || '', sarze: V.sarze || '',
+      jazyky: V.jazyky, tiskarna: V.tiskarna, kusu: V.kusu, start: V.start, soubory: cur.soubory || {}, popis: cur.typ === 'archiv' ? cur.nazev : cur.kod + ' ' + cur.nazev};
+    const r = await fetch('/api/sklad/tisk_stitku/tisk', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || j.chyba) throw new Error(j.chyba || 'HTTP ' + r.status);
+    msg('✅ ' + j.vysledky.map(v => `${v.jazyk === 'bilingual' ? 'CZ+SK' : v.jazyk.toUpperCase()}: ${v.kusu} ks → ${v.tiskarna || 'Ricoh'}${v.archu ? ` (${v.archu} ${v.archu === 1 ? 'arch' : 'archy'})` : ''}`).join(' · '));
+  } catch (e) { msg('⚠️ ' + e.message, 1); }
+  b.disabled = false; b.textContent = '🖨 Vytisknout';
+}
+function msg(t, err) { const m = $('msg'); if (!m) return; m.textContent = t; m.className = 'msg' + (t ? (err ? ' err' : ' ok') : ''); }
+function zavri() { $('modal').classList.remove('open'); $('frame').src = 'about:blank'; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') zavri(); });
+$('q').addEventListener('input', render);
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { const el = $('list').querySelector('.it'); if (el) el.click(); } });
+$('chips').onclick = e => { const c = e.target.closest('.chip'); if (!c) return; typ = c.dataset.t; [...$('chips').children].forEach(a => a.classList.toggle('on', a === c)); render(); };
+load();
+</script>
+<script src="pin-guard.js"></script>
+</body>
+</html>

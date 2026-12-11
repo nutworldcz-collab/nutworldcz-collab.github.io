@@ -486,6 +486,15 @@ window.NW_STRANKY = [
   "nazev_puvodni": "Legislativní štítky"
  },
  {
+  "soubor": "tisk-stitku.html",
+  "skupina": "produkty",
+  "ikona": "🖨",
+  "nazev": "Tisk štítků",
+  "popis": "Najdi štítek (produkt, dárek, zakázka) → jazyk, tiskárna, počet → tisk",
+  "stitek": "nové",
+  "hlavni": 1
+ },
+ {
   "soubor": "stitky-objednat.html",
   "skupina": "produkty",
   "ikona": "🖨️",
