@@ -262,6 +262,15 @@ body{font-family:'Source Sans 3',Arial,sans-serif;background:#e8ddd4;color:#2a1a
 @media print{.pack-time{border-top:1.5px solid #f7ab31;background:#fff9ed}.pack-time-sel,.pack-time-actual{display:none}}
 
 /* ═══ SMĚS icard ═══ */
+.mix-zakazka{margin:8px 14px;border:1.5px solid var(--amb);border-radius:10px;background:#fffdf6;overflow:hidden}
+.mix-zakazka>summary{cursor:pointer;padding:8px 12px;background:#fff8e1;font-size:13px;color:#5c381f;list-style:none}
+.mix-zakazka>summary span{color:#999;font-size:11px}
+.mix-z-hdr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 12px;border-top:1px solid #f0e2c0;font-size:13px;font-weight:700;color:#333}
+.mix-z-hdr small{font-weight:400;color:#999;font-size:11px}
+.mix-recept{background:#fffdf6;border-left:3px solid var(--amb);margin:0 0 4px 28px}
+.mix-recept.done{opacity:.45}
+.mix-recept-h{font-size:11px;font-weight:700;color:#8a6200;padding:4px 10px 2px 14px}
+.mix-recept .smes-comp-row,.mix-zakazka .smes-comp-row{padding-top:3px;padding-bottom:3px}
 .icard.smes-icard{border-left:4px solid var(--amb)}
 .icard.smes-icard.all-done{border-left-color:var(--leaf)}
 .icard.smes-icard .ihdr{background:#fff8e1;border-color:var(--amb)}
@@ -898,6 +907,35 @@ function renderFirmy(cards){
 }
 function setTvFilter(f){tvFilter=f;render();}
 
+/* ═══ Směs v zakázce: recept + kolik namíchat (smesi-data.js, Jan 2026-12-11) ═══ */
+function isMixKod(k){ return !!(k&&window.NW_S&&NW_S.get(k)); }
+function mixLeaves(kod,g,out,depth){   // mix -> base ingredients in grams (nested mixes expanded)
+  NW_S.get(kod).slozeni.forEach(c=>{ const cg=g*c.podil/100;
+    if((depth||0)<3&&isMixKod(c.kod)) mixLeaves(c.kod,cg,out,(depth||0)+1);
+    else { if(!out.has(c.kod)) out.set(c.kod,{kod:c.kod,nazev:(PROD_NAMES_RECEPT(c.kod)||c.nazev||c.kod),g:0}); out.get(c.kod).g+=cg; } });
+  return out;
+}
+function PROD_NAMES_RECEPT(k){ for(const s of NW_S.all()) for(const c of s.slozeni) if(c.kod===k&&c.nazev) return c.nazev; return ''; }
+function fmtKgMix(kg){ return kg<1?fmtG(kg*1000):(Math.round(kg*100)/100).toLocaleString('cs')+' kg'; }
+function fmtG(g){ return (g>=10?Math.round(g):Math.round(g*10)/10).toLocaleString('cs')+' g'; }
+function mixRowsHtml(kod,gPerKs,ks,pad){
+  const L=[...mixLeaves(kod,gPerKs,new Map()).values()].sort((a,b)=>b.g-a.g);
+  return L.map(c=>`<div class="smes-comp-row" style="cursor:default;padding-left:${pad}px"><div class="smes-comp-name">${vzEsc(c.nazev)}<span class="smes-comp-kod">kód ${vzEsc(c.kod)}</span></div>`+
+    `<span class="smes-comp-gram">${(Math.round(c.g/gPerKs*1000)/10).toLocaleString('cs')} %${ks?` · ${fmtG(c.g)}/ks`:''}</span><div class="smes-comp-kg">${fmtKgMix(c.g*(ks||1)/1000)}</div></div>`).join('');
+}
+function mixZakazkaHtml(produkty){   // whole order: how much of each mix to mix + ingredients total
+  const mixes=new Map();
+  produkty.forEach(p=>{ if(p.isSluzba) return; p.slozeni.forEach(s=>{ if(getDarkyKod(s)||!isMixKod(s.kod)) return;
+    const kg=gramToKg(s.gram)*p.ks; if(!kg) return;
+    if(!mixes.has(s.kod)) mixes.set(s.kod,{kod:s.kod,kg:0,bal:[]});
+    const m=mixes.get(s.kod); m.kg+=kg; m.bal.push(`${p.ks}× ${s.gram}`); }); });
+  if(!mixes.size) return '';
+  const tot=[...mixes.values()].reduce((a,m)=>a+m.kg,0);
+  return `<details class="mix-zakazka" open><summary>🥣 Namíchat pro tuto zakázku <b>${fmtKg(tot)}</b> <span>(${mixes.size} ${mixes.size===1?'směs':mixes.size<5?'směsi':'směsí'})</span></summary>`+
+    [...mixes.values()].map(m=>`<div class="mix-z-hdr"><span>${vzEsc(NW_S.get(m.kod).nazev.replace(/\s*\(směs\)\s*$/i,''))} <span class="smes-comp-kod">kód ${vzEsc(m.kod)}</span><br><small>${m.bal.map(vzEsc).join(' + ')}</small></span><b>${fmtKg(m.kg)}</b></div>`+
+      mixRowsHtml(m.kod,m.kg*1000,0,22)).join('')+`</details>`;
+}
+
 function buildFirmaCard(card){
   const {id,firma,termin,produkty,url,doplneno}=card;
 
@@ -991,6 +1029,8 @@ function buildFirmaCard(card){
     el.appendChild(box);
   }
 
+  { const mz=mixZakazkaHtml(produkty); if(mz){ const w=document.createElement('div'); w.innerHTML=mz; el.appendChild(w.firstChild); } }
+
   // Dárkové produkty
   const darkyWrap=document.createElement('div');
   darkyWrap.className='darky-list';
@@ -1061,6 +1101,11 @@ function buildFirmaCard(card){
         `;
         row.onclick=()=>toggle(id,pi,ci);
         block.appendChild(row);
+        if(!dk&&isMixKod(compKod)&&gramToKg(s.gram)){   // recipe of the mix right under the item
+          const mr=document.createElement('div'); mr.className='mix-recept'+(done?' done':'');
+          mr.innerHTML=`<div class="mix-recept-h">🥣 Recept směsi — ${fmtG(gramToKg(s.gram)*1000)} v 1 ks</div>`+mixRowsHtml(compKod,gramToKg(s.gram)*1000,prod.ks,14);
+          block.appendChild(mr);
+        }
       });
 
       if(!prod.obal&&!prod.isSluzba&&typeof NW_OBALY!=='undefined'){
