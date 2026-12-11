@@ -111,7 +111,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const norm = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const fmtG = g => g >= 1000 ? (g / 1000).toString().replace('.', ',') + ' kg' : g + ' g';
 const fmtS = s => String(s || '').replace('x', '×');
-let D = null, ALL = [], typ = '', cur = null, DET = null;
+let D = null, ALL = [], typ = '', cur = null, DET = null, LOTS = null, RUCNE = false;
 let V = {jazyky: ['cz'], tiskarna: localStorage.getItem('nw_tisk_tiskarna') || '', kusu: 1, start: 1, gram: '', druh: '', size: '105x148'};
 
 async function load() {
@@ -164,7 +164,7 @@ function vyber(x) {
   if (x.typ === 'produkt' && !x.sk) V.jazyky = ['cz'];
   const T = tiskarny();
   if (!T.find(t => t.id === V.tiskarna && t.ok)) V.tiskarna = (T.find(t => t.ok && t.typ !== 'pdf') || {}).id || 'PDF';
-  DET = null; kresli(); render();
+  DET = null; V.sarze = ''; V.dmt = ''; RUCNE = false; nactiSarze(); kresli(); render();
   const want = x, p = new URLSearchParams({typ: x.typ, kod: x.typ === 'archiv' ? '' : x.kod, kody: x.typ === 'archiv' ? (x.kody || []).join(',') : ''});
   fetch('/api/sklad/tisk_stitku/detail?' + p, {credentials: 'same-origin'}).then(r => r.json()).then(j => { if (cur === want) { DET = j; kresli(); } }).catch(() => {});
   if (innerWidth < 900) $('panel').scrollIntoView({behavior: 'smooth'});
@@ -192,9 +192,12 @@ function kresli() {
     ${t.typ !== 'pdf' ? `<div class="lbl">Kolik štítků${V.jazyky.length > 1 ? ' (od každého jazyka)' : ''}</div>
       <div class="row"><input type="number" min="1" max="300" value="${V.kusu}" onchange="V.kusu=+this.value||1">
       ${t.typ === 'arch' ? `<span class="hint" style="margin:0">od štítku</span><input type="number" min="1" max="15" value="${V.start}" onchange="V.start=+this.value||1" title="1 = nový arch; u načatého číslo prvního volného (řádek po řádku)">` : ''}</div>` : ''}
-    ${x.typ !== 'archiv' ? `<details${V.dmt || V.sarze ? ' open' : ''}><summary>➕ Šarže a datum trvanlivosti (jinak se dopíše ručně)</summary>
-      <div class="row" style="margin-top:8px"><input type="date" value="${esc(V.dmt || '')}" onchange="V.dmt=this.value" title="Minimální trvanlivost do">
-      <input type="text" placeholder="Šarže" maxlength="40" value="${esc(V.sarze || '')}" onchange="V.sarze=this.value" style="flex:1"></div></details>` : ''}
+    ${x.typ !== 'archiv' ? `<div class="lbl">Šarže a datum trvanlivosti</div>
+      ${LOTS === null ? '<div class="hint" style="margin:0 0 6px">⏳ Hledám šarže z výroby…</div>' : LOTS.length ? `<div class="pr" style="margin-bottom:6px">${LOTS.map((l, i) => `<button class="tg${V.sarze === l.sarze ? ' on' : ''}" onclick="vemSarzi(${i})"><span>🏷 ${esc(l.sarze)} · DMT ${esc(fmtD(l.dmt))}</span><small>${esc(l.zdroj)} · ${esc(fmtD(l.kdy))}</small></button>`).join('')}</div>`
+        : '<div class="hint" style="margin:0 0 6px">Z výroby za posledních 120 dní tu šarži nemám — doplň ji ručně, nebo nech prázdné a dopíše se rukou.</div>'}
+      <div class="row"><input type="date" value="${esc(V.dmt || '')}" onchange="V.dmt=this.value;RUCNE=true;kresli()" title="Minimální trvanlivost do">
+      <input type="text" placeholder="Šarže" maxlength="40" value="${esc(V.sarze || '')}" onchange="V.sarze=this.value.trim();RUCNE=true;kresli()" style="flex:1">
+      ${V.sarze || V.dmt ? '<button class="tg" onclick="V.sarze=V.dmt=\'\';RUCNE=true;kresli()" title="Bez šarže — dopíše se rukou">✕</button>' : ''}</div>` : ''}
     <div class="go"><button class="btn s" onclick="nahled()">👁 Náhled</button>
       <button class="btn p" id="go" onclick="${t.typ === 'pdf' ? 'stahni()' : 'tiskni()'}">${t.typ === 'pdf' ? '⬇️ Otevřít PDF' : '🖨 Vytisknout'}</button></div>
     <div class="msg" id="msg"></div>
@@ -228,6 +231,19 @@ function obsahHtml() {
   return '';
 }
 
+const fmtD = d => { const m = String(d || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? `${+m[3]}. ${+m[2]}. ${m[1]}` : (d || '—'); };
+function nactiSarze() {
+  const x = cur; LOTS = null;
+  if (!x || x.typ === 'archiv' || (x.typ === 'produkt' && !(+V.gram > 0))) { LOTS = []; return; }
+  const p = new URLSearchParams({typ: x.typ, kod: x.kod, gram: V.gram || ''});
+  fetch('/api/sklad/tisk_stitku/sarze?' + p, {credentials: 'same-origin'}).then(r => r.json()).then(j => {
+    if (cur !== x) return;
+    LOTS = j.sarze || [];
+    if (!RUCNE) { V.sarze = LOTS[0] ? LOTS[0].sarze : ''; V.dmt = LOTS[0] ? LOTS[0].dmt : ''; }   // newest lot by default
+    kresli();
+  }).catch(() => { LOTS = []; kresli(); });
+}
+function vemSarzi(i) { const l = LOTS[i]; V.sarze = l.sarze; V.dmt = l.dmt; RUCNE = true; kresli(); }
 function jazyk(l) {
   V.jazyky = V.jazyky.includes(l) ? V.jazyky.filter(a => a !== l) : [...V.jazyky, l];
   if (!V.jazyky.length) V.jazyky = [l];
@@ -236,6 +252,7 @@ function jazyk(l) {
 }
 function nastav(k, v) {
   V[k] = v;
+  if (k === 'gram') nactiSarze();
   if (k === 'tiskarna') { localStorage.setItem('nw_tisk_tiskarna', v); if (D.tiskarny.find(t => t.id === v)?.typ === 'pdf') V.jazyky = V.jazyky.slice(0, 1); }
   kresli();
 }
