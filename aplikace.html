@@ -1675,6 +1675,16 @@ function pichDot(j) { const d = j && j.dny && j.dny[j.dnes] || {}; $('#pichdot')
   if (ON_SERVER) { const j = await ukApi().catch(() => null); UK_OK = !!(j && j.smi); }   // production tasks (hidden until launched)
   const ini = (ME.jmeno || 'NW').split(' ').map(x => x[0]).slice(0, 2).join('').toUpperCase();
   $('#av').textContent = ini;
+  // shared company tablet / PC (signed in by name + code or card): who is signed in is always visible + one-tap sign-out,
+  // so nobody prints or ticks under a colleague who forgot to leave (Jan 2026-12-11; flag set by nw_auth at sign-in)
+  if (ON_SERVER && ls.get('nw_dilna') === '1') {
+    const b = document.createElement('button');
+    b.id = 'dilout'; b.title = 'Odhlásit — na sdíleném přístroji se vždy odhlas, když odcházíš';
+    b.style.cssText = 'border:0;border-radius:18px;background:#f7ab31;color:#5c381f;font:700 14px Arial;padding:7px 12px;cursor:pointer;white-space:nowrap;flex:none;max-width:52vw;overflow:hidden;text-overflow:ellipsis';
+    b.textContent = `👤 ${ME.jmeno || '?'} · Odhlásit`;
+    b.onclick = () => { location.href = '/_auth/logout'; };
+    $('#av').before(b);
+  }
   if (NAHLED_ROLE) {
     if (NAHLED_ROLE === 'brigadnik') TYM_OK = false;
     const bn = document.createElement('div');

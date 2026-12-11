@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<script src="nw-hledej.js"></script>
+<script>
+  // server only (names, sign-ins, prints behind login in nw_appka/kdoco.py) — the GitHub copy forwards to the tools server (1:1)
+  if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Kdo co dělal — Nutworld</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* 👁 Kdo co dělal (Jan 2026-12-11): who signed in where, printed which label, took / handed over tasks, ticked production,
+     handed over crates — one searchable list. Data: GET /api/appka/kdoco (kdoco.py reads the existing sources, nothing copied;
+     print diary kept 2 years). Jan + team leads only. */
+  :root{--hn:#83502e;--tm:#5c381f;--kr:#f1e6da;--ru:#da1668;--zl:#f7ab31;--ze:#6fa044}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--kr);color:#2a1a0e;font:15px/1.45 'Source Sans 3',Arial,sans-serif}
+  header{background:linear-gradient(135deg,#5c381f 0%,#83502e 55%,#a0622a 100%);color:#fff;padding:16px 18px 14px}
+  header h1{margin:0;font:800 22px 'Exo 2',Arial,sans-serif}
+  header .sub{font-size:13px;opacity:.9;margin-top:3px}
+  .wrap{max-width:1100px;margin:0 auto;padding:12px}
+  h2{font:700 17px 'Exo 2',Arial,sans-serif;color:var(--tm);margin:16px 2px 8px}
+  .card{background:#fff;border:2px solid #c8976a;border-radius:12px;padding:10px 12px;margin-bottom:10px}
+  .filtr{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+  .filtr label{font-size:12px;font-weight:700;color:var(--tm);display:flex;flex-direction:column;gap:3px}
+  input,select{font:15px 'Source Sans 3',Arial;padding:8px 10px;border:1.5px solid #c8976a;border-radius:9px;background:#fff;color:#2a1a0e;color-scheme:light}
+  input[type=search]{min-width:220px}
+  button{font:700 14px 'Source Sans 3',Arial;padding:8px 12px;border:0;border-radius:9px;background:var(--tm);color:#fff;cursor:pointer}
+  button.l{background:#fff;color:var(--tm);border:1.5px solid #c8976a}
+  button.on{background:var(--zl);color:#2a1a0e}
+  .rychle{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .den{font:700 15px 'Exo 2',Arial;color:var(--tm);margin:14px 2px 6px}
+  .ev{display:grid;grid-template-columns:52px 160px 1fr;gap:8px;padding:7px 10px;background:#fff;border-bottom:1px solid #f1e6da;align-items:start}
+  .ev:first-of-type{border-radius:10px 10px 0 0}
+  .ev .t{font-weight:700;color:var(--hn)}
+  .ev .k{font-weight:700}
+  .ev .r{font-size:12px;color:#8a6040;margin-top:2px}
+  .ev.prihlaseni{border-left:4px solid #6fa044}.ev.tisk{border-left:4px solid #f7ab31}.ev.ukol{border-left:4px solid #83502e}
+  .ev.vyroba{border-left:4px solid #4a7c2f}.ev.predavka{border-left:4px solid #da1668}.ev.sprava{border-left:4px solid #999}
+  .s{font-size:13px;color:#8a6040}
+  .uk{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid #f1e6da}
+  .uk:last-child{border-bottom:0}
+  .uk .x{flex:1}
+  .tag{display:inline-block;padding:1px 8px;border-radius:20px;font-size:12px;background:var(--kr)}
+  .tag.bezi{background:#e5f3da}.tag.pauza{background:#fff3d6}
+  details summary{cursor:pointer;font:700 16px 'Exo 2',Arial;color:var(--tm);list-style:none}
+  .ov{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;padding:12px;z-index:50}
+  .ov .card{max-width:420px;width:100%;color-scheme:light}
+  .ov label{display:block;font-size:13px;font-weight:700;margin:10px 0 4px}
+  .ov select,.ov input{width:100%}
+  .err{color:var(--ru);font-weight:700;margin-top:8px}
+  @media(max-width:640px){.ev{grid-template-columns:44px 1fr}.ev .k{grid-column:2}.ev .x{grid-column:1/3}}
+</style>
+</head>
+<body>
+<header><h1>👁 Kdo co dělal</h1><div class="sub">Přihlášení, tisky štítků, úkoly, odškrtnutí a předávky — kdo, kdy, kde. Vidí jen Jan a vedoucí.</div></header>
+<div class="wrap">
+  <details class="card" id="uk-box"><summary>📋 Rozdělané úkoly <span id="uk-n" class="s"></span></summary><div id="uk"></div></details>
+
+  <div class="card">
+    <div class="filtr">
+      <label>Od<input type="date" id="od"></label>
+      <label>Do<input type="date" id="do"></label>
+      <label>Kdo<select id="osoba"><option value="">— všichni —</option></select></label>
+      <label>Co<select id="typ"><option value="">— vše —</option></select></label>
+      <label>Hledat<input type="search" id="q" placeholder="kód, šarže, zakázka, předávka…"></label>
+      <button id="go">🔎 Hledat</button>
+    </div>
+    <div class="rychle">
+      <button class="l" data-r="0">Dnes</button><button class="l" data-r="1">Včera</button>
+      <button class="l" data-r="7">7 dní</button><button class="l" data-r="31">Měsíc</button><button class="l" data-r="92">3 měsíce</button>
+    </div>
+  </div>
+  <div id="info" class="s"></div>
+  <div id="list"></div>
+  <div style="text-align:center;margin:12px"><button class="l" id="vic" hidden>Načíst dalších 100</button></div>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const DNY = ['neděle', 'pondělí', 'úterý', 'středa', 'čtvrtek', 'pátek', 'sobota'];
+  const fmtDen = s => { const d = new Date(s + 'T12:00'); return `${DNY[d.getDay()]} ${d.getDate()}. ${d.getMonth() + 1}. ${d.getFullYear()}`; };
+  const IKONA = {prihlaseni: '🔑', tisk: '🖨', ukol: '📋', vyroba: '✓', predavka: '📤', sprava: '⚙️'};
+  let offset = 0, items = [], lide = [];
+
+  const prm = new URLSearchParams(location.search);
+  $('od').value = prm.get('od') || iso(new Date());
+  $('do').value = prm.get('do') || $('od').value;
+  $('q').value = prm.get('q') || '';
+
+  async function nacti(dalsi) {
+    offset = dalsi ? offset + 100 : 0;
+    const u = new URLSearchParams({od: $('od').value, do: $('do').value, osoba: $('osoba').value, typ: $('typ').value, q: $('q').value.trim(), offset});
+    if (dalsi) u.set('bez_ukolu', '1');
+    $('info').textContent = 'Načítám…';
+    let r;
+    try {
+      const res = await fetch('/api/appka/kdoco?' + u, {credentials: 'same-origin', cache: 'no-store'});
+      r = await res.json();
+      if (!res.ok) throw new Error(r.chyba || res.status);
+    } catch (e) { $('info').textContent = '⚠️ ' + e.message; return; }
+    history.replaceState(null, '', '?' + new URLSearchParams({od: r.od, do: r.do, ...($('q').value.trim() ? {q: $('q').value.trim()} : {})}));
+    const sel = $('osoba').value;
+    $('osoba').innerHTML = '<option value="">— všichni —</option>' + r.lide.map(x => `<option ${x === sel ? 'selected' : ''}>${esc(x)}</option>`).join('');
+    if ($('typ').options.length < 2) $('typ').innerHTML += Object.entries(r.typy).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+    items = dalsi ? items.concat(r.items) : r.items;
+    $('info').textContent = r.celkem ? `${r.celkem} záznamů` + (r.celkem > items.length ? ` · zobrazeno ${items.length}` : '') : '';
+    $('vic').hidden = items.length >= r.celkem;
+    let den = '', h = '';
+    for (const e of items) {
+      const d = e.cas.slice(0, 10);
+      if (d !== den) { if (den) h += '</div>'; den = d; h += `<div class="den">${fmtDen(d)}</div><div>`; }
+      h += `<div class="ev ${e.typ}"><div class="t">${e.cas.slice(11, 16)}</div><div class="k">${IKONA[e.typ] || ''} ${esc(e.kdo)}</div>
+        <div class="x">${esc(e.text)}${e.ref ? `<div class="r">${esc(e.ref)}</div>` : ''}</div></div>`;
+    }
+    $('list').innerHTML = (h ? h + '</div>' : '<div class="card"><div class="s">Za tohle období nic. Zkus delší období nebo jiné hledání.</div></div>');
+    if (!dalsi) ukoly(r.otevrene || []);
+  }
+
+  // open tasks: if somebody did not come, hand the task to someone else (same rule as in the app: team lead any task)
+  function ukoly(l) {
+    $('uk-n').textContent = l.length ? `(${l.length})` : '— nic rozdělaného';
+    const by = {};
+    l.forEach(t => (by[t.osoba] = by[t.osoba] || []).push(t));
+    $('uk').innerHTML = Object.entries(by).map(([o, ts]) => `<h2>${esc(o)}</h2>` + ts.map(t => `<div class="uk"><div class="x"><b>${esc(t.ukon)}</b> · ${esc(t.produkt)} · ${t.ks} ks
+        ${t.firma ? `<span class="s">· ${esc(t.firma)}</span>` : ''} <span class="tag ${t.stav}">${{zadano: 'zadáno', bezi: '▶ běží', pauza: '⏸ pauza'}[t.stav] || t.stav}</span>
+        <div class="s">naposledy ${t.zmeneno ? t.zmeneno.slice(8, 10) + '. ' + (+t.zmeneno.slice(5, 7)) + '. ' + t.zmeneno.slice(11, 16) : ''}</div></div>
+        <button class="l" data-p="${esc(t.id)}">↪ Předat</button></div>`).join('')).join('') || '<div class="s">Nikdo teď nemá rozdělaný úkol.</div>';
+    $('uk').querySelectorAll('[data-p]').forEach(b => b.onclick = () => predat(l.find(t => t.id === b.dataset.p)));
+  }
+
+  async function predat(t) {
+    if (!lide.length) {
+      try { const r = await (await fetch('/api/nastenky/vukoly', {credentials: 'same-origin', cache: 'no-store'})).json(); lide = (r.lide || []).map(x => x.jmeno || x); } catch (e) {}
+    }
+    const ov = document.createElement('div'); ov.className = 'ov';
+    const zacal = /\d/.test(t.useky || '');
+    ov.innerHTML = `<div class="card"><h2 style="margin-top:0">↪ Předat úkol</h2><div class="s">${esc(t.ukon)} · ${esc(t.produkt)} · ${t.ks} ks · teď ${esc(t.osoba)}</div>
+      ${zacal ? `<label>Kolik kusů už ${esc(t.osoba.split(' ')[0])} udělal(a)?</label><input type="number" min="0" max="${t.ks}" value="0" id="pk">
+      <div class="s">Jeho čas zůstane jemu, nový člověk dostane zbytek.</div>` : ''}
+      <label>Komu</label><select id="po"><option value="">— vyber —</option>${lide.filter(x => x !== t.osoba).map(x => `<option>${esc(x)}</option>`).join('')}</select>
+      <div class="err" id="pe" hidden></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="l" id="px">Zpět</button><button id="pg">↪ Předat</button></div></div>`;
+    document.body.appendChild(ov);
+    ov.querySelector('#px').onclick = () => ov.remove();
+    ov.querySelector('#pg').onclick = async () => {
+      const e = ov.querySelector('#pe'), osoba = ov.querySelector('#po').value;
+      if (!osoba) { e.hidden = false; e.textContent = 'Vyber, komu to předáš.'; return; }
+      try {
+        const res = await fetch('/api/nastenky/vukoly/' + encodeURIComponent(t.id), {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({akce: 'predat', osoba, ks: zacal ? +ov.querySelector('#pk').value : 0})});
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(j.chyba || res.status);
+        ov.remove(); nacti();
+      } catch (x) { e.hidden = false; e.textContent = x.message; }
+    };
+  }
+
+  $('go').onclick = () => nacti();
+  $('q').addEventListener('keydown', e => { if (e.key === 'Enter') nacti(); });
+  ['osoba', 'typ', 'od', 'do'].forEach(id => $(id).onchange = () => { if ($('do').value < $('od').value) $('do').value = $('od').value; nacti(); });
+  document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => {
+    const n = +b.dataset.r, d = new Date();
+    if (n === 1) { d.setDate(d.getDate() - 1); $('od').value = $('do').value = iso(d); }
+    else { $('do').value = iso(new Date()); d.setDate(d.getDate() - n); $('od').value = n ? iso(d) : $('do').value; }
+    nacti();
+  });
+  $('vic').onclick = () => nacti(true);
+  nacti();
+})();
+</script>
+<script src="nw-asistent.js" defer></script>
+</body>
+</html>
