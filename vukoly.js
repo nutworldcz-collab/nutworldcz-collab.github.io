@@ -252,7 +252,7 @@
     if (ja && !['hotovo', 'ke_kontrole'].includes(t.stav)) b.push(t.stav === 'bezi' ? ['pauza', '⏸ Pauza'] : ['start', '▶ Začínám']);
     if ((ja || ved) && !['hotovo', 'ke_kontrole'].includes(t.stav)) b.push(['hotovo', '✅ Hotovo']);
     if (ved && t.stav === 'ke_kontrole') { b.push(['vratit', '↩ Vrátit']); b.push(['potvrdit', '✔ Potvrdit']); }
-    if (ved && ['zadano', 'bezi', 'pauza'].includes(t.stav)) b.push(['predat', '↪ Předat']);
+    if ((ved || ja) && ['zadano', 'bezi', 'pauza'].includes(t.stav)) b.push(['predat', '↪ Předat']);   // own task too (Jan 2026-12-11)
     if ((ja || ved) && t.stav === 'hotovo') b.push(['znovu', '↩ Není hotovo']);
     if (S.data.oprava_casu && (t.varovani || t.stav === 'hotovo')) b.push(['oprava', '✏️ Opravit čas']);   // Jan + vedoucí balírny only
     const del = ved || (ja && t.zdroj === 'eshop') ? `<button class="del" type="button" data-a="zrusit">Zrušit úkol</button>` : '';
