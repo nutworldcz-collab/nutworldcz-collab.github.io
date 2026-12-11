@@ -465,7 +465,13 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
         ${x.chybi.length ? `<div class="s" style="margin-top:6px;color:#b45309;font-weight:700">Chybí: ${esc(x.chybi.join(', '))}</div>` : ''}
         ${x.od ? `<div class="s">Leží od ${fmtD(x.od)} ${x.od.slice(11, 16)}</div>` : ''}
         ${x.sacku && x.chybi.length ? `<button class="big b-l" data-neu="${esc(x.darek)}">🖨 Tisknout i neúplné</button>` : ''}</div>`;
-    box().innerHTML = css + (L.filter(x => x.sacku).map(kartu).join('') || '<div class="card"><div class="s">Nic nečeká — všechny krabičky jsou kompletní 👍</div></div>')
+    // one crate scanned and empty: say why, not „all complete“ (Jan 2026-12-11: a returned tick looked like a broken QR)
+    const prazdna = darek ? `<div class="card" style="border-left:4px solid #c8976a"><div class="h">🧺 Sběrná bedna ${esc(darek)} je teď prázdná</div>
+        ${L[0] && L[0].nazev ? `<div class="s">${esc(L[0].nazev)}</div>` : ''}
+        <div class="s" style="margin-top:6px">Žádné připravené sáčky pro tenhle dárek nečekají. Buď už odešly v kompletu do dárkovny, nebo byly vráceny (↩ Není hotovo).
+        Štítek bedny tím neplatí — až se sáčky znovu připraví, vytiskne se nový.</div></div>`
+      : '<div class="card"><div class="s">Nic nečeká — všechny krabičky jsou kompletní 👍</div></div>';
+    box().innerHTML = css + (L.filter(x => x.sacku).map(kartu).join('') || prazdna)
       + (darek ? `<button class="big b-l" onclick="go('komplet')">🎁 Vše, co čeká na komplet</button>` : '');
     box().querySelectorAll('[data-neu]').forEach(b => b.onclick = async () => {
       if (!confirm('Poslat do dárkovny i neúplné? Na štítku bude, co chybí; dodělaný druh pak vyjede jako DOPLNĚNÍ.')) return;
