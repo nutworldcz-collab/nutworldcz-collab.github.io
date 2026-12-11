@@ -257,14 +257,14 @@ const NAV = {
   darkovna:  [['domu'], ['vyroba.html'], ['nastenky.html'], ['tym', 'skenovat'], ['vice']],
   doprava:   [['domu'], ['expedice/index.html'], ['doprava.html'], ['tym'], ['vice']],
   sklad:     [['domu'], ['prijem-surovin.html'], ['denik-michani.html'], ['tym'], ['vice']],
-  brigadnik: [['pich'], ['ukoly'], ['smeny'], ['vice']],
+  brigadnik: [['pich'], ['ukoly'], ['smeny'], ['tisk-stitku.html'], ['vice']],   // 🖨 tisk štítků Jan 2026-12-11
 };
 const NAV_LABEL = {domu: ['🏠', 'Domů'], skenovat: ['📷', 'Skenovat'], vice: ['☰', 'Více'],
   'vyroba.html': ['🏭', 'Výroba'], 'chat.html': ['🛍️', 'Zákazníci'], tym: ['💬', 'Tým'], pich: ['⏱', 'Píchačka'], ukoly: ['📋', 'Úkoly'], smeny: ['👷', 'Kdy přijdu'], 'nastenky.html': ['📌', 'Nástěnky'], 'objednavky.html': ['🧾', 'Objednávky'],
   'stitky-kontrola.html': ['🏷️', 'Štítky'], 'stitky.html': ['🏷️', 'Štítky'], 'zakazy.html': ['📋', 'Zakázky'],
   'nabidky.html': ['🧾', 'Nabídky'], 'kalkulator.html': ['🧮', 'Kalkulátor'], 'bannery.html': ['🖼️', 'Bannery'],
   'popupy.html': ['💬', 'Popupy'], 'reklamy.html': ['📈', 'Reklamy'], 'expedice/index.html': ['🚚', 'Expedice'], 'doprava.html': ['🚛', 'Doprava'],
-  'prijem-surovin.html': ['📦', 'Příjem'], 'denik-michani.html': ['🥣', 'Míchání'], 'specifikace.html': ['📋', 'Specifikace'], 'objednavky.html': ['🧾', 'Rozklad'], 'wolf.html': ['🐺', 'Přehled'], 'kalendar.html': ['📅', 'Kalendář']};
+  'prijem-surovin.html': ['📦', 'Příjem'], 'denik-michani.html': ['🥣', 'Míchání'], 'specifikace.html': ['📋', 'Specifikace'], 'objednavky.html': ['🧾', 'Rozklad'], 'wolf.html': ['🐺', 'Přehled'], 'kalendar.html': ['📅', 'Kalendář'], 'tisk-stitku.html': ['🖨', 'Štítky']};
 
 function can(soubor) {
   const p = PAGE[soubor];
@@ -321,7 +321,7 @@ function route() {
   let h = decodeURIComponent(location.hash.replace(/^#\/?/, '')) || (ME.role === 'brigadnik' ? 'pich' : 'domu');
   if (h.startsWith('pich?')) { const m = h.match(/nahled=([\w-]+)/); PICH_NAHLED = m && ME.role === 'admin' ? m[1] : null; h = 'pich'; }
   else if (h === 'pich') PICH_NAHLED = PICH_NAHLED || null;
-  if (ME.role === 'brigadnik' && !['pich', 'ukoly', 'smeny', 'vice', 'instalace', 'ucet', 'upozorneni', 'vykaz'].includes(h)) h = 'pich';
+  if (ME.role === 'brigadnik' && !['pich', 'ukoly', 'smeny', 'vice', 'instalace', 'ucet', 'upozorneni', 'vykaz'].includes(h) && !h.startsWith('s/tisk-stitku.html')) h = 'pich';
   if (h.startsWith('stranka/')) h = 's/' + h.slice(8);     // manifest shortcuts
   if (h.startsWith('pracovnik/')) { PRAC_KOD = h.slice(10); h = 'pracovnik'; }   // worker's card scanned by the phone camera
   CUR = h;
