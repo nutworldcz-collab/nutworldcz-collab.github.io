@@ -53,6 +53,7 @@
   dialog input,dialog textarea{width:100%;border:1.5px solid #c8976a;border-radius:9px;padding:8px;font:inherit;margin:3px 0 8px;color:#2a1a0e;background:#fff}
   dialog textarea{min-height:260px}
   @media (max-width:760px){.case{grid-template-columns:1fr;gap:6px}}
+.zk{margin-top:8px;background:#fff7ea;border-left:4px solid #f7ab31;border-radius:8px;padding:8px 10px;font-size:14px;color:#5c381f}
 </style>
 </head>
 <body>
@@ -183,7 +184,8 @@
         + (r.akce !== 'vyreseno' ? `<button class="b2" data-a="vyreseno" data-k="${esc(p.klic)}">✓ Vyřešeno jinak</button>` : '')
         + (r.akce ? `<button class="b2" data-a="znovu" data-k="${esc(p.klic)}">↩ Vrátit</button>` : '');
       return `<div class="case${['vyreseno'].includes(r.akce) ? ' done' : ''}"><div>${head}<div style="margin-top:6px"><span class="badge ${sc}">${sn}</span>${p.na_ceste ? ` <span class="badge bm">🚚 objednáno${p.dorazi ? ', dorazí ' + fd(p.dorazi) : ''}</span>` : ''}</div>
-          ${r.cas && r.akce ? `<div class="s">${esc(r.kdo || '')} ${fd(r.cas)} ${esc((r.cas || '').slice(11, 16))}${r.text ? ' — ' + esc(r.text) : ''}</div>` : ''}</div>
+          ${r.cas && r.akce ? `<div class="s">${esc(r.kdo || '')} ${fd(r.cas)} ${esc((r.cas || '').slice(11, 16))}${r.text ? ' — ' + esc(r.text) : ''}</div>` : ''}
+          ${r.zakaznik ? `<div class="zk"><b>🗳 Zákazník ${fd(r.zakaznik.cas)} ${esc((r.zakaznik.cas || '').slice(11, 16))}:</b> ${esc(r.zakaznik.popis || r.zakaznik.volba)}${r.zakaznik.text ? `<div>➜ ${esc(r.zakaznik.text)}</div>` : ''}${r.zakaznik.ucet ? `<div>🏦 účet pro vrácení: <b>${esc(r.zakaznik.ucet)}</b></div>` : ''}${r.zakaznik.pozn ? `<div>💬 ${esc(r.zakaznik.pozn)}</div>` : ''}</div>` : ''}</div>
         <div>${kont}</div><div>${co}<div class="acts">${acts}</div></div></div>`;
     }).join('') || '<div class="empty">Tady nic není 👍</div>';
     document.querySelectorAll('[data-a]').forEach(b => b.onclick = async () => {
@@ -198,7 +200,7 @@
   async function mail(klic) {
     let d; try { d = await api('/email?klic=' + encodeURIComponent(klic)); } catch (e) { return alert(e.message); }
     $('#d-t').textContent = d.interni ? '✉️ Zpráva obchodníkovi' : '✉️ E-mail zákazníkovi';
-    $('#d-s').textContent = d.interni ? 'Interní zpráva — zákazníkovi nic nejde.' : 'Odejde až po kliknutí na Odeslat. Odpověď zákazníka přijde na info@.';
+    $('#d-s').textContent = d.interni ? 'Interní zpráva — zákazníkovi nic nejde.' : (d.volby ? 'Odejde až po kliknutí na Odeslat. Pod text se přidají 4 tlačítka (počkám / náhrada / vyškrtnout / zrušit) — volba zákazníka se zapíše sem k objednávce.' : 'Odejde až po kliknutí na Odeslat. Odpověď zákazníka přijde na info@.');
     $('#d-to').value = d.to || ''; $('#d-pr').value = d.predmet || ''; $('#d-tx').value = d.text || '';
     $('#dlg').showModal();
     $('#d-x').onclick = () => $('#dlg').close();
