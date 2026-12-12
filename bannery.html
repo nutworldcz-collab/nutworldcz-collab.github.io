@@ -53,6 +53,7 @@ textarea{min-height:64px;resize:vertical}
 .fotky small{display:block;text-align:center;font-size:11px;color:#8a7360}
 .pozy img{object-fit:contain;background:#fff}
 .pozy small{max-width:92px;line-height:1.15;margin-top:3px}
+.pozadi img{object-fit:cover}
 .pozy .ikona{width:92px;height:92px;border-radius:10px;border:3px solid transparent;display:flex;align-items:center;justify-content:center;font-size:34px;background:#fff}
 .pozy input:checked+.ikona{border-color:var(--amb);box-shadow:0 0 0 2px var(--bd)}
 .var{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;cursor:pointer;background:#fdf9f6}
@@ -200,6 +201,9 @@ textarea{min-height:64px;resize:vertical}
     <div class="hint">Logo zákazníka se dá do bílého štítku nad nadpis (a s pózou „drží produkt“ i na krabici). Nejlépe PNG s průhledným pozadím. Banner se uloží k firmě a jde vložit do nabídky.</div></div>
   <div class="field"><label for="scena">Přání ke scéně (nepovinné)</label>
     <input type="text" id="scena" maxlength="300" placeholder="např. NutWorldka v šále, zasněžené okno"></div>
+  <div class="field hidden" id="pozadi-field"><label>Pozadí</label>
+    <div class="fotky pozy pozadi" id="pozadi"></div>
+    <div class="hint">Hotové pozadí z knihovny = banner za minutu, Canva nic nekreslí (přání ke scéně se pak nepoužije). „Nakreslí Canva“ = nová scéna podle tématu.</div></div>
 </div>
 </div>
 
@@ -439,6 +443,18 @@ function pozyUkaz(){
 }
 api('/pozy').then(d => { POZY = d.pozy || []; pozyHtml(); pozyUkaz(); if (VD.admin) vdPozy(); }).catch(() => {});
 const pozaVal = () => (document.querySelector('input[name=poza]:checked')||{}).value ?? 'auto';
+// ready backgrounds (ChatGPT, approved) instead of a Canva scene
+let POZADI = [];
+const TEMA_JM = {vanoce:'Vánoce', mikulas:'Mikuláš', valentyn:'Valentýn', velikonoce:'Velikonoce', firemni:'Firemní', vlastni:'Celoroční'};
+function pozadiOpt(name, prvni){
+  return [prvni, ...POZADI].map(p => `<label title="${esc(p.popis||'')}"><input type="radio" name="${name}" value="${esc(p.id)}" ${p.id===''?'checked':''}>`
+    + (p.ikona ? `<span class="ikona">${p.ikona}</span>` : `<img src="${API}/pozadi/${encodeURIComponent(p.id)}.jpg" alt="" loading="lazy">`)
+    + `<small>${esc(p.nazev)}${p.tema && TEMA_JM[p.tema] ? ' · ' + TEMA_JM[p.tema] : ''}</small></label>`).join('');
+}
+function pozadiUkaz(){ $('#pozadi-field').classList.toggle('hidden', !POZADI.length || jenCanva()); }
+api('/pozadi').then(d => { POZADI = d.pozadi || [];
+  $('#pozadi').innerHTML = pozadiOpt('pozadi', {id:'', nazev:'Nakreslí Canva', ikona:'🎨'}); pozadiUkaz(); }).catch(() => {});
+const pozadiVal = () => (document.querySelector('input[name=pozadi]:checked')||{}).value || '';
 $('#nahled-btn').onclick = async () => {
   const b = $('#nahled-btn'), box = $('#nahled');
   if (pozaVal() === '') { box.classList.remove('hidden'); box.innerHTML = '<span class="hint">Náhled je jen pro pózy „drží produkt“.</span>'; return; }
@@ -471,7 +487,7 @@ function cenyHtml(){
       <span></span></div><div class="hint" style="margin-left:48px">${info}</div>`; }).join('') +
     (rez==='sleva' ? `<div class="hint" style="margin-top:6px">Přeškrtnutá cena = nejnižší cena za posledních 30 dní (zákon). Nová cena je spočítaná ze štítku slevy${s?' ('+s+' %)':''} — můžeš ji přepsat.</div>` : '');
 }
-document.querySelectorAll('input[name=cenarez], input[name=zpusob]').forEach(i => i.onchange = () => { cenyHtml(); pozyUkaz(); });
+document.querySelectorAll('input[name=cenarez], input[name=zpusob]').forEach(i => i.onchange = () => { cenyHtml(); pozyUkaz(); pozadiUkaz(); });
 document.addEventListener('input', e => { if (e.target.id==='sleva' && val('cenarez')[0]==='sleva') cenyHtml(); });
 // B2B: firm from the partner register + customer logo
 (async () => { try { if (window.NWPartneri) { try { await NWPartneri.load(); } catch(e) {}
@@ -547,7 +563,7 @@ $('#vytvor').onclick = async () => {
       zpusob: val('zpusob')[0], produkt_kod: $('#kod_p').value.trim(), sdeleni: $('#sdeleni').value, texty,
       sleva: $('#sleva').value, kod: $('#kod').value, platnost: $('#platnost').value, popis_sceny: $('#scena').value,
       produkt_foto: (document.querySelector('input[name=pfoto]:checked')||{}).value || '', pohled: val('pohled')[0] || 'zepredu',
-      poza: jenCanva() ? '' : pozaVal(), logo_na_krabici: !jenCanva() && !!LOGO && $('#logo-krabice').checked,
+      poza: jenCanva() ? '' : pozaVal(), pozadi: jenCanva() ? '' : pozadiVal(), logo_na_krabici: !jenCanva() && !!LOGO && $('#logo-krabice').checked,
       ceny: Object.fromEntries(jazyky().map(j => [j, {cena: (document.querySelector(`[data-cena="${j}"]`)||{}).value || '',
         puvodni: val('cenarez')[0]==='sleva' ? ((document.querySelector(`[data-puv="${j}"]`)||{}).value || '') : '', od: val('cenarez')[0]==='od'}])
         .filter(([j,c]) => val('cenarez')[0] && c.cena && !jenCanva())),
@@ -652,10 +668,12 @@ function varianta(id){
   const r = DATA.find(x => x.id===id); if (!r) return;
   $('#m-hd').textContent = '🎨 Varianta banneru'; $('#m-hd').style.cssText = 'background:#fff8e8;border-color:#f7ab31;color:#5c381f';
   const pz = [{id:'auto', nazev:'Automaticky', ikona:'✨'}, ...POZY];
-  $('#m-bd').innerHTML = `Stejná scéna a produkt jako <b>${esc(r.nazev)}</b> — vyber jinou pózu nebo uprav texty. Hotové asi za minutu, Canva nic nekreslí.
+  $('#m-bd').innerHTML = `Stejný produkt jako <b>${esc(r.nazev)}</b> — vyber jinou pózu, pozadí nebo uprav texty. Hotové asi za minutu, Canva nic nekreslí.
     <div class="fotky pozy" style="margin-top:8px">${pz.map(p => `<label><input type="radio" name="vpoza" value="${esc(p.id)}" ${p.id==='auto'?'checked':''}>`
       + (p.ikona ? `<span class="ikona">${p.ikona}</span>` : `<img src="${API}/pozy/${encodeURIComponent(p.id)}.png" alt="" loading="lazy">`)
       + `<small>${esc(p.nazev)}${p.id===r.poza_pouzita?' (teď)':''}</small></label>`).join('')}</div>
+    ${POZADI.length ? `<div style="margin-top:10px;font-size:11px;font-weight:700;color:var(--br);letter-spacing:1px">POZADÍ</div>
+      <div class="fotky pozy pozadi" style="margin-top:4px">${pozadiOpt('vpozadi', {id:'', nazev:'Stejné jako teď', ikona:'↺'})}</div>` : ''}
     ${r.jazyky.map(j => `<div style="margin-top:8px"><span class="badge">${j.toUpperCase()}</span>
       <input type="text" data-vt="${j}:nadpis" value="${esc(r.texty[j].nadpis)}" placeholder="nadpis" maxlength="120">
       <input type="text" data-vt="${j}:podnadpis" value="${esc(r.texty[j].podnadpis||'')}" placeholder="podnadpis" maxlength="120" style="margin-top:4px">
@@ -667,7 +685,8 @@ function varianta(id){
   $('#m-ano').onclick = async () => {
     const texty = {}; document.querySelectorAll('[data-vt]').forEach(i => { const [j,k] = i.dataset.vt.split(':'); (texty[j] = texty[j] || {})[k] = i.value; });
     $('#m-ano').disabled = true; $('#m-ano').innerHTML = '<span class="spin"></span>Zakládám…';
-    try { const n = await api(`/${id}/varianta`, {poza: (document.querySelector('input[name=vpoza]:checked')||{}).value || 'auto', texty,
+    try { const n = await api(`/${id}/varianta`, {poza: (document.querySelector('input[name=vpoza]:checked')||{}).value || 'auto',
+        pozadi: (document.querySelector('input[name=vpozadi]:checked')||{}).value || '', texty,
         logo_na_krabici: !!($('#v-logo') && $('#v-logo').checked)}); zavri(); location.hash = n.id; nacti(); }
     catch(e) { $('#m-bd').insertAdjacentHTML('beforeend', `<div class="msg err">${esc(e.message)}</div>`); $('#m-ano').textContent = 'Zkusit znovu'; }
     $('#m-ano').disabled = false;
