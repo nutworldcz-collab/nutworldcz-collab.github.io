@@ -167,7 +167,7 @@
         <h3>Odhad z píchačky ${p.celkem ? '≈ ' + kc(p.celkem) : ''}</h3>`
         + (p.chyba ? `<div class="warn">${esc(p.chyba)}</div>` : (p.lide || []).map(l => `<div class="it"><span class="w">${esc(l.jmeno)} <span class="s">· ${l.hodin} h × ${l.sazba || '?'} Kč/h</span></span><span class="c">${l.odhad == null ? '<span class="warn">bez sazby</span>' : kc(l.odhad)}</span></div>`).join('')
           + `<div class="s">Hodiny × sazba z Píchaček (hrubá mzda bez odvodů) · ${(p.lide || []).length} z ${p.lidi_celkem || 0} lidí má v tomto měsíci záznamy${(p.bez_sazby || []).length ? ' · bez sazby: ' + p.bez_sazby.map(esc).join(', ') : ''}.</div>`);
-      h += `<h3>Z účtů (výplaty, agentura Seyacon/Maorth, OSSZ, zdravotní pojišťovny, daně) ${kc(g.banka)}</h3>`;
+      h += `<h3>Z účtů (výplaty, agentura Seyacon/Maorth, OSSZ, zdravotní pojišťovny, daně) ${kc(g.banka)}</h3><div class="s">Výplaty, odvody a daň se platí následující měsíc (kolem 11.) — počítají se do měsíce, za který jsou. Agentura podle data platby.</div>`;
     } else if (g.skupina === 'marketing' && (g.reklama || []).length) {
       h += `<h3>Reklama z API</h3>` + g.reklama.map(r => `<div class="it"><span class="w">${esc(r.nazev)}${r.mena === 'EUR' ? ` <span class="badge">${r.castka.toLocaleString('cs-CZ')} €</span>` : ''}</span><span class="c">${kc(r.kc)}</span></div>`).join('');
     }
