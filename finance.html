@@ -67,6 +67,7 @@
   <div class="kpi" id="kpi"></div>
   <div class="box"><h2>Rozdělení nákladů</h2><div id="tab"></div>
     <div class="s" style="margin-top:6px">Klikni na řádek = z čeho se skládá. <b>Náklad</b> = faktury bez DPH (+ reklama z API, mzdy od účetní). <b>Odešlo z účtů</b> = co skutečně odešlo z Fio v tomto měsíci (vč. DPH, i za starší faktury).</div></div>
+  <div class="box" id="prijmy"></div>
   <div class="box" id="nez"></div>
   <div class="box"><h2>🔍 Kontrola: dodavatelé — fakturováno × zaplaceno</h2><div class="s" id="saldo-s"></div><div id="saldo"></div></div>
   <div class="box" id="bezf"></div>
@@ -113,11 +114,13 @@
 
   function draw() {
     const G = D.skupiny, mzdy = G.find(g => g.skupina === 'mzdy');
+    const T = D.trzby || {}, trz = ['cz', 'sk'].reduce((a, k) => a + ((T[k] || {}).bez_dph_kc || 0), 0);
     const naklad = D.naklad_celkem, max = Math.max(...G.map(g => Math.max(g.naklad || 0, g.banka || 0)), 1);
     $('#kpi').innerHTML = `
       <div class="k"><div class="l">Náklady ${mn(M)} (bez DPH)</div><div class="v">${kc(naklad)}</div><div class="s">${mzdy.ucetni == null ? '⚠️ bez mezd od účetní — doplň číslo' : 'vč. mezd od účetní'}</div></div>
       <div class="k"><div class="l">Odešlo z účtů na náklady</div><div class="v">${kc(D.banka_celkem)}</div><div class="s">bez převodů, vrácení a nezařazených</div></div>
-      <div class="k"><div class="l">Přišlo na účty</div><div class="v">${kc(D.prislo)}</div><div class="s">platby zákazníků a firem, bez vlastních převodů${(D.pujcky || []).length ? ` a půjček (${D.pujcky.map(t => esc(t.nazev || t.zprava) + ' ' + kc(t.kc)).join(', ')})` : ' a půjček'}</div></div>`;
+      <div class="k"><div class="l">Tržby e-shop CZ + SK (bez DPH)</div><div class="v">${kc(trz)}</div><div class="s">Shoptet, objednávky podle data vytvoření, bez storen</div></div>
+      <div class="k"><div class="l">Přišlo na účty</div><div class="v">${kc(D.prislo)}</div><div class="s">e-shop + firmy, bez vlastních převodů${(D.pujcky || []).length ? ` a půjček (${D.pujcky.map(t => esc(t.nazev || t.zprava) + ' ' + kc(t.kc)).join(', ')})` : ' a půjček'}</div></div>`;
     let h = `<table><tr><th>Skupina</th><th class="n">Náklad</th><th class="n">Odešlo z účtů</th><th class="hide">Zdroj</th></tr>`;
     for (const g of G) {
       const zdroj = g.skupina === 'mzdy' ? `účetní${g.agentura ? ' + agentura ' + kc(g.agentura) : ''}${mzdy.pichacka && mzdy.pichacka.celkem ? ' · píchačka ≈ ' + kc(mzdy.pichacka.celkem) : ''}`
@@ -129,6 +132,19 @@
     }
     h += `<tr class="tot"><td>Celkem</td><td class="n">${kc(naklad)}</td><td class="n">${kc(D.banka_celkem)}</td><td class="hide"></td></tr></table>`;
     $('#tab').innerHTML = h;
+
+    const tr = k => T[k] ? `<tr><td>${k === 'cz' ? '🇨🇿 nutworld.cz' : '🇸🇰 nutworld.sk'}</td><td class="n">${T[k].obj}</td><td class="n">${kc(T[k].bez_dph_kc)}${T[k].mena === 'EUR' ? `<div class="s">${Math.round(T[k].bez_dph).toLocaleString('cs-CZ')} €</div>` : ''}</td><td class="n">${kc(T[k].s_dph_kc)}</td><td class="n hide">${T[k].storno}</td></tr>` : '';
+    const es = ['cz', 'sk'].reduce((a, k) => a + ((T[k] || {}).s_dph_kc || 0), 0);
+    $('#prijmy').innerHTML = `<h2>💵 Tržby a příjmy</h2>
+      <table><tr><th>E-shop (Shoptet)</th><th class="n">Objednávek</th><th class="n">Bez DPH</th><th class="n">S DPH</th><th class="n hide">Storno</th></tr>${tr('cz')}${tr('sk')}
+      <tr class="tot"><td>Celkem e-shop</td><td class="n">${((T.cz || {}).obj || 0) + ((T.sk || {}).obj || 0)}</td><td class="n">${kc(trz)}</td><td class="n">${kc(es)}</td><td class="hide"></td></tr></table>
+      <div class="s" style="margin:6px 0 12px">Za e-shop přišlo na účty ${kc(D.eshop_prislo)} (brány + dobírky + převody) proti tržbám s DPH ${kc(es)} — rozdíl jsou hlavně výplaty bran a dobírek se zpožděním a objednávky zaplacené v jiném měsíci. Firemní faktury (B2B) v tržbách Shoptetu nejsou.</div>
+      <table><tr><th>Příjmy z výpisu (Fio CZK + EUR)</th><th class="n">Plateb</th><th class="n">Částka</th></tr>`
+      + D.prijmy.map(d => `<tr class="g" data-p="${d.druh}"><td>${OPEN.has('p:' + d.druh) ? '▾' : '▸'} ${esc(d.nazev)}</td><td class="n">${d.plateb}</td><td class="n">${kc(d.kc)}</td></tr>`
+        + (OPEN.has('p:' + d.druh) ? `<tr class="det"><td colspan="3"><div class="in">${d.platby.map(t => `<div class="it"><span class="s">${fd(t.datum)}</span><span class="w">${esc(t.nazev || t.uziv || t.zprava || '(bez názvu)')}${t.vs ? ` <span class="s">· VS ${esc(t.vs)}</span>` : ''}${t.mena === 'EUR' ? ` <span class="badge">${t.castka} €</span>` : ''}</span><span class="c">${kc(t.kc)}</span></div>`).join('')}${d.plateb > d.platby.length ? `<div class="s">… a dalších ${d.plateb - d.platby.length}</div>` : ''}</div></td></tr>` : '')).join('')
+      + `<tr class="tot"><td>Příjmy celkem</td><td class="n">${D.prijmy.reduce((a, d) => a + d.plateb, 0)}</td><td class="n">${kc(D.prislo)}</td></tr>`
+      + D.prijmy_mimo.filter(d => d.plateb).map(d => `<tr><td class="s">mimo příjmy: ${esc(d.nazev)}</td><td class="n s">${d.plateb}</td><td class="n s">${kc(d.kc)}</td></tr>`).join('') + '</table>';
+    document.querySelectorAll('tr.g[data-p]').forEach(r => r.onclick = () => { const k = 'p:' + r.dataset.p; OPEN.has(k) ? OPEN.delete(k) : OPEN.add(k); draw(); });
 
     const nz = D.mimo.find(m => m.skupina === 'nezarazeno');
     $('#nez').innerHTML = `<h2>❓ Nezařazené platby (${nz.platby.length} · ${kc(nz.banka)})</h2>
@@ -191,7 +207,10 @@
       $('#trend').innerHTML = `<table><tr><th>Skupina</th>${mesice.map(m => `<th class="n">${mn(m.mesic)}</th>`).join('')}</tr>`
         + S.map(([k, n]) => `<tr><td>${esc(n)}</td>${mesice.map(m => `<td class="n">${kc(m.skupiny[k].naklad)}<div class="s">účty ${kc(m.skupiny[k].banka)}</div></td>`).join('')}</tr>`).join('')
         + `<tr class="tot"><td>Celkem</td>${mesice.map(m => `<td class="n">${kc(m.naklad)}<div class="s">účty ${kc(m.banka)}</div></td>`).join('')}</tr>`
-        + `<tr><td>Přišlo na účty</td>${mesice.map(m => `<td class="n">${kc(m.prislo)}</td>`).join('')}</tr></table>
+        + `<tr><td>Tržby e-shop CZ (bez DPH)</td>${mesice.map(m => `<td class="n">${kc(m.trzby_cz)}</td>`).join('')}</tr>`
+        + `<tr><td>Tržby e-shop SK (bez DPH)</td>${mesice.map(m => `<td class="n">${kc(m.trzby_sk)}</td>`).join('')}</tr>`
+        + `<tr><td>Firmy — úhrady faktur</td>${mesice.map(m => `<td class="n">${kc((m.prijmy || {}).b2b)}</td>`).join('')}</tr>`
+        + `<tr class="tot"><td>Příjmy na účty celkem</td>${mesice.map(m => `<td class="n">${kc(m.prislo)}</td>`).join('')}</tr></table>
         <div class="s" style="margin-top:6px">Aktuální měsíc je rozpracovaný. Faktury evidujeme od 1. 12. 2026 (listopad dočten zpětně), banku od 1. 10. 2026.</div>`;
     } catch (e) { $('#trend').textContent = '⚠️ ' + e.message; }
   }
