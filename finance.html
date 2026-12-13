@@ -151,11 +151,11 @@
     const P = D.pohledavky || {};
     $('#pohl').innerHTML = P.chyba ? `<h2>🧾 Pohledávky</h2><div class="warn">${esc(P.chyba)}</div>` : !P.po_splatnosti ? '' : `<h2>🧾 Pohledávky — co nám firmy dluží <a class="s" href="${esc(P.odkaz)}" target="_top" style="font-weight:600">otevřít nástěnku pohledávek →</a></h2>
       <div class="kpi" style="margin-bottom:8px">
-        <div class="k"><div class="l">Po splatnosti</div><div class="v" style="color:#a10e4c">${kc(P.po_splatnosti.kc)}</div><div class="s">${P.po_splatnosti.pocet} faktur · ${kc(P.po_splatnosti.czk)} + ${Math.round(P.po_splatnosti.eur).toLocaleString('cs-CZ')} €</div></div>
-        <div class="k"><div class="l">Splatné brzy</div><div class="v">${kc(P.brzy.kc)}</div><div class="s">${P.brzy.pocet} faktur · ${kc(P.brzy.czk)} + ${Math.round(P.brzy.eur).toLocaleString('cs-CZ')} €</div></div>
+        <div class="k"><div class="l">Po splatnosti</div><div class="v" style="color:#a10e4c">${kc(P.po_splatnosti.kc)}</div><div class="s">${P.po_splatnosti.pocet} faktur · CZ ${kc(P.po_splatnosti.cz)} · SK ${kc(P.po_splatnosti.sk)}</div></div>
+        <div class="k"><div class="l">Splatné brzy</div><div class="v">${kc(P.brzy.kc)}</div><div class="s">${P.brzy.pocet} faktur · CZ ${kc(P.brzy.cz)} · SK ${kc(P.brzy.sk)}</div></div>
         <div class="k"><div class="l">Delší splatnost</div><div class="v">${kc(P.pozdeji.kc)}</div><div class="s">${P.pozdeji.pocet} faktur</div></div></div>
       ${(P.dluznici || []).map(f => `<div class="it"><span class="w">${esc(f.firma)} <span class="s">· nejdéle ${f.max_dni} dní po splatnosti</span></span><span class="c">${kc(f.kc)}</span></div>`).join('')}
-      <div class="s" style="margin-top:6px">Z nástěnky pohledávek (aktualizováno ${esc(P.aktualizovano)}); zaplacené faktury odškrtává výpis Fio samo. EUR × 25.</div>`;
+      <div class="s" style="margin-top:6px">Z nástěnky pohledávek (aktualizováno ${esc(P.aktualizovano)}); zaplacené faktury odškrtává K2 export a výpis Fio. Slovenské faktury jsou v Kč podle K2.</div>`;
     const Z = D.zasoba || {}, zp = Z.posledni;
     $('#zas').innerHTML = !zp ? '' : `<h2>📦 Zásoba surovin a obalů</h2>`
       + (Z.zacatek && Z.konec ? `<div class="it"><span class="w">Suroviny: začátek ${fd(Z.zacatek.datum)} ${kc(Z.zacatek.suroviny)} → konec ${fd(Z.konec.datum)} ${kc(Z.konec.suroviny)}</span><span class="c">spotřeba ≈ ${kc(Z.zacatek.suroviny + (G.find(g => g.skupina === 'suroviny').naklad || 0) - Z.konec.suroviny)}</span></div>`
