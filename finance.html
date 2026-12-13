@@ -54,6 +54,7 @@
   details>summary{cursor:pointer;font:700 15px 'Exo 2',Arial;color:#5c381f;padding:4px 2px}
   #st{min-height:18px}
   @media(max-width:640px){th.hide,td.hide{display:none}.k .v{font-size:20px}}
+  button.mini{font-size:11px;padding:2px 7px;margin-left:6px;border-radius:8px;border:1px solid #c8976a;background:#f1e6da;color:#5c381f;cursor:pointer}
 </style>
 </head>
 <body>
@@ -172,15 +173,30 @@
       + D.saldo.filter(v => Math.abs(v.rozdil) > 500).map(v => `<tr><td>${esc(v.dodavatel)}</td><td class="n">${v.faktur}</td><td class="n">${kc(v.fakturovano)}</td><td class="n">${kc(v.zaplaceno)} <span class="s">(${v.plateb}×)</span></td>
         <td class="n ${v.rozdil > 0 ? 'warn' : ''}">${v.rozdil > 0 ? 'nezaplaceno ' + kc(v.rozdil) : 'chybí faktury ' + kc(-v.rozdil)}</td></tr>`).join('') + '</table>';
 
-    $('#bezf').innerHTML = `<h2>🧾 Platby dodavatelům, od kterých v poště není žádná faktura</h2>
-      <div class="s">Tyhle faktury nechodí na nakup@ / fakturace@ — přeposlat je tam, ať se počítají do nákladů.</div>`
-      + D.bez_faktury.map(b => `<div class="it"><span class="w">${esc(b.kdo)} <span class="s">· ${esc((D.volby.find(v => v.id === b.skupina) || {}).nazev || b.skupina)} · ${b.plateb}×</span></span><span class="c">${kc(b.kc)}</span></div>`).join('')
+    const K = D.kontrola || {};
+    const skup = id => (D.volby.find(v => v.id === id) || {}).nazev || id;
+    const kdo = t => t.nazev || t.uziv || t.zprava || '?';
+    const grp = {};
+    (K.chybi || []).forEach(t => { const k = kdo(t).toLowerCase().slice(0, 30); (grp[k] = grp[k] || {kdo: kdo(t), kc: 0, pl: []}); grp[k].kc += -t.kc; grp[k].pl.push(t); });
+    const radek = t => `<div class="it${t.dvakrat ? ' warn' : ''}"><span class="w">${fd(t.datum)} · ${esc(t.zprava || kdo(t))}${t.vs ? ' <span class="s">VS ' + esc(t.vs) + '</span>' : ''}
+        <span class="s">· ${esc(skup(t.skupina))} · ${esc(t.proc)}</span></span>
+        <span class="c">${kc(-t.kc)}${t.mena === 'EUR' ? ' <span class="s">(' + t.castka + ' €)</span>' : ''} <button class="mini" data-bfok="${esc(t.id)}" title="Faktura není potřeba (poplatek, záloha vyúčtovaná jinde…)">✓ není potřeba</button></span></div>`;
+    $('#bezf').innerHTML = K.mimo ? `<h2>🔎 Kontrola faktur</h2><div class="s">Faktury se z pošty čtou od ${fd(K.od)} — dřívější měsíce nejde zkontrolovat.</div>`
+      : `<h2>🔎 Platby bez evidované faktury · ${mn(M)}: ${(K.chybi || []).length}× · ${kc(K.chybi_kc || 0)}</h2>
+      <div class="s">Druhá kontrola: každá platba z Fio CZ i SK (od ${K.min} Kč, mimo mzdy, daně, převody a reklamu z API) se páruje s konkrétní fakturou z pošty (VS / číslo faktury → stejná částka → víc faktur jedné platby). Co zbude, fakturu nemáme — dohledat a přeposlat na <b>fakturace@</b>, pak se spáruje sama.</div>`
+      + ((K.dvakrat || []).length ? `<div class="it warn"><span class="w"><b>⚠️ Možná zaplaceno dvakrát:</b> ${K.dvakrat.map(t => esc(kdo(t)) + ' ' + kc(-t.kc) + ' (VS ' + esc(t.vs) + ')').join(' · ')}</span></div>` : '')
+      + Object.values(grp).sort((a, b) => b.kc - a.kc).map(g => `<details><summary><b>${esc(g.kdo)}</b> <span class="s">· ${g.pl.length}×</span> <span style="float:right">${kc(g.kc)}</span></summary>${g.pl.map(radek).join('')}</details>`).join('')
+      + ((K.chybi || []).length ? '' : '<div class="s ok">Ke všem platbám máme fakturu ✓</div>')
+      + ((K.vyrizeno || []).length ? `<details><summary class="s">Označeno „faktura není potřeba“ (${K.vyrizeno.length})</summary>${K.vyrizeno.map(t => `<div class="it"><span class="w">${fd(t.datum)} · ${esc(kdo(t))} <span class="s">${esc((t.ok || {}).pozn || '')}</span></span><span class="c">${kc(-t.kc)} <button class="mini" data-bfzrus="${esc(t.id)}">vrátit</button></span></div>`).join('')}</details>` : '')
       + (D.bez_platby.length ? `<h2 style="margin-top:14px">⏳ Faktury ${mn(M)}, ke kterým nevidím platbu</h2>` + D.bez_platby.map(f => `<div class="it"><span class="w">${esc(f.dodavatel)} <span class="s">· ${esc(f.cislo)} · ${esc(f.popis)}${f.splatnost ? ' · splatnost ' + fd(f.splatnost) : ''}</span></span><span class="c">${kc(f.bez_dph)} <span class="s">bez DPH</span></span></div>`).join('') : '');
 
     $('#mimo').innerHTML = `<details><summary>Mimo náklady: ${D.mimo.filter(m => m.skupina !== 'nezarazeno').map(m => `${esc(m.nazev)} ${kc(m.banka)}`).join(' · ')}</summary>`
       + D.mimo.filter(m => m.skupina !== 'nezarazeno').map(m => `<h3 style="font:700 14px 'Exo 2';color:#5c381f;margin:10px 0 2px">${esc(m.nazev)}</h3>${m.platby.map(platba).join('') || '<div class="s">nic</div>'}`).join('') + '</details>';
 
     document.querySelectorAll('tr.g').forEach(r => r.onclick = () => { const g = r.dataset.g; OPEN.has(g) ? OPEN.delete(g) : OPEN.add(g); draw(); });
+    document.querySelectorAll('[data-bfok]').forEach(b => b.onclick = async e => { e.preventDefault(); const pozn = prompt('Proč faktura není potřeba? (např. poplatek, záloha)'); if (pozn === null) return;
+      try { await api('/bez_faktury_ok', {id: b.dataset.bfok, pozn}); load(); } catch (er) { alert(er.message); } });
+    document.querySelectorAll('[data-bfzrus]').forEach(b => b.onclick = async e => { e.preventDefault(); try { await api('/bez_faktury_ok', {id: b.dataset.bfzrus, zrusit: 1}); load(); } catch (er) { alert(er.message); } });
     document.querySelectorAll('select[data-tx]').forEach(s => { s.onclick = e => e.stopPropagation(); s.onchange = () => zaradit('platba', s.dataset.tx, s.value, s.dataset.kdo); });
     document.querySelectorAll('select[data-fa]').forEach(s => { s.onclick = e => e.stopPropagation(); s.onchange = () => zaradit('faktura', s.dataset.fa, s.value); });
     const ul = $('#mz-ok');
