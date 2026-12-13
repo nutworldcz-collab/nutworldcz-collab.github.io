@@ -672,7 +672,10 @@ async function drawJan() {
     const karta = (f, pop) => `<div class="card click" data-u="finance.html?mesic=${f.mesic}"><div class="h">💰 ${MS[+f.mesic.slice(5, 7) - 1]}${pop}</div>
       <div class="s">náklady ${kcK(f.naklad)} · tržby e-shop ${kcK((f.eshop_cz || 0) + (f.eshop_sk || 0))} · firmy ${kcK(f.b2b)}</div>
       <div class="s">přišlo ${kcK(f.prislo)} · odešlo ${kcK(f.odeslo)}${f.mzdy_ucetni == null ? ' · mzdy z výpisu' : ''}${f.nezarazeno ? ` · ❓ ${f.nezarazeno} k zařazení` : ''}</div></div>`;
-    put('jan-fin', `<h2 class="sek">Finance</h2>${karta(fi.minule, '')}${fi.ted ? karta(fi.ted, ' (zatím)') : ''}`);
+    const ph = fi.pohledavky || {};
+    const pk = ph.po_splatnosti ? `<div class="card click" data-u="soukrome/platby/"><div class="h">🧾 Dluží nám po splatnosti ${kcK(ph.po_splatnosti.kc)}</div>
+      <div class="s">${ph.po_splatnosti.pocet} faktur · brzy splatné ${kcK((ph.brzy || {}).kc)}</div></div>` : '';
+    put('jan-fin', `<h2 class="sek">Finance</h2>${karta(fi.minule, '')}${fi.ted ? karta(fi.ted, ' (zatím)') : ''}${pk}`);
   }
 }
 

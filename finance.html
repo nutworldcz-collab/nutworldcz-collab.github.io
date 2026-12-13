@@ -68,6 +68,8 @@
   <div class="box"><h2>Rozdělení nákladů</h2><div id="tab"></div>
     <div class="s" style="margin-top:6px">Klikni na řádek = z čeho se skládá. <b>Náklad</b> = faktury bez DPH (+ reklama z API, mzdy od účetní). <b>Odešlo z účtů</b> = co skutečně odešlo z Fio v tomto měsíci (vč. DPH, i za starší faktury).</div></div>
   <div class="box" id="prijmy"></div>
+  <div class="box" id="pohl"></div>
+  <div class="box" id="zas"></div>
   <div class="box" id="nez"></div>
   <div class="box"><h2>🔍 Kontrola: dodavatelé — fakturováno × zaplaceno</h2><div class="s" id="saldo-s"></div><div id="saldo"></div></div>
   <div class="box" id="bezf"></div>
@@ -145,6 +147,21 @@
       + `<tr class="tot"><td>Příjmy celkem</td><td class="n">${D.prijmy.reduce((a, d) => a + d.plateb, 0)}</td><td class="n">${kc(D.prislo)}</td></tr>`
       + D.prijmy_mimo.filter(d => d.plateb).map(d => `<tr><td class="s">mimo příjmy: ${esc(d.nazev)}</td><td class="n s">${d.plateb}</td><td class="n s">${kc(d.kc)}</td></tr>`).join('') + '</table>';
     document.querySelectorAll('tr.g[data-p]').forEach(r => r.onclick = () => { const k = 'p:' + r.dataset.p; OPEN.has(k) ? OPEN.delete(k) : OPEN.add(k); draw(); });
+
+    const P = D.pohledavky || {};
+    $('#pohl').innerHTML = P.chyba ? `<h2>🧾 Pohledávky</h2><div class="warn">${esc(P.chyba)}</div>` : !P.po_splatnosti ? '' : `<h2>🧾 Pohledávky — co nám firmy dluží <a class="s" href="${esc(P.odkaz)}" target="_top" style="font-weight:600">otevřít nástěnku pohledávek →</a></h2>
+      <div class="kpi" style="margin-bottom:8px">
+        <div class="k"><div class="l">Po splatnosti</div><div class="v" style="color:#a10e4c">${kc(P.po_splatnosti.kc)}</div><div class="s">${P.po_splatnosti.pocet} faktur · ${kc(P.po_splatnosti.czk)} + ${Math.round(P.po_splatnosti.eur).toLocaleString('cs-CZ')} €</div></div>
+        <div class="k"><div class="l">Splatné brzy</div><div class="v">${kc(P.brzy.kc)}</div><div class="s">${P.brzy.pocet} faktur · ${kc(P.brzy.czk)} + ${Math.round(P.brzy.eur).toLocaleString('cs-CZ')} €</div></div>
+        <div class="k"><div class="l">Delší splatnost</div><div class="v">${kc(P.pozdeji.kc)}</div><div class="s">${P.pozdeji.pocet} faktur</div></div></div>
+      ${(P.dluznici || []).map(f => `<div class="it"><span class="w">${esc(f.firma)} <span class="s">· nejdéle ${f.max_dni} dní po splatnosti</span></span><span class="c">${kc(f.kc)}</span></div>`).join('')}
+      <div class="s" style="margin-top:6px">Z nástěnky pohledávek (aktualizováno ${esc(P.aktualizovano)}); zaplacené faktury odškrtává výpis Fio samo. EUR × 25.</div>`;
+    const Z = D.zasoba || {}, zp = Z.posledni;
+    $('#zas').innerHTML = !zp ? '' : `<h2>📦 Zásoba surovin a obalů</h2>`
+      + (Z.zacatek && Z.konec ? `<div class="it"><span class="w">Suroviny: začátek ${fd(Z.zacatek.datum)} ${kc(Z.zacatek.suroviny)} → konec ${fd(Z.konec.datum)} ${kc(Z.konec.suroviny)}</span><span class="c">spotřeba ≈ ${kc(Z.zacatek.suroviny + (G.find(g => g.skupina === 'suroviny').naklad || 0) - Z.konec.suroviny)}</span></div>`
+        : `<div class="s">Spotřeba (zásoba na začátku + nákup − zásoba na konci) se začne počítat sama po inventuře 31. 12. — od ledna ze skladu. Teď je k dispozici jen poslední stav z K2:</div>`)
+      + `<div class="it"><span class="w">Suroviny skladem <span class="s">· ${esc(zp.zdroj)} ${fd(zp.datum)}</span></span><span class="c">${kc(zp.suroviny)}</span></div>
+         <div class="it"><span class="w">Obaly skladem <span class="s">· ${esc(zp.zdroj)} ${fd(zp.datum)}</span></span><span class="c">${kc(zp.obaly)}</span></div>`;
 
     const nz = D.mimo.find(m => m.skupina === 'nezarazeno');
     $('#nez').innerHTML = `<h2>❓ Nezařazené platby (${nz.platby.length} · ${kc(nz.banka)})</h2>
