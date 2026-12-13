@@ -181,8 +181,8 @@
       h += `<div class="s">${g.ucetni == null ? `Náklad teď = výplaty, odvody a daň z výpisu ${kc(g.vyplaty_banka)}` : `Náklad = číslo od účetní ${kc(g.ucetni)}`} + agentura Seyacon/Maorth ${kc(g.agentura)}. Mzdy za měsíc se platí následující měsíc kolem 11.</div>
         <h3>Číslo od účetní (${mn(M)})</h3><div class="mz"><input id="mz-c" inputmode="decimal" placeholder="Kč celkem vč. odvodů" value="${g.ucetni ?? ''}" style="width:200px">
         <input id="mz-p" placeholder="poznámka" value="${esc(g.ucetni_pozn)}" style="flex:1;min-width:160px"><button class="b1" id="mz-ok">Uložit</button></div>
-        <h3>Odhad z píchačky ${p.celkem ? '≈ ' + kc(p.celkem) : ''}</h3>`
-        + (p.chyba ? `<div class="warn">${esc(p.chyba)}</div>` : (p.lide || []).map(l => `<div class="it"><span class="w">${esc(l.jmeno)} <span class="s">· ${l.hodin} h × ${l.sazba || '?'} Kč/h</span></span><span class="c">${l.odhad == null ? '<span class="warn">bez sazby</span>' : kc(l.odhad)}</span></div>`).join('')
+`
+        + (!p.lide ? '' : `<h3>Odhad z píchačky ${p.celkem ? '≈ ' + kc(p.celkem) : ''}</h3>`) + (!p.lide ? '' : p.chyba ? `<div class="warn">${esc(p.chyba)}</div>` : (p.lide || []).map(l => `<div class="it"><span class="w">${esc(l.jmeno)} <span class="s">· ${l.hodin} h × ${l.sazba || '?'} Kč/h</span></span><span class="c">${l.odhad == null ? '<span class="warn">bez sazby</span>' : kc(l.odhad)}</span></div>`).join('')
           + `<div class="s">Hodiny × sazba z Píchaček (hrubá mzda bez odvodů) · ${(p.lide || []).length} z ${p.lidi_celkem || 0} lidí má v tomto měsíci záznamy${(p.bez_sazby || []).length ? ' · bez sazby: ' + p.bez_sazby.map(esc).join(', ') : ''}.</div>`);
       h += `<h3>Z účtů (výplaty, agentura Seyacon/Maorth, OSSZ, zdravotní pojišťovny, daně) ${kc(g.banka)}</h3><div class="s">Výplaty, odvody a daň se platí následující měsíc (kolem 11.) — počítají se do měsíce, za který jsou. Agentura podle data platby.</div>`;
     } else if (g.skupina === 'marketing' && (g.reklama || []).length) {
