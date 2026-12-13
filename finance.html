@@ -65,6 +65,7 @@
 <div class="wrap">
   <div class="tools" id="mesice"></div>
   <div class="s" id="st"></div>
+  <div class="kpi" id="ucty"></div>
   <div class="kpi" id="kpi"></div>
   <div class="box"><h2>Rozdělení nákladů</h2><div id="tab"></div>
     <div class="s" style="margin-top:6px">Klikni na řádek = z čeho se skládá. <b>Náklad</b> = faktury bez DPH (+ reklama z API, mzdy od účetní). <b>Odešlo z účtů</b> = co skutečně odešlo z Fio v tomto měsíci (vč. DPH, i za starší faktury).</div></div>
@@ -119,6 +120,9 @@
     const G = D.skupiny, mzdy = G.find(g => g.skupina === 'mzdy');
     const T = D.trzby || {}, trz = ['cz', 'sk'].reduce((a, k) => a + ((T[k] || {}).bez_dph_kc || 0), 0);
     const naklad = D.naklad_celkem, max = Math.max(...G.map(g => Math.max(g.naklad || 0, g.banka || 0)), 1);
+    const ZU = D.zustatky || {}, U = ZU.ucty || [];
+    $('#ucty').innerHTML = !U.length ? '' : U.map(u => `<div class="k" style="border-color:#6fa044"><div class="l">🏦 Fio ${u.mena === 'EUR' ? '🇸🇰 EUR' : '🇨🇿 CZK'} ·${esc(u.ucet)}</div><div class="v">${u.mena === 'EUR' ? Math.round(u.zustatek).toLocaleString('cs-CZ') + ' €' : kc(u.zustatek)}</div><div class="s">${u.mena === 'EUR' ? '≈ ' + kc(u.kc) + ' · ' : ''}stav k ${fd(u.k)}</div></div>`).join('')
+      + `<div class="k" style="border-color:#6fa044;background:#f4f9ef"><div class="l">🏦 Na účtech celkem</div><div class="v">${kc(ZU.celkem_kc)}</div><div class="s">aktuálně, ne za vybraný měsíc · obnoveno ${esc((ZU.kdy || '').replace('T', ' '))}</div></div>`;
     $('#kpi').innerHTML = `
       <div class="k"><div class="l">Náklady ${mn(M)} (bez DPH)</div><div class="v">${kc(naklad)}</div><div class="s">${mzdy.ucetni == null ? (mzdy.naklad != null ? 'mzdy zatím z výpisu — číslo od účetní chybí' : '⚠️ mzdy zatím nejsou zaplacené ani zadané') : 'vč. mezd od účetní'}</div></div>
       <div class="k"><div class="l">Odešlo z účtů na náklady</div><div class="v">${kc(D.banka_celkem)}</div><div class="s">bez převodů, vrácení a nezařazených</div></div>
