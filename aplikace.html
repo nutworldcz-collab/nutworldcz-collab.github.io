@@ -437,7 +437,7 @@ function drawHome() {
   $('#domu').innerHTML = `${installHint()}
     <div id="pushhint"></div>
     <div class="hello"><img src="/pwa/ikona-192.png" alt=""><div><div class="g">${esc(greeting())}</div><div class="d">${today()}${ME.role === 'admin' ? ' · <span class="tag t-z">Jednatel</span>' : ''}</div></div></div>
-    ${JAN_HOME ? `${askHtml()}<div id="jan-ukoly"></div><div id="jan-lide"></div><div id="dnes-prace"></div><div id="jan-potr"></div><div id="jan-fb"></div><div id="jan-cisla"></div><div id="kal"></div>
+    ${JAN_HOME ? `${askHtml()}<div id="jan-ukoly"></div><div id="jan-lide"></div><div id="dnes-prace"></div><div id="jan-potr"></div><div id="jan-fb"></div><div id="jan-cisla"></div><div id="jan-fin"></div><div id="kal"></div>
       <h2 class="sek">Další</h2>${roleHome()}<div id="appka-home"></div><div id="chybi"></div><div id="den"></div><div id="moje-pohl"></div>` : `
     ${roleHome()}
     ${ON_SERVER ? '<div id="appka-home"></div>' : ''}
@@ -664,6 +664,16 @@ async function drawJan() {
     </div>`;
   }
   put('jan-cisla', h);
+  // 💰 Finanční správa (finance.py, 2026-12-13): last + this month, what is waiting for Jan → finance.html
+  const fi = ON_SERVER ? await get('/api/appka/finance/souhrn') : null;
+  if (fi && fi.minule) {
+    const kcK = x => Math.round((x || 0) / 1000).toLocaleString('cs-CZ') + ' tis.';
+    const MS = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
+    const karta = (f, pop) => `<div class="card click" data-u="finance.html?mesic=${f.mesic}"><div class="h">💰 ${MS[+f.mesic.slice(5, 7) - 1]}${pop}</div>
+      <div class="s">náklady ${kcK(f.naklad)} · tržby e-shop ${kcK((f.eshop_cz || 0) + (f.eshop_sk || 0))} · firmy ${kcK(f.b2b)}</div>
+      <div class="s">přišlo ${kcK(f.prislo)} · odešlo ${kcK(f.odeslo)}${f.mzdy_ucetni == null ? ' · ⚠️ bez mezd od účetní' : ''}${f.nezarazeno ? ` · ❓ ${f.nezarazeno} k zařazení` : ''}</div></div>`;
+    put('jan-fin', `<h2 class="sek">Finance</h2>${karta(fi.minule, '')}${fi.ted ? karta(fi.ted, ' (zatím)') : ''}`);
+  }
 }
 
 // ✅ Úkoly pro mě = Jan's tasks on the Wolf board (NWData „ukoly“, ukol.py, 🎤 Úkol pro mě): overdue + today (+ next 3 days)
