@@ -669,7 +669,16 @@ async function loadPublic() {
     k.push(['🤖 Claude API (měsíc)', `${usd(ai.mesic_usd)} · ${Math.round(ai.mesic_kc || 0).toLocaleString('cs-CZ')} Kč`,
       (ai.nad_kredit_usd ? `⚠️ nad kredit ${usd(ai.nad_kredit_usd)} z karty` : `kredit $100: zbývá ${usd(ai.kredit_zbyva_usd)}`)
       + ` · dnes ${usd(ai.dnes_usd)}` + (top ? ` · ${top}` : '') + (ai.mereno_od > TODAY().slice(0, 8) + '01' ? ` · měřeno od ${ai.mereno_od.slice(8, 10)}. ${ai.mereno_od.slice(5, 7)}.` : '')]); }
-  $('kpis').innerHTML = k.map(([l,v,s]) => `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
+  // 💰 finance (finance.py via wolf_data, 2026-12-13): last month + this month so far → finance.html
+  const fi = W.finance || {}, MS = ['leden','únor','březen','duben','květen','červen','červenec','srpen','září','říjen','listopad','prosinec'];
+  for (const [kl, pop] of [['minule', ''], ['ted', ' (zatím)']]) { const f = fi[kl]; if (!f) continue;
+    const mes = MS[+f.mesic.slice(5, 7) - 1];
+    k.push([`💰 Finance ${mes}${pop}`, `náklady ${kc(f.naklad)}`,
+      `tržby e-shop ${kc((f.eshop_cz || 0) + (f.eshop_sk || 0))} bez DPH · firmy zaplatily ${kc(f.b2b)} · přišlo celkem ${kc(f.prislo)} · odešlo ${kc(f.odeslo)}`
+      + (f.mzdy_ucetni == null ? ' · ⚠️ bez mezd od účetní' : '') + (f.nezarazeno ? ` · ❓ ${f.nezarazeno} nezařazených` : ''), `finance.html?mesic=${f.mesic}`]); }
+  $('kpis').innerHTML = k.map(([l,v,s,h]) => h
+    ? `<a class="kpi" href="${esc(h)}" style="text-decoration:none;color:inherit;display:block"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></a>`
+    : `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
   // 👥 people right now (lide.html, live from píchačka + úkoly + dofas; Jan only) — 2026-11-29
   fetch('/api/nastenky/lide-ted', {credentials: 'same-origin', cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(L => {
     if (!L) return; const a = document.createElement('a'); a.className = 'kpi'; a.href = 'lide.html'; a.style.cssText = 'text-decoration:none;color:inherit;display:block';
