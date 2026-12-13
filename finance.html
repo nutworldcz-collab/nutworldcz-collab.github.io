@@ -117,17 +117,17 @@
     const T = D.trzby || {}, trz = ['cz', 'sk'].reduce((a, k) => a + ((T[k] || {}).bez_dph_kc || 0), 0);
     const naklad = D.naklad_celkem, max = Math.max(...G.map(g => Math.max(g.naklad || 0, g.banka || 0)), 1);
     $('#kpi').innerHTML = `
-      <div class="k"><div class="l">Náklady ${mn(M)} (bez DPH)</div><div class="v">${kc(naklad)}</div><div class="s">${mzdy.ucetni == null ? '⚠️ bez mezd od účetní — doplň číslo' : 'vč. mezd od účetní'}</div></div>
+      <div class="k"><div class="l">Náklady ${mn(M)} (bez DPH)</div><div class="v">${kc(naklad)}</div><div class="s">${mzdy.ucetni == null ? (mzdy.naklad != null ? 'mzdy zatím z výpisu — číslo od účetní chybí' : '⚠️ mzdy zatím nejsou zaplacené ani zadané') : 'vč. mezd od účetní'}</div></div>
       <div class="k"><div class="l">Odešlo z účtů na náklady</div><div class="v">${kc(D.banka_celkem)}</div><div class="s">bez převodů, vrácení a nezařazených</div></div>
       <div class="k"><div class="l">Tržby e-shop CZ + SK (bez DPH)</div><div class="v">${kc(trz)}</div><div class="s">Shoptet, objednávky podle data vytvoření, bez storen</div></div>
       <div class="k"><div class="l">Přišlo na účty</div><div class="v">${kc(D.prislo)}</div><div class="s">e-shop + firmy, bez vlastních převodů${(D.pujcky || []).length ? ` a půjček (${D.pujcky.map(t => esc(t.nazev || t.zprava) + ' ' + kc(t.kc)).join(', ')})` : ' a půjček'}</div></div>`;
     let h = `<table><tr><th>Skupina</th><th class="n">Náklad</th><th class="n">Odešlo z účtů</th><th class="hide">Zdroj</th></tr>`;
     for (const g of G) {
-      const zdroj = g.skupina === 'mzdy' ? `účetní${g.agentura ? ' + agentura ' + kc(g.agentura) : ''}${mzdy.pichacka && mzdy.pichacka.celkem ? ' · píchačka ≈ ' + kc(mzdy.pichacka.celkem) : ''}`
+      const zdroj = g.skupina === 'mzdy' ? `${g.ucetni == null ? 'výplaty z výpisu ' + kc(g.vyplaty_banka) : 'účetní'}${g.agentura ? ' + agentura ' + kc(g.agentura) : ''}${mzdy.pichacka && mzdy.pichacka.celkem ? ' · píchačka ≈ ' + kc(mzdy.pichacka.celkem) : ''}`
         : g.skupina === 'marketing' ? `${(g.reklama || []).length ? 'Meta + Google API' : ''}${g.faktury.length ? ' + ' + g.faktury.length + ' faktur' : ''}`
         : `${g.faktury.length} faktur · ${g.platby.length} plateb`;
       h += `<tr class="g" data-g="${g.skupina}"><td>${OPEN.has(g.skupina) ? '▾' : '▸'} ${esc(g.nazev)}<div class="bar" style="width:${Math.round((g.naklad || 0) / max * 100)}%"></div></td>
-        <td class="n">${g.naklad == null ? '<span class="warn">doplnit</span>' : kc(g.naklad)}${g.skupina === 'mzdy' && g.ucetni == null && g.naklad != null ? '<div class="s warn">jen agentura — doplnit účetní</div>' : ''}</td><td class="n">${kc(g.banka)}</td><td class="hide s">${zdroj}</td></tr>`;
+        <td class="n">${g.naklad == null ? '<span class="warn">doplnit</span>' : kc(g.naklad)}${g.skupina === 'mzdy' && g.ucetni == null && g.naklad != null ? '<div class="s">z výpisu · doplnit účetní</div>' : ''}</td><td class="n">${kc(g.banka)}</td><td class="hide s">${zdroj}</td></tr>`;
       if (OPEN.has(g.skupina)) h += `<tr class="det"><td colspan="4"><div class="in">${detail(g)}</div></td></tr>`;
     }
     h += `<tr class="tot"><td>Celkem</td><td class="n">${kc(naklad)}</td><td class="n">${kc(D.banka_celkem)}</td><td class="hide"></td></tr></table>`;
@@ -178,7 +178,8 @@
     let h = '';
     if (g.skupina === 'mzdy') {
       const p = g.pichacka || {};
-      h += `<h3>Číslo od účetní (${mn(M)})</h3><div class="mz"><input id="mz-c" inputmode="decimal" placeholder="Kč celkem vč. odvodů" value="${g.ucetni ?? ''}" style="width:200px">
+      h += `<div class="s">${g.ucetni == null ? `Náklad teď = výplaty, odvody a daň z výpisu ${kc(g.vyplaty_banka)}` : `Náklad = číslo od účetní ${kc(g.ucetni)}`} + agentura Seyacon/Maorth ${kc(g.agentura)}. Mzdy za měsíc se platí následující měsíc kolem 11.</div>
+        <h3>Číslo od účetní (${mn(M)})</h3><div class="mz"><input id="mz-c" inputmode="decimal" placeholder="Kč celkem vč. odvodů" value="${g.ucetni ?? ''}" style="width:200px">
         <input id="mz-p" placeholder="poznámka" value="${esc(g.ucetni_pozn)}" style="flex:1;min-width:160px"><button class="b1" id="mz-ok">Uložit</button></div>
         <h3>Odhad z píchačky ${p.celkem ? '≈ ' + kc(p.celkem) : ''}</h3>`
         + (p.chyba ? `<div class="warn">${esc(p.chyba)}</div>` : (p.lide || []).map(l => `<div class="it"><span class="w">${esc(l.jmeno)} <span class="s">· ${l.hodin} h × ${l.sazba || '?'} Kč/h</span></span><span class="c">${l.odhad == null ? '<span class="warn">bez sazby</span>' : kc(l.odhad)}</span></div>`).join('')

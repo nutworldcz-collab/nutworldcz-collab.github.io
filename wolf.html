@@ -675,7 +675,7 @@ async function loadPublic() {
     const mes = MS[+f.mesic.slice(5, 7) - 1];
     k.push([`💰 Finance ${mes}${pop}`, `náklady ${kc(f.naklad)}`,
       `tržby e-shop ${kc((f.eshop_cz || 0) + (f.eshop_sk || 0))} bez DPH · firmy zaplatily ${kc(f.b2b)} · přišlo celkem ${kc(f.prislo)} · odešlo ${kc(f.odeslo)}`
-      + (f.mzdy_ucetni == null ? ' · ⚠️ bez mezd od účetní' : '') + (f.nezarazeno ? ` · ❓ ${f.nezarazeno} nezařazených` : ''), `finance.html?mesic=${f.mesic}`]); }
+      + (f.mzdy_ucetni == null ? ' · mzdy z výpisu (účetní chybí)' : '') + (f.nezarazeno ? ` · ❓ ${f.nezarazeno} nezařazených` : ''), `finance.html?mesic=${f.mesic}`]); }
   $('kpis').innerHTML = k.map(([l,v,s,h]) => h
     ? `<a class="kpi" href="${esc(h)}" style="text-decoration:none;color:inherit;display:block"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></a>`
     : `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');

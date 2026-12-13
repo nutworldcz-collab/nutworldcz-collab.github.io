@@ -671,7 +671,7 @@ async function drawJan() {
     const MS = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
     const karta = (f, pop) => `<div class="card click" data-u="finance.html?mesic=${f.mesic}"><div class="h">💰 ${MS[+f.mesic.slice(5, 7) - 1]}${pop}</div>
       <div class="s">náklady ${kcK(f.naklad)} · tržby e-shop ${kcK((f.eshop_cz || 0) + (f.eshop_sk || 0))} · firmy ${kcK(f.b2b)}</div>
-      <div class="s">přišlo ${kcK(f.prislo)} · odešlo ${kcK(f.odeslo)}${f.mzdy_ucetni == null ? ' · ⚠️ bez mezd od účetní' : ''}${f.nezarazeno ? ` · ❓ ${f.nezarazeno} k zařazení` : ''}</div></div>`;
+      <div class="s">přišlo ${kcK(f.prislo)} · odešlo ${kcK(f.odeslo)}${f.mzdy_ucetni == null ? ' · mzdy z výpisu' : ''}${f.nezarazeno ? ` · ❓ ${f.nezarazeno} k zařazení` : ''}</div></div>`;
     put('jan-fin', `<h2 class="sek">Finance</h2>${karta(fi.minule, '')}${fi.ted ? karta(fi.ted, ' (zatím)') : ''}`);
   }
 }
