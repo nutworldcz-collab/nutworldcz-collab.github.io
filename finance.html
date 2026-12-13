@@ -117,7 +117,7 @@
     $('#kpi').innerHTML = `
       <div class="k"><div class="l">Náklady ${mn(M)} (bez DPH)</div><div class="v">${kc(naklad)}</div><div class="s">${mzdy.ucetni == null ? '⚠️ bez mezd od účetní — doplň číslo' : 'vč. mezd od účetní'}</div></div>
       <div class="k"><div class="l">Odešlo z účtů na náklady</div><div class="v">${kc(D.banka_celkem)}</div><div class="s">bez převodů, vrácení a nezařazených</div></div>
-      <div class="k"><div class="l">Přišlo na účty</div><div class="v">${kc(D.prislo)}</div><div class="s">platby zákazníků a firem, bez vlastních převodů</div></div>`;
+      <div class="k"><div class="l">Přišlo na účty</div><div class="v">${kc(D.prislo)}</div><div class="s">platby zákazníků a firem, bez vlastních převodů${(D.pujcky || []).length ? ` a půjček (${D.pujcky.map(t => esc(t.nazev || t.zprava) + ' ' + kc(t.kc)).join(', ')})` : ' a půjček'}</div></div>`;
     let h = `<table><tr><th>Skupina</th><th class="n">Náklad</th><th class="n">Odešlo z účtů</th><th class="hide">Zdroj</th></tr>`;
     for (const g of G) {
       const zdroj = g.skupina === 'mzdy' ? `účetní${g.agentura ? ' + agentura ' + kc(g.agentura) : ''}${mzdy.pichacka && mzdy.pichacka.celkem ? ' · píchačka ≈ ' + kc(mzdy.pichacka.celkem) : ''}`
