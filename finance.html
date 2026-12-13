@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<script src="nw-hledej.js"></script>
+<script>
+  // server only (bank, invoices, wages behind login in nw_appka/finance.py, Jan only) — the GitHub copy forwards to the tools server (1:1)
+  if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Finanční správa — Nutworld</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Finanční správa (Jan 2026-12-13): costs per month in 8 groups (invoices, ads, accountant's wages) checked
+     against the Fio bank accounts. Data only from /api/appka/finance (Jan). Nothing is sent or paid from here. */
+  :root{--hn:#83502e;--tm:#5c381f;--kr:#f1e6da;--ru:#da1668;--zl:#f7ab31;--ze:#6fa044}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--kr);color:#2a1a0e;font:15px/1.45 'Source Sans 3',Arial,sans-serif;color-scheme:light}
+  header{background:linear-gradient(135deg,#5c381f 0%,#83502e 55%,#a0622a 100%);color:#fff;padding:16px 18px 14px}
+  header h1{margin:0;font:800 22px 'Exo 2',Arial,sans-serif}
+  header .sub{font-size:13px;opacity:.9;margin-top:3px}header a{color:#ffe2a8}
+  .wrap{max-width:1100px;margin:0 auto;padding:12px}
+  .tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 12px}
+  .chip{border:1.5px solid #c8976a;background:#fff;border-radius:99px;padding:5px 12px;font:600 13px 'Source Sans 3',Arial;cursor:pointer;color:#5c381f}
+  .chip.on{background:var(--tm);border-color:var(--tm);color:#fff}
+  button{font:600 13px 'Source Sans 3',Arial;border-radius:9px;border:0;padding:7px 11px;cursor:pointer}
+  .b1{background:var(--zl);color:#2a1a0e}.b2{background:#eadccd;color:#5c381f}
+  .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:14px}
+  .k{background:#fff;border:1.5px solid #e2cdb7;border-radius:14px;padding:12px 14px}
+  .k .l{font-size:13px;color:#6b4a2e}.k .v{font:800 24px 'Exo 2',Arial;color:#5c381f;margin-top:2px}.k .s{font-size:12px;color:#8a6a4a}
+  .box{background:#fbf5ee;border:1.5px solid #d9bfa3;border-radius:14px;padding:10px 12px;margin-bottom:14px}
+  h2{font:700 17px 'Exo 2',Arial;color:#5c381f;margin:2px 2px 8px}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:10px;overflow:hidden}
+  th,td{padding:8px 10px;border-bottom:1px solid #eadbc9;text-align:left;vertical-align:top}
+  th{background:#f1e6da;font-size:12px;color:#6b4a2e;text-transform:uppercase;letter-spacing:.5px}
+  td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  tr.g{cursor:pointer}tr.g:hover td{background:#fffaf3}
+  tr.g td:first-child{font-weight:700;color:#5c381f}
+  tr.tot td{font-weight:800;background:#f7efe6}
+  .bar{height:6px;border-radius:3px;background:var(--zl);margin-top:4px}
+  .s{font-size:12.5px;color:#6b4a2e}.warn{color:#a10e4c;font-weight:700}.ok{color:#36621a}
+  .det td{background:#fffdf9;padding:0}
+  .det .in{padding:8px 12px 12px}
+  .det h3{font:700 14px 'Exo 2',Arial;color:#5c381f;margin:8px 0 4px}
+  .it{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:5px 0;border-bottom:1px dashed #eadbc9;font-size:13.5px}
+  .it .c{margin-left:auto;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .it .w{flex:1;min-width:180px}
+  select,input{font:inherit;border:1.5px solid #c8976a;border-radius:8px;padding:4px 6px;background:#fff;color:#2a1a0e}
+  .badge{display:inline-block;border-radius:99px;padding:1px 8px;font-size:11.5px;font-weight:700;background:#eadccd;color:#5c381f}
+  .badge.r{background:#fde7ee;color:#a10e4c}.badge.z{background:#e5f2da;color:#36621a}
+  .mz{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  details>summary{cursor:pointer;font:700 15px 'Exo 2',Arial;color:#5c381f;padding:4px 2px}
+  #st{min-height:18px}
+  @media(max-width:640px){th.hide,td.hide{display:none}.k .v{font-size:20px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>💰 Finanční správa</h1>
+  <div class="sub">Náklady po měsících: faktury z pošty (bez DPH) + reklama z Mety a Googlu + mzdy od účetní · kontrola proti výpisu Fio · <a href="nakup.html#naklady">faktury v nákupu</a></div>
+</header>
+<div class="wrap">
+  <div class="tools" id="mesice"></div>
+  <div class="s" id="st"></div>
+  <div class="kpi" id="kpi"></div>
+  <div class="box"><h2>Rozdělení nákladů</h2><div id="tab"></div>
+    <div class="s" style="margin-top:6px">Klikni na řádek = z čeho se skládá. <b>Náklad</b> = faktury bez DPH (+ reklama z API, mzdy od účetní). <b>Odešlo z účtů</b> = co skutečně odešlo z Fio v tomto měsíci (vč. DPH, i za starší faktury).</div></div>
+  <div class="box" id="nez"></div>
+  <div class="box"><h2>🔍 Kontrola: dodavatelé — fakturováno × zaplaceno</h2><div class="s" id="saldo-s"></div><div id="saldo"></div></div>
+  <div class="box" id="bezf"></div>
+  <div class="box" id="mimo"></div>
+  <div class="box"><h2>📈 Po měsících</h2><div id="trend" class="s">Načítám…</div></div>
+</div>
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const $ = s => document.querySelector(s);
+  const kc = x => x == null ? '—' : Math.round(+x || 0).toLocaleString('cs-CZ') + ' Kč';
+  const fd = s => s && s.length >= 10 ? +s.slice(8, 10) + '. ' + +s.slice(5, 7) + '.' : '';
+  const MES = ['leden', 'únor', 'březen', 'duben', 'květen', 'červen', 'červenec', 'srpen', 'září', 'říjen', 'listopad', 'prosinec'];
+  const mn = ym => MES[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4);
+  const api = async (p, body) => {
+    const r = await fetch('/api/appka/finance' + p, body ? {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}
+      : {credentials: 'same-origin', cache: 'no-store'});
+    const j = await r.json().catch(() => ({chyba: 'Server neodpověděl.'}));
+    if (!r.ok || j.chyba) throw new Error(j.chyba || 'chyba ' + r.status);
+    return j;
+  };
+  const prev = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return d.toISOString().slice(0, 7); })();
+  let M = new URLSearchParams(location.search).get('mesic') || prev, D = null, OPEN = new Set();
+
+  function chips() {
+    const out = [], d = new Date(); d.setDate(1);
+    for (let i = 0; i < 6; i++) { out.unshift(d.toISOString().slice(0, 7)); d.setMonth(d.getMonth() - 1); }
+    $('#mesice').innerHTML = out.filter(x => x >= '2026-10').map(x => `<span class="chip ${x === M ? 'on' : ''}" data-m="${x}">${mn(x)}</span>`).join('')
+      + `<button class="b2" id="obn" style="margin-left:auto">🔄 Stáhnout banku a reklamu teď</button>`;
+    document.querySelectorAll('[data-m]').forEach(c => c.onclick = () => { M = c.dataset.m; history.replaceState(null, '', '?mesic=' + M); chips(); load(); });
+    $('#obn').onclick = async () => { try { $('#st').textContent = (await api('/obnovit', {})).zprava; } catch (e) { $('#st').textContent = '⚠️ ' + e.message; } };
+  }
+
+  async function load() {
+    $('#st').textContent = 'Načítám…';
+    try { D = await api('?mesic=' + M); } catch (e) { $('#st').textContent = '⚠️ ' + e.message; return; }
+    $('#st').innerHTML = `Banka Fio (CZK + EUR × 25) ${fd(D.banka_od)}–${fd(D.banka_do)} · reklama staženo ${esc((D.reklama_kdy || '—').replace('T', ' '))}`;
+    draw();
+  }
+
+  const volba = (sel, attrs) => `<select ${attrs}>${D.volby.map(v => `<option value="${v.id}" ${v.id === sel ? 'selected' : ''}>${esc(v.nazev)}</option>`).join('')}${sel === 'nezarazeno' ? '<option value="nezarazeno" selected>— zařadit —</option>' : ''}</select>`;
+  const kdo = t => t.nazev || t.uziv || t.zprava || '(bez názvu)';
+  const platba = t => `<div class="it"><span class="s">${fd(t.datum)}</span><span class="w">${esc(kdo(t))}${t.zprava && t.zprava !== kdo(t) ? ` <span class="s">· ${esc(t.zprava.slice(0, 60))}</span>` : ''}${t.mena === 'EUR' ? ` <span class="badge">${t.castka} €</span>` : ''}${t.proc ? ` <span class="s">(${esc(t.proc)})</span>` : ''}</span>
+      ${volba(t.skupina, `data-tx="${esc(t.id)}" data-kdo="${esc(kdo(t))}"`)}<span class="c">${kc(-t.kc)}</span></div>`;
+
+  function draw() {
+    const G = D.skupiny, mzdy = G.find(g => g.skupina === 'mzdy');
+    const naklad = D.naklad_celkem, max = Math.max(...G.map(g => Math.max(g.naklad || 0, g.banka || 0)), 1);
+    $('#kpi').innerHTML = `
+      <div class="k"><div class="l">Náklady ${mn(M)} (bez DPH)</div><div class="v">${kc(naklad)}</div><div class="s">${mzdy.ucetni == null ? '⚠️ bez mezd od účetní — doplň číslo' : 'vč. mezd od účetní'}</div></div>
+      <div class="k"><div class="l">Odešlo z účtů na náklady</div><div class="v">${kc(D.banka_celkem)}</div><div class="s">bez převodů, vrácení a nezařazených</div></div>
+      <div class="k"><div class="l">Přišlo na účty</div><div class="v">${kc(D.prislo)}</div><div class="s">platby zákazníků a firem, bez vlastních převodů</div></div>`;
+    let h = `<table><tr><th>Skupina</th><th class="n">Náklad</th><th class="n">Odešlo z účtů</th><th class="hide">Zdroj</th></tr>`;
+    for (const g of G) {
+      const zdroj = g.skupina === 'mzdy' ? `účetní${g.agentura ? ' + agentura ' + kc(g.agentura) : ''}${mzdy.pichacka && mzdy.pichacka.celkem ? ' · píchačka ≈ ' + kc(mzdy.pichacka.celkem) : ''}`
+        : g.skupina === 'marketing' ? `${(g.reklama || []).length ? 'Meta + Google API' : ''}${g.faktury.length ? ' + ' + g.faktury.length + ' faktur' : ''}`
+        : `${g.faktury.length} faktur · ${g.platby.length} plateb`;
+      h += `<tr class="g" data-g="${g.skupina}"><td>${OPEN.has(g.skupina) ? '▾' : '▸'} ${esc(g.nazev)}<div class="bar" style="width:${Math.round((g.naklad || 0) / max * 100)}%"></div></td>
+        <td class="n">${g.naklad == null ? '<span class="warn">doplnit</span>' : kc(g.naklad)}${g.skupina === 'mzdy' && g.ucetni == null && g.naklad != null ? '<div class="s warn">jen agentura — doplnit účetní</div>' : ''}</td><td class="n">${kc(g.banka)}</td><td class="hide s">${zdroj}</td></tr>`;
+      if (OPEN.has(g.skupina)) h += `<tr class="det"><td colspan="4"><div class="in">${detail(g)}</div></td></tr>`;
+    }
+    h += `<tr class="tot"><td>Celkem</td><td class="n">${kc(naklad)}</td><td class="n">${kc(D.banka_celkem)}</td><td class="hide"></td></tr></table>`;
+    $('#tab').innerHTML = h;
+
+    const nz = D.mimo.find(m => m.skupina === 'nezarazeno');
+    $('#nez').innerHTML = `<h2>❓ Nezařazené platby (${nz.platby.length} · ${kc(nz.banka)})</h2>
+      <div class="s">Vyber skupinu — zapamatuje se pro tohoto příjemce i příště.</div>${nz.platby.map(platba).join('') || '<div class="s ok">Vše zařazeno ✓</div>'}`;
+
+    $('#saldo-s').innerHTML = `Faktury od ${fd(D.saldo_od)} (vč. DPH) proti platbám z Fio od ${fd(D.saldo_od)}. <b>Zaplaceno víc</b> = chybí nám faktury v poště (nepřišly na nakup@/fakturace@) nebo zálohy; <b>fakturováno víc</b> = ještě nezaplaceno nebo platba pod jiným jménem.`;
+    $('#saldo').innerHTML = `<table><tr><th>Dodavatel</th><th class="n">Faktur</th><th class="n">Fakturováno</th><th class="n">Zaplaceno</th><th class="n">Rozdíl</th></tr>`
+      + D.saldo.filter(v => Math.abs(v.rozdil) > 500).map(v => `<tr><td>${esc(v.dodavatel)}</td><td class="n">${v.faktur}</td><td class="n">${kc(v.fakturovano)}</td><td class="n">${kc(v.zaplaceno)} <span class="s">(${v.plateb}×)</span></td>
+        <td class="n ${v.rozdil > 0 ? 'warn' : ''}">${v.rozdil > 0 ? 'nezaplaceno ' + kc(v.rozdil) : 'chybí faktury ' + kc(-v.rozdil)}</td></tr>`).join('') + '</table>';
+
+    $('#bezf').innerHTML = `<h2>🧾 Platby dodavatelům, od kterých v poště není žádná faktura</h2>
+      <div class="s">Tyhle faktury nechodí na nakup@ / fakturace@ — přeposlat je tam, ať se počítají do nákladů.</div>`
+      + D.bez_faktury.map(b => `<div class="it"><span class="w">${esc(b.kdo)} <span class="s">· ${esc((D.volby.find(v => v.id === b.skupina) || {}).nazev || b.skupina)} · ${b.plateb}×</span></span><span class="c">${kc(b.kc)}</span></div>`).join('')
+      + (D.bez_platby.length ? `<h2 style="margin-top:14px">⏳ Faktury ${mn(M)}, ke kterým nevidím platbu</h2>` + D.bez_platby.map(f => `<div class="it"><span class="w">${esc(f.dodavatel)} <span class="s">· ${esc(f.cislo)} · ${esc(f.popis)}${f.splatnost ? ' · splatnost ' + fd(f.splatnost) : ''}</span></span><span class="c">${kc(f.bez_dph)} <span class="s">bez DPH</span></span></div>`).join('') : '');
+
+    $('#mimo').innerHTML = `<details><summary>Mimo náklady: ${D.mimo.filter(m => m.skupina !== 'nezarazeno').map(m => `${esc(m.nazev)} ${kc(m.banka)}`).join(' · ')}</summary>`
+      + D.mimo.filter(m => m.skupina !== 'nezarazeno').map(m => `<h3 style="font:700 14px 'Exo 2';color:#5c381f;margin:10px 0 2px">${esc(m.nazev)}</h3>${m.platby.map(platba).join('') || '<div class="s">nic</div>'}`).join('') + '</details>';
+
+    document.querySelectorAll('tr.g').forEach(r => r.onclick = () => { const g = r.dataset.g; OPEN.has(g) ? OPEN.delete(g) : OPEN.add(g); draw(); });
+    document.querySelectorAll('select[data-tx]').forEach(s => { s.onclick = e => e.stopPropagation(); s.onchange = () => zaradit('platba', s.dataset.tx, s.value, s.dataset.kdo); });
+    document.querySelectorAll('select[data-fa]').forEach(s => { s.onclick = e => e.stopPropagation(); s.onchange = () => zaradit('faktura', s.dataset.fa, s.value); });
+    const ul = $('#mz-ok');
+    if (ul) ul.onclick = async e => {
+      e.stopPropagation();
+      try { await api('/mzdy', {mesic: M, castka: $('#mz-c').value, pozn: $('#mz-p').value}); load(); } catch (er) { alert(er.message); }
+    };
+    document.querySelectorAll('.det input,.det button').forEach(x => x.addEventListener('click', e => e.stopPropagation()));
+  }
+
+  function detail(g) {
+    let h = '';
+    if (g.skupina === 'mzdy') {
+      const p = g.pichacka || {};
+      h += `<h3>Číslo od účetní (${mn(M)})</h3><div class="mz"><input id="mz-c" inputmode="decimal" placeholder="Kč celkem vč. odvodů" value="${g.ucetni ?? ''}" style="width:200px">
+        <input id="mz-p" placeholder="poznámka" value="${esc(g.ucetni_pozn)}" style="flex:1;min-width:160px"><button class="b1" id="mz-ok">Uložit</button></div>
+        <h3>Odhad z píchačky ${p.celkem ? '≈ ' + kc(p.celkem) : ''}</h3>`
+        + (p.chyba ? `<div class="warn">${esc(p.chyba)}</div>` : (p.lide || []).map(l => `<div class="it"><span class="w">${esc(l.jmeno)} <span class="s">· ${l.hodin} h × ${l.sazba || '?'} Kč/h</span></span><span class="c">${l.odhad == null ? '<span class="warn">bez sazby</span>' : kc(l.odhad)}</span></div>`).join('')
+          + `<div class="s">Hodiny × sazba z Píchaček (hrubá mzda bez odvodů) · ${(p.lide || []).length} z ${p.lidi_celkem || 0} lidí má v tomto měsíci záznamy${(p.bez_sazby || []).length ? ' · bez sazby: ' + p.bez_sazby.map(esc).join(', ') : ''}.</div>`);
+      h += `<h3>Z účtů (výplaty, agentura Seyacon/Maorth, OSSZ, zdravotní pojišťovny, daně) ${kc(g.banka)}</h3>`;
+    } else if (g.skupina === 'marketing' && (g.reklama || []).length) {
+      h += `<h3>Reklama z API</h3>` + g.reklama.map(r => `<div class="it"><span class="w">${esc(r.nazev)}${r.mena === 'EUR' ? ` <span class="badge">${r.castka.toLocaleString('cs-CZ')} €</span>` : ''}</span><span class="c">${kc(r.kc)}</span></div>`).join('');
+    }
+    if (g.faktury.length) h += `<h3>${g.skupina === 'mzdy' ? 'Faktury agentury (bez DPH)' : 'Faktury (bez DPH)'}</h3>` + g.faktury.sort((a, b) => (b.bez_dph || 0) - (a.bez_dph || 0)).map(f => `<div class="it"><span class="w">${esc(f.dodavatel)} <span class="s">· ${esc(f.cislo)} · ${esc(f.popis)}</span>
+        ${f.rozpocteno ? '<span class="badge">rozpočítáno po měsících</span>' : ''} ${f.zaplaceno ? `<span class="badge z">zaplaceno ${fd(f.zaplaceno.datum)}</span>` : ''}</span>
+        ${volba(g.skupina, `data-fa="${esc(f.klic)}"`)}<span class="c">${kc(f.bez_dph)}</span></div>`).join('');
+    if (g.platby.length) h += `<h3>Odešlo z účtů (${g.platby.length})</h3>` + g.platby.map(platba).join('');
+    return h || '<div class="s">Nic.</div>';
+  }
+
+  async function zaradit(typ, id, skupina, kdo) {
+    let pravidlo = '';
+    if (typ === 'platba' && kdo && kdo !== '(bez názvu)' && confirm(`Zařazovat i příště všechny platby „${kdo}“ sem?\n\nOK = pamatovat · Zrušit = jen tuhle platbu`)) pravidlo = kdo;
+    try { await api('/zaradit', {typ, id, skupina, pravidlo}); load(); } catch (e) { alert(e.message); }
+  }
+
+  async function trend() {
+    try {
+      const {mesice} = await api('/prehled?od=2026-10');
+      const S = D ? D.skupiny.map(g => [g.skupina, g.nazev]) : [];
+      $('#trend').innerHTML = `<table><tr><th>Skupina</th>${mesice.map(m => `<th class="n">${mn(m.mesic)}</th>`).join('')}</tr>`
+        + S.map(([k, n]) => `<tr><td>${esc(n)}</td>${mesice.map(m => `<td class="n">${kc(m.skupiny[k].naklad)}<div class="s">účty ${kc(m.skupiny[k].banka)}</div></td>`).join('')}</tr>`).join('')
+        + `<tr class="tot"><td>Celkem</td>${mesice.map(m => `<td class="n">${kc(m.naklad)}<div class="s">účty ${kc(m.banka)}</div></td>`).join('')}</tr>`
+        + `<tr><td>Přišlo na účty</td>${mesice.map(m => `<td class="n">${kc(m.prislo)}</td>`).join('')}</tr></table>
+        <div class="s" style="margin-top:6px">Aktuální měsíc je rozpracovaný. Faktury evidujeme od 1. 12. 2026 (listopad dočten zpětně), banku od 1. 10. 2026.</div>`;
+    } catch (e) { $('#trend').textContent = '⚠️ ' + e.message; }
+  }
+
+  chips();
+  load().then(trend);
+</script>
+<script src="nw-asistent.js" defer></script>
+</body>
+</html>

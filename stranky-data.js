@@ -883,6 +883,17 @@ window.NW_STRANKY = [
   "hlavni": 1
  },
  {
+  "soubor": "finance.html",
+  "skupina": "jan",
+  "jen": [
+   "Jan Vlček"
+  ],
+  "ikona": "💰",
+  "nazev": "Finanční správa",
+  "popis": "Náklady po měsících v 8 skupinách (suroviny, mzdy, obaly, marketing, doprava, nájem, software, ostatní) z faktur, reklamy a mezd od účetní; kontrola proti výpisu z Fio, dodavatelé fakturováno × zaplaceno",
+  "hlavni": 1
+ },
+ {
   "soubor": "ukoly.html",
   "skupina": "jan",
   "ikona": "✅",
