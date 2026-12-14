@@ -158,13 +158,8 @@ body {
   </div>
 </div>
 
-<!-- Token bar -->
-<div id="token-bar" class="token-bar">
-  <span>🔑 GitHub token pro načtení dat:</span>
-  <input type="password" id="token-inp" placeholder="ghp_…">
-  <button onclick="saveToken()">Uložit</button>
-  <span style="color:#a07850;font-size:12px">Token si uloží browser — zadáváš jen jednou</span>
-</div>
+<!-- 📜 Míchání ze skladu (PM doklady): kg, šarže + DMT surovin, šarže + DMT směsi — michani.js (Jan 2026-12-14) -->
+<div id="nwmi-arch" style="margin:0 0 14px"><h3 style="font-family:'Exo 2',sans-serif;color:#83502e;font-size:15px;text-transform:uppercase;letter-spacing:1.1px;margin:0 0 8px">📜 Namícháno přes sklad (12 měsíců)</h3><div></div></div>
 
 <!-- Toolbar -->
 <div class="toolbar">
@@ -185,7 +180,7 @@ body {
   <div class="empty-state">
     <div class="icon">📦</div>
     <h3>Načítám záznamy…</h3>
-    <p>Data se načítají z GitHubu.</p>
+    <p>Data se načítají ze serveru.</p>
   </div>
 </div>
 
@@ -220,21 +215,17 @@ function b64decode(str) {
   return new TextDecoder().decode(bytes);
 }
 
-async function loadData() {
-  const token = getToken();
+async function loadData() {   // 📒 deník míchání = server only (Jan 2026-12-14)
   const wrap = document.getElementById('records-wrap');
-  if (!token) {
-    wrap.innerHTML = '<div class="empty-state"><div class="icon">🔑</div><h3>Nastav GitHub token</h3><p>Token je potřeba pro přístup k archivu.</p></div>';
+  if (location.hostname.endsWith('github.io')) {
+    wrap.innerHTML = '<div class="empty-state"><div class="icon">🔒</div><h3>Archiv je na nastroje.nutworld.cz</h3><p><a href="https://nastroje.nutworld.cz/michani-archiv.html">Otevřít po přihlášení</a></p></div>';
     return;
   }
   wrap.innerHTML = '<div class="empty-state"><div class="icon" style="animation:spin 1s linear infinite;display:inline-block">⏳</div><h3>Načítám…</h3></div>';
   try {
-    const r = await fetch(`https://api.github.com/repos/${GH_REPO}/contents/${GH_FILE}?_=${Date.now()}`, {
-      headers: { Authorization: 'token ' + token }
-    });
+    const r = await fetch('/api/sklad/denik/archiv', { credentials: 'same-origin' });
     if (!r.ok) throw new Error(r.status);
-    const meta = await r.json();
-    allData = JSON.parse(b64decode(meta.content));
+    allData = await r.json();
     render();
   } catch(e) {
     wrap.innerHTML = `<div class="empty-state"><div class="icon">⚠️</div><h3>Chyba načítání</h3><p>${e.message}</p></div>`;
@@ -357,14 +348,11 @@ function renderStats(data) {
 
 // Init
 (function init() {
-  const t = getToken();
-  if (t) {
-    document.getElementById('token-bar').className = 'token-bar ok';
-    document.getElementById('token-bar').innerHTML = '<span class="token-ok-text">🔑 Token nastaven.</span> <button onclick="clearToken()" style="background:none;border:1.5px solid #c8976a;border-radius:4px;padding:3px 10px;cursor:pointer;font-size:12px;color:#83502e">Změnit</button>';
-    loadData();
-  }
+  loadData();
 })();
 </script>
 <script src="nw-asistent.js" defer></script>
+<script src="michani.js"></script>
+<script>(function(){ var b=document.getElementById('nwmi-arch'); if (window.NWMichani && NWMichani.on) NWMichani.archiv(b.lastElementChild); else b.hidden = true; })();</script>
 </body>
 </html>

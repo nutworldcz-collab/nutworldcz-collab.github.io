@@ -243,6 +243,10 @@
       catch (e) { const er = ov.querySelector('.err'); er.hidden = false; er.textContent = e.message; }
     };
   }
+  // mixing task (Jan 2026-12-14): recipe with kg for the worker; amounts in kg, real weighed kg at the end
+  const recept = t => !(t.recept && t.recept.length) ? '' : `<div style="margin:8px 0;background:#fff8e1;border:1.5px solid #f7ab31;border-radius:9px;padding:8px 10px">
+      <div style="font-weight:700;color:#5c381f;margin-bottom:4px">🥣 Recept — co dát do směsi</div>${t.recept.map(r => `<div style="display:flex;gap:8px;padding:3px 0;border-bottom:1px dashed #f0dfc0"><span style="flex:1">${esc(r.nazev)} <span style="color:#9a7b64;font-size:12px">kód ${esc(r.kod)}</span></span><span style="color:#9a7b64">${num(r.podil, 1)} %</span><b style="min-width:70px;text-align:right">${r.kg != null ? num(r.kg, 2) + ' kg' : ''}</b></div>`).join('')}</div>`;
+  const jed = t => t.jednotka || 'ks';
   // a click on a chip: detail + what this person may do
   function detail(id) {
     const t = vse().find(x => x.id === id); if (!t) return;
@@ -256,8 +260,8 @@
     if ((ja || ved) && t.stav === 'hotovo') b.push(['znovu', '↩ Není hotovo']);
     if (S.data.oprava_casu && (t.varovani || t.stav === 'hotovo')) b.push(['oprava', '✏️ Opravit čas']);   // Jan + vedoucí balírny only
     const del = ved || (ja && t.zdroj === 'eshop') ? `<button class="del" type="button" data-a="zrusit">Zrušit úkol</button>` : '';
-    const ov = overlay(`<h3>${esc(t.ukon)} · ${t.stav === 'hotovo' ? t.ks_hotovo : t.ks} ks</h3><div class="sub">${esc(t.firma || '')}</div>
-      <div class="ukol">${esc(t.text || t.produkt)}</div>
+    const ov = overlay(`<h3>${esc(t.ukon)} · ${t.stav === 'hotovo' ? t.ks_hotovo : t.ks} ${jed(t)}</h3><div class="sub">${esc(t.firma || '')}</div>
+      <div class="ukol">${esc(t.text || t.produkt)}</div>${recept(t)}
       <div>👤 <b>${esc(t.osoba)}</b> · zadal(a) ${esc(t.zadal)}</div>
       <div>⏱ ${fmtMin(t.minuty)} h${t.ks_h ? ` · <b>${num(t.ks_h)} ks/h</b> · ${num(t.min_ks, 2)} min/ks` : ''}${t.varovani ? ' · <span style="color:#9b1c1c">⚠️ zapomenuté zastavení — do průměrů se nepočítá, dokud Honza neopraví čas</span>' : ''}</div>
       <div class="err" hidden></div>
@@ -395,8 +399,10 @@
   // ✅ Hotovo of my task: confirm the pieces actually done
   function hotovo(t, potvrdit) {
     const ov = overlay(`<h3>${potvrdit ? '✔ Potvrdit práci' : '✅ Hotovo'}</h3><div class="sub">${esc(t.ukon)} · ${esc(t.produkt)}${potvrdit ? ` · ${esc(t.osoba)} · ${fmtMin(t.minuty)} h` : ''}</div>
-      <label>Kolik kusů je opravdu hotových?</label><input type="number" min="0" inputmode="numeric" data-f="ks" value="${potvrdit ? t.ks_hotovo : t.ks}">
-      ${potvrdit ? '' : `<div data-zb hidden style="margin-top:8px;background:#fff8ec;border:1.5px dashed #f7ab31;border-radius:9px;padding:8px 10px">
+      ${jed(t) === 'kg' ? `<label>Kolik kg směsi jsi opravdu namíchal(a)? Zvaž hotovou směs.</label><input type="number" min="0" step="0.1" inputmode="decimal" data-f="ks" value="${potvrdit ? t.ks_hotovo : t.ks}">
+      <div class="sub" style="margin-top:4px">Suroviny se odepíšou podle téhle skutečné váhy (zadáno ${num(t.ks, 1)} kg).</div>${recept(t)}`
+      : `<label>Kolik kusů je opravdu hotových?</label><input type="number" min="0" inputmode="numeric" data-f="ks" value="${potvrdit ? t.ks_hotovo : t.ks}">`}
+      ${potvrdit || jed(t) === 'kg' ? '' : `<div data-zb hidden style="margin-top:8px;background:#fff8ec;border:1.5px dashed #f7ab31;border-radius:9px;padding:8px 10px">
         <div style="font-weight:700;color:#5c381f;margin-bottom:4px">Zbývá <span data-zbn></span> ks — co s nimi?</div>
         <label style="font-weight:400;margin:4px 0;display:flex;gap:6px;align-items:center"><input type="radio" name="zb" value="moje" checked style="width:auto"> Dodělám později (zůstane mi jako úkol)</label>
         <label style="font-weight:400;margin:4px 0;display:flex;gap:6px;align-items:center"><input type="radio" name="zb" value="uvolnit" style="width:auto"> Uvolnit zbytek (vezme si ho někdo jiný)</label></div>`}

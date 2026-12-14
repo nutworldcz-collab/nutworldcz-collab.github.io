@@ -1232,15 +1232,16 @@ async function drawUkoly() {
   const card = t => {
     const run = t.stav === 'bezi';
     return `<div class="card" style="${run ? 'border:2px solid #6fa044' : ''}">
-      <div style="display:flex;justify-content:space-between;gap:8px"><div class="h">${esc(t.text || t.produkt)}</div><b style="white-space:nowrap">${t.ks} ks</b></div>
+      <div style="display:flex;justify-content:space-between;gap:8px"><div class="h">${esc(t.text || t.produkt)}</div><b style="white-space:nowrap">${t.ks} ${t.jednotka || 'ks'}</b></div>
+      ${t.recept && t.recept.length ? `<div style="margin-top:6px;background:#fff8e1;border-radius:10px;padding:8px 10px"><div class="s" style="font-weight:700;color:#5c381f">🥣 Recept — co dát do směsi</div>${t.recept.map(r => `<div style="display:flex;gap:8px;padding:4px 0;border-bottom:1px dashed #f0dfc0"><span style="flex:1">${esc(r.nazev)} <span class="s">${esc(r.kod)} · ${ukNum(r.podil)} %</span></span><b>${r.kg != null ? ukNum(r.kg) + ' kg' : ''}</b></div>`).join('')}</div>` : ''}
       <div class="s">${[t.ukon, t.firma, t.zadal && t.zadal !== t.osoba ? 'zadal(a) ' + t.zadal.split(' ')[0] : ''].filter(Boolean).map(esc).join(' · ')}</div>
       <div class="s" style="margin-top:4px">${run ? '▶ běží' : t.stav === 'pauza' ? '⏸ pauza' : t.stav === 'ke_kontrole' ? '🔎 hotovo — čeká na potvrzení vedoucího' : '⏳ ještě nezačato'}${t.minuty ? ' · ' + ukMin(t.minuty) + ' h' : ''}${t.varovani ? ' · <span style="color:#9b1c1c">⚠️ zapomenuté zastavení</span>' : ''}</div>
       <div style="display:flex;gap:8px"${t.stav === 'ke_kontrole' ? ' hidden' : ''}>
         ${run ? `<button class="big b-l" data-uk="pauza" data-id="${t.id}" style="flex:1">⏸ Pauza</button>` : `<button class="big b-h" data-uk="start" data-id="${t.id}" style="flex:1">▶ ${t.minuty ? 'Pokračuju' : 'Začínám'}</button>`}
         ${t.minuty || run ? `<button class="big b-z" data-uk="hotovo" data-id="${t.id}" style="flex:1">✅ Hotovo</button>` : ''}
       </div>
-      <div data-hk="${t.id}" hidden style="margin-top:8px"><div class="s">Kolik kusů je opravdu hotových?</div>
-        <div style="display:flex;gap:8px;align-items:center"><input type="number" inputmode="numeric" min="0" value="${t.ks}" style="flex:1;font-size:18px;padding:10px;border-radius:10px;border:1px solid var(--li)">
+      <div data-hk="${t.id}" hidden style="margin-top:8px"><div class="s">${t.jednotka === 'kg' ? `Kolik kg směsi jsi opravdu namíchal(a)? Zvaž hotovou směs — suroviny se odepíšou podle téhle váhy.` : 'Kolik kusů je opravdu hotových?'}</div>
+        <div style="display:flex;gap:8px;align-items:center"><input type="number" inputmode="${t.jednotka === 'kg' ? 'decimal' : 'numeric'}" step="${t.jednotka === 'kg' ? '0.1' : '1'}" min="0" value="${t.ks}" style="flex:1;font-size:18px;padding:10px;border-radius:10px;border:1px solid var(--li)">
         <button class="big b-z" data-uk="hotovo2" data-id="${t.id}" style="flex:1;margin-top:0">✅ Potvrdit</button></div>
         <div data-zb hidden style="margin-top:6px"><div class="s">Zbývá <b data-zbn></b> ks:</div>
           <select style="width:100%;font-size:16px;padding:9px;border-radius:10px;border:1px solid var(--li);margin-top:4px"><option value="moje">Dodělám později (zůstane mi)</option><option value="uvolnit">Uvolnit zbytek pro ostatní</option></select></div></div>
@@ -1253,7 +1254,7 @@ async function drawUkoly() {
   box.querySelectorAll('[data-uk]').forEach(b => b.onclick = async () => {
     const a = b.dataset.uk, id = b.dataset.id;
     if (a === 'hotovo') { const hk = box.querySelector(`[data-hk="${id}"]`), inp = hk.querySelector('input'), t = j.ukoly.find(x => x.id === id);
-      const upd = () => { const r = t.ks - (+inp.value || 0); hk.querySelector('[data-zb]').hidden = !(r > 0); hk.querySelector('[data-zbn]').textContent = r; };
+      const upd = () => { const r = t.ks - (+inp.value || 0); hk.querySelector('[data-zb]').hidden = !(r > 0) || t.jednotka === 'kg'; hk.querySelector('[data-zbn]').textContent = r; };
       inp.oninput = upd; upd(); hk.hidden = false; return; }
     b.disabled = true;
     try {
