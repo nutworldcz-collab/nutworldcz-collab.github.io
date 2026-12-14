@@ -49,10 +49,20 @@
   .nwmi-sheet .in{background:#fff;border-radius:14px;padding:14px;max-width:440px;width:100%;color:#1a0f06;font-family:'Source Sans 3',Arial,sans-serif}`;
   function css() { if (!document.getElementById('nwmi-css')) { const s = document.createElement('style'); s.id = 'nwmi-css'; s.textContent = STYLE; document.head.appendChild(s); } }
 
-  const SM = () => window.NW_SMESI || [];
+  // all mixes incl. firm ones (Alza, Vilgain, REKSEL… — /api/sklad/smesi), fallback smesi-data.js
+  let LIST = null;
+  const SM = () => LIST || window.NW_SMESI || [];
+  // picker split into groups (Jan 2026-12-14): Klasické směsi, then each firm, new firms appear by themselves
+  const sk = s => s.skupina || 'Klasické směsi';
+  function opts() {
+    const G = {}; SM().forEach(s => (G[sk(s)] = G[sk(s)] || []).push(s));
+    const ord = Object.keys(G).sort((a, b) => (a === 'Klasické směsi' ? -1 : b === 'Klasické směsi' ? 1 : a === 'Ostatní firemní' ? 1 : b === 'Ostatní firemní' ? -1 : a.localeCompare(b, 'cs')));
+    return ord.map(g => `<optgroup label="${esc(g === 'Klasické směsi' ? '🥜 Klasické směsi' : '🏢 ' + g)}">${G[g].map(s => `<option value="${esc(s.kod)}">${esc(s.nazev)}${/^\d/.test(s.kod) ? ' · ' + esc(s.kod) : ''}</option>`).join('')}</optgroup>`).join('');
+  }
   const smes = kod => SM().find(s => String(s.kod) === String(kod));
   // recipe of a mix: from the task (server, nested mixes expanded) or smesi-data.js
-  const recept = (kod, kg, t) => (t && t.recept && t.recept.length) ? t.recept
+  // task recipe (server vuk_recept) gives podil in %, smesi list too -> share 0–1 here
+  const recept = (kod, kg, t) => (t && t.recept && t.recept.length) ? t.recept.map(x => ({ ...x, kod: String(x.kod), podil: x.podil / 100, kg: Math.round(x.podil / 100 * kg * 100) / 100 }))
     : ((smes(kod) || {}).slozeni || []).map(x => ({ kod: String(x.kod), nazev: x.nazev, podil: x.podil / 100, kg: Math.round(x.podil / 100 * kg * 100) / 100 }));
 
   let root, UK = [], W = null;   // W = the mixing in progress {kod, nazev, kg, t, rec, pytle: {kod: [sack]}}
@@ -81,7 +91,7 @@
   function zadatForm() {
     const ov = document.createElement('div'); ov.className = 'nwmi-sheet';
     ov.innerHTML = `<div class="in nwmi" style="margin:0"><h3>➕ Úkol na míchání</h3>
-      <label class="l">Směs (naše receptura)</label><select data-z="kod" style="width:100%"><option value="">— vyber směs —</option>${SM().map(s => `<option value="${esc(s.kod)}">${esc(s.kod)} ${esc(s.nazev)}</option>`).join('')}</select>
+      <label class="l">Směs (naše receptura)</label><select data-z="kod" style="width:100%"><option value="">— vyber směs —</option>${opts()}</select>
       <div class="r"><div><label class="l">Kolik kg</label><input data-z="kg" type="number" step="0.5" min="0.5" inputmode="decimal" style="width:110px"></div>
       <div style="flex:1"><label class="l">Kdo</label><select data-z="kdo" style="width:100%"><option value="">🙋 Volný — vezme si ho, kdo je píchnutý</option>${NWUkoly.lide().map(p => `<option>${esc(p)}</option>`).join('')}</select></div></div>
       <div data-z="rec" class="m"></div><div class="msg err" data-z="err" hidden></div>
@@ -97,7 +107,7 @@
       if (!kod || !(kg > 0)) { err.hidden = false; err.textContent = 'Vyber směs a zadej kg.'; return; }
       try {
         await NWUkoly.vytvor({ zdroj: 'polotovar', dilna: 'balirna', ukon: 'Míchání', ks: Math.ceil(kg), ref: 'polotovar:michani:' + kod, kod,
-          produkt: `${kod} ${s ? s.nazev : ''}`.trim(), gram: '', text: `Namíchat ${fmt(kg, 1)} kg ${kod} ${s ? s.nazev : ''} (počet = kg)`, volny: !kdo, osoba: kdo });
+          produkt: `${kod} ${s ? s.nazev : ''}`.trim(), gram: '', text: `Namíchat ${fmt(kg, 1)} kg ${s ? (s.skupina && s.skupina !== 'Klasické směsi' ? s.skupina + ' · ' : '') + s.nazev : kod} (počet = kg)`, volny: !kdo, osoba: kdo });
         ov.remove(); ukNacti();
       } catch (e) { err.hidden = false; err.textContent = e.message; }
     };
@@ -244,7 +254,7 @@
   function render(el) {
     css(); root = el; el.classList.add('nwmi');
     el.innerHTML = `<h3>📋 Úkoly míchání</h3><div class="r"><button class="b lite" data-mi="zadat" hidden>➕ Zadat úkol</button>
-      <select data-mi="sm" style="max-width:260px"><option value="">🥣 Míchat bez úkolu — vyber směs</option>${SM().map(s => `<option value="${esc(s.kod)}">${esc(s.kod)} ${esc(s.nazev)}</option>`).join('')}</select></div>
+      <select data-mi="sm" style="max-width:260px"><option value="">🥣 Míchat bez úkolu — vyber směs</option>${opts()}</select></div>
       <div data-mi="uk"><p class="m">Načítám…</p></div><div data-mi="prace"></div>
       <details data-mi="ad"><summary><h3 style="display:inline">📜 Archiv míchání — šarže a DMT</h3></summary><div data-mi="arch"></div></details>`;
     $('zadat').onclick = zadatForm;
@@ -265,6 +275,7 @@
       if (e.target.dataset.a === 'kg' && W) $('zt').innerHTML = ztrata(W.kg, +String(e.target.value).replace(',', '.') || 0); } });
     el.addEventListener('keydown', e => { if (e.target.dataset.a === 'ctecka' && e.key === 'Enter') { e.preventDefault(); pipni(e.target.value); e.target.value = ''; } });
     ukNacti();
+    get('smesi').then(L => { if (Array.isArray(L) && L.length) { LIST = L; const x = $('sm'); if (x) x.innerHTML = '<option value="">🥣 Míchat bez úkolu — vyber směs</option>' + opts(); } }).catch(() => {});
     const q = new URLSearchParams(location.search);
     if (q.get('michat')) start(q.get('michat'), +q.get('kg') || 0, null);
   }
