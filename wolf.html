@@ -677,6 +677,12 @@ async function loadPublic() {
       `tržby e-shop ${kc((f.eshop_cz || 0) + (f.eshop_sk || 0))} bez DPH · firmy zaplatily ${kc(f.b2b)} · přišlo celkem ${kc(f.prislo)} · odešlo ${kc(f.odeslo)}`
       + (f.mzdy_ucetni == null ? ' · mzdy z výpisu (účetní chybí)' : '')
       + (kl === 'minule' && fi.pohledavky && fi.pohledavky.po_splatnosti ? ` · 🧾 dluží nám po splatnosti ${kc(fi.pohledavky.po_splatnosti.kc)}` : '') + (f.nezarazeno ? ` · ❓ ${f.nezarazeno} nezařazených` : ''), `finance.html?mesic=${f.mesic}`]); }
+  // 📧 Leadhub e-mailing (leadhub_prehled.py via wolf_data, 2026-12-14): 30 days, last + next campaign → /soukrome/leadhub/
+  const eml = W.emailing || {};
+  if (eml.kampani30 !== undefined) { const p = eml.posledni, d = eml.dalsi, dd = x => x ? `${+x.slice(8, 10)}. ${+x.slice(5, 7)}.` : '';
+    k.push(['📧 E-mailing (30 dní)', kc(eml.trzby30), `${eml.kampani30} kampaní · ${eml.objednavky30} obj.`
+      + (p ? ` · poslední „${p.nazev}“ ${dd(p.datum)}: otevřelo ${String(p.otevreni).replace('.', ',')} %, ${kc(p.trzby)}` : '')
+      + (d ? ` · další ${dd(d.datum)} „${d.nazev}“` : ''), eml.odkaz || '/soukrome/leadhub/']); }
   $('kpis').innerHTML = k.map(([l,v,s,h]) => h
     ? `<a class="kpi" href="${esc(h)}" style="text-decoration:none;color:inherit;display:block"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></a>`
     : `<div class="kpi"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('');
