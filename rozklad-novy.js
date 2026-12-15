@@ -3,7 +3,7 @@
 // collapsible blocks (name without weight, summary „kam“), oldest first, done blocks down, „✓ Celé“, raw material on the
 // balírna in the header (→ dofas), „Co dělám“ filter + workplace tiles remembered per person, 2 columns on a PC.
 // Rows are the normal rows of the page (makeProductRow) → ticking, lots, hand-overs, labels, dofas work as before.
-// Old view untouched: the „🆕 Nový pohled“ button switches (remembered per person on this device).
+// The only view since 2026-12-15 (old view and its toggle removed).
 (function () {
   if (!document.getElementById('view-druh')) return;
   const me = () => { try { return localStorage.getItem('nw_me') || ''; } catch (e) { return ''; } };
@@ -11,8 +11,8 @@
   const put = (k, v) => { try { localStorage.setItem('nw_nv_' + k + '|' + me(), JSON.stringify(v)); } catch (e) {} };
   const rep = () => { try { return REPORT; } catch (e) { return null; } };   // `let REPORT` of the page (not on window)
   const at = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-  const NV = window.NV = {on: get('on', true),   // default for everyone (Jan 2026-12-15 „co nejpřehlednější“); ✓ switches back
-                          p: [], g: [], misto: get('misto', 'vse'), open: new Set(get('open', [])),
+  const NV = window.NV = {on: true,   // the only view (Jan 2026-12-15: „starý pohled úplně zrušit“)
+                          p: [], g: [], misto: (m => m === 'dar' ? 'vse' : m)(get('misto', 'vse')), open: new Set(get('open', [])),
                           dilna: null, dofas: {}};
 
   // ── styles (only inside the new view)
@@ -83,14 +83,6 @@
 @media(max-width:700px){.nv-mista{grid-template-columns:1fr 1fr}.nv-blok .prod-code{display:none}.nv-blok .product-row{flex-wrap:wrap}}`;
   document.head.appendChild(css);
 
-  // ── toggle button next to Druh / Výroba
-  const btn = document.createElement('button');
-  btn.className = 'view-btn'; btn.id = 'view-novy'; btn.type = 'button';
-  btn.title = 'Nový přehlednější pohled (stejné sdružování výrobků). Znovu klik = zpět na původní.';
-  document.getElementById('view-vyroba').after(btn);
-  const label = () => { btn.textContent = NV.on ? '🆕 Nový pohled ✓' : '🆕 Nový pohled'; btn.classList.toggle('active', NV.on); };
-  label();
-  btn.onclick = () => { NV.on = !NV.on; put('on', NV.on); label(); const v = activeView === 'vyroba' ? 'vyroba' : 'druh'; bar(); setView(v, document.getElementById('view-' + v)); };
 
   // ── helpers
   const gramy = it => { const m = String(it.name || '').match(/(\d+(?:[.,]\d+)?)\s*(kg|g)\b/i); if (!m) return 0;
@@ -321,7 +313,7 @@
     let doy = 0, sac = 0, dar = 0;
     tab.querySelectorAll('.nv-blok .product-row[data-code]:not(.done)').forEach(r => { const q = +r.dataset.qty || 0; if (r.querySelector('.gift-badge')) sac += q; else doy += q; });
     tab.querySelectorAll('details.nh-fold .product-row[data-code]:not(.done)').forEach(r => { dar += +r.dataset.qty || 0; });
-    const T = {vse: doy + sac + dar, doy, sac, dar};
+    const T = {vse: doy + sac, doy, sac};
     el.querySelectorAll('[data-m]').forEach(b => { b.classList.toggle('on', b.dataset.m === NV.misto); b.querySelector('i').textContent = (T[b.dataset.m] || 0).toLocaleString('cs-CZ'); });
   }
   const VK = () => activeView === 'vyroba' ? '_v' : '';                       // „Co dělám“ separately for Druh and Výroba
@@ -347,8 +339,7 @@
     el.innerHTML = `<div class="nv-mista" id="nv-mista">
         <button type="button" class="nv-misto" data-m="vse"><b>📋 Vše</b><span><i></i> ks zbývá</span></button>
         <button type="button" class="nv-misto" data-m="doy"><b>⚖️ Navážit a balit</b><span><i></i> ks · doypacky</span></button>
-        <button type="button" class="nv-misto" data-m="sac"><b>🛍️ Sáčky do dárků</b><span><i></i> ks · celofány</span></button>
-        <button type="button" class="nv-misto" data-m="dar"><b>🎁 Kombinované dárky</b><span><i></i> ks · složky</span></button></div>
+        <button type="button" class="nv-misto" data-m="sac"><b>🛍️ Sáčky do dárků</b><span><i></i> ks · do dárkovny</span></button></div>
       <div class="nv-co"><span class="l">Co dělám:</span><button type="button" class="nv-f${NV.p.length ? '' : ' on'}" data-vse="1">Vše</button>
         ${P.map(p => `<button type="button" class="nv-f${NV.p.includes(p.parent) ? ' on' : ''}" data-p="${at(p.parent)}">${p.emoji} ${at(p.parent)}</button>`).join('')}
         ${gr.length ? '<span class="l" style="margin-left:6px">↳ jen:</span>' + gr.map(([pp, g, e]) => `<button type="button" class="nv-f g${NV.g.includes(pp + '|' + g) ? ' on' : ''}" data-g="${at(pp + '|' + g)}">${e || ''} ${at(g)}</button>`).join('') : ''}

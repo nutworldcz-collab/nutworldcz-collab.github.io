@@ -446,7 +446,6 @@ body.nh-trzby .nh-trz { display: flex !important; }
   <div class="shop-summary" id="cs-summary"></div>
   <div class="nh-starsi" id="cs-starsi" hidden></div>
   <div id="cs-sections"></div>
-  <details class="nh-fold"><summary><span>🎁 Kombinované dárky — složky k přípravě</span><b data-nh-cnt="cs-darky-kombinovane"></b></summary><div id="cs-darky-kombinovane"></div></details>
   <details class="nh-fold"><summary><span>📦 Velké objednávky</span><b data-nh-cnt="cs-velke-objednavky"></b></summary><div id="cs-velke-objednavky"></div></details>
   <div class="totals-bar" id="cs-total"></div>
 </div>
@@ -456,7 +455,6 @@ body.nh-trzby .nh-trz { display: flex !important; }
   <div id="cz-badge" style="padding:6px max(20px,env(safe-area-inset-left,0px));background:var(--bg);border-bottom:1px solid var(--border);font-size:11px;color:var(--fg3);display:none;align-items:center;gap:6px"></div>
   <div class="nh-starsi" id="cz-starsi" hidden></div>
   <div id="cz-sections"></div>
-  <details class="nh-fold"><summary><span>🎁 Kombinované dárky — složky k přípravě</span><b data-nh-cnt="cz-darky-kombinovane"></b></summary><div id="cz-darky-kombinovane"></div></details>
   <details class="nh-fold"><summary><span>📦 Velké objednávky</span><b data-nh-cnt="cz-velke-objednavky"></b></summary><div id="cz-velke-objednavky"></div></details>
   <div class="totals-bar" id="cz-total"></div>
 </div>
@@ -467,7 +465,6 @@ body.nh-trzby .nh-trz { display: flex !important; }
   <div id="sk-badge" style="padding:6px max(20px,env(safe-area-inset-left,0px));background:var(--bg);border-bottom:1px solid var(--border);font-size:11px;color:var(--fg3);display:none;align-items:center;gap:6px"></div>
   <div class="nh-starsi" id="sk-starsi" hidden></div>
   <div id="sk-sections"></div>
-  <details class="nh-fold"><summary><span>🎁 Kombinované dárky — složky k přípravě</span><b data-nh-cnt="sk-darky-kombinovane"></b></summary><div id="sk-darky-kombinovane"></div></details>
   <details class="nh-fold"><summary><span>📦 Velké objednávky</span><b data-nh-cnt="sk-velke-objednavky"></b></summary><div id="sk-velke-objednavky"></div></details>
   <div class="totals-bar" id="sk-total"></div>
 </div>
@@ -876,7 +873,7 @@ function renderCurrentView(shopKey) {
   if (dk) { if (shopKey === 'cz') renderDarkovna(); return; }
   VU_SHOP = shopKey;
   renderVelkeObjednavky(shopKey);
-  renderDarkyKombinovane(shopKey);
+  // Kombinované dárky section removed (Jan 2026-12-15): bags are in the breakdown, assembly is 🎁 Dárkovna
   if (activeView === 'druh') renderSections(shopKey);
   else renderProcessView(shopKey);
   skladBadges(shopKey);
