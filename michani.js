@@ -101,6 +101,9 @@
     $('zadat').hidden = !NWUkoly.muzeZadat();
   }
   function zadatForm(pre = {}) {
+    try { zadatForm_(pre && pre.kod ? pre : {}); } catch (e) { alert('Úkol nejde zadat: ' + e.message); }
+  }
+  function zadatForm_(pre) {
     const ov = document.createElement('div'); ov.className = 'nwmi-sheet';
     ov.innerHTML = `<div class="in nwmi" style="margin:0"><h3>➕ Úkol na míchání</h3>
       <label class="l">Směs (naše receptura)</label><select data-z="kod" style="width:100%"><option value="">— vyber směs —</option>${opts()}</select>
@@ -141,10 +144,19 @@
     if (!L.some(x => x.jednotka === p.jednotka)) L.push(p);
     return '';
   }
+  // mixing without a task: planned kg → recipe kg per raw material, the how-to and the real-weight default
+  function setPlan() {
+    const i = root.querySelector('[data-a="plan"]'); if (!W || !i) return;
+    W.kg = +String(i.value).replace(',', '.') || 0;
+    W.rec = recept(W.kod, W.kg, W.t);
+    praceDraw();
+  }
   function praceDraw() {
     if (!W) { $('prace').innerHTML = ''; return; }
     $('prace').innerHTML = `<div class="u" style="background:#fff8e6;border-color:#f3d899">
-      <b style="font-size:16px">🥣 ${esc(W.kod)} ${esc(W.nazev)}</b> <span class="m">${W.t ? 'podle úkolu' : 'bez úkolu'} · plán ${fmt(W.kg, 1)} kg</span>
+      <b style="font-size:16px">🥣 ${esc(W.kod)} ${esc(W.nazev)}</b> <span class="m">${W.t ? 'podle úkolu · plán ' + fmt(W.kg, 1) + ' kg' : 'bez úkolu'}</span>
+      ${W.t ? '' : `<div class="r"><div><label class="l">Kolik chci namíchat (kg)</label><input data-a="plan" type="number" step="0.5" min="0.5" inputmode="decimal" value="${W.kg || ''}" placeholder="např. 20" style="width:130px"></div>
+        <button class="b lite" data-a="prepocet">🧮 Přepočítat</button>${window.NWUkoly && NWUkoly.muzeZadat() ? '<button class="b lite" data-a="ukol">➕ Zadat jako úkol</button>' : ''}</div>`}
       <details open style="margin:6px 0"><summary class="m">📖 Návod na 1 kg a na 20 kg (1 kbelík)</summary>${navod(W.rec, W.kg)}</details>
       <div class="r"><button class="b lite" data-a="qr">📷 Pípnout QR pytle</button><label class="b lite" style="cursor:pointer">📸 Fotka etikety<input type="file" accept="image/*" capture="environment" data-a="foto" hidden></label>
       <input data-a="ctecka" placeholder="nebo čtečka / opiš P000123" style="width:190px"></div><div data-mi="info"></div>
@@ -155,8 +167,8 @@
           : '<span class="m">Nevybráno → vezme se nejstarší DMT ze skladu (FEFO).</span>'}</div><div data-vyb="${esc(r.kod)}"></div></div>`; }).join('')}
       <div class="r" style="margin-top:10px"><div><label class="l">Skutečná váha směsi (kg)</label><input data-a="kg" type="number" step="0.1" min="0.1" inputmode="decimal" value="${W.kg || ''}" style="width:130px;font-size:19px;font-weight:700"></div>
       <div><label class="l">Do kbelíku</label><input data-a="bedna" placeholder="nový / pípni B…" style="width:150px"></div>
-      <button class="b lite" data-a="nahled">Náhled</button><button class="b ok" data-a="ok" disabled>✅ Namícháno</button><button class="b lite" data-a="zrusit">Zrušit</button></div>
-      <div data-mi="zt" style="margin:2px 0"></div><p class="m">Zvaž hotovou směs — suroviny se odepíšou podle skutečné váhy, nejdřív z vybraných pytlů.</p><div data-mi="out"></div></div>`;
+      <button class="b lite" data-a="nahled">Náhled</button><button class="b ok" data-a="ok"${W.kg ? '' : ' disabled'}>✅ Namícháno</button><button class="b lite" data-a="zrusit">Zrušit</button></div>
+      <div data-mi="zt" style="margin:2px 0"></div><p class="m">Zvaž hotovou směs, zapiš skutečnou váhu a dej ✅ Namícháno — suroviny se odepíšou podle ní, nejdřív z vybraných pytlů. Náhled jen ukáže, co se odepíše.</p><div data-mi="out"></div></div>`;
   }
   const body = ul => ({ kod: W.kod, kg: +String(root.querySelector('[data-a="kg"]').value).replace(',', '.') || 0,
     bedna: root.querySelector('[data-a="bedna"]').value.trim(), jednotky: Object.values(W.pytle).flat().map(p => p.jednotka), plan: W.kg || 0, ulozit: ul });
@@ -339,12 +351,16 @@
       if (a.dataset.a === 'qr') kamera();
       if (a.dataset.a === 'zrusit') { W = null; praceDraw(); }
       if (a.dataset.a === 'ok') hotovo();
+      if (a.dataset.a === 'prepocet') setPlan();
+      if (a.dataset.a === 'ukol') zadatForm({ kod: W.kod, kg: W.kg || '' });
       if (a.dataset.a === 'nahled') (async () => { try { $('out').innerHTML = radky(await post('polotovary/namichat', body(false))); root.querySelector('[data-a="ok"]').disabled = false; } catch (er) { msg('out', 'err', esc(er.message)); } })();
     });
     el.addEventListener('change', e => { if (e.target.dataset.a === 'foto' && e.target.files[0]) { const f = e.target.files[0]; e.target.value = ''; foto(f); } });
-    el.addEventListener('input', e => { if (['kg', 'bedna'].includes(e.target.dataset.a)) { const o = root.querySelector('[data-a="ok"]'); if (o) o.disabled = true;
+    el.addEventListener('input', e => { if (['kg', 'bedna'].includes(e.target.dataset.a)) { const o = root.querySelector('[data-a="ok"]');
+      if (o) o.disabled = !((+String(root.querySelector('[data-a="kg"]').value).replace(',', '.') || 0) > 0);
       if (e.target.dataset.a === 'kg' && W) $('zt').innerHTML = ztrata(W.kg, +String(e.target.value).replace(',', '.') || 0); } });
-    el.addEventListener('keydown', e => { if (e.target.dataset.a === 'ctecka' && e.key === 'Enter') { e.preventDefault(); pipni(e.target.value); e.target.value = ''; } });
+    el.addEventListener('change', e => { if (e.target.dataset.a === 'plan') setPlan(); });
+    el.addEventListener('keydown', e => { if (e.target.dataset.a === 'plan' && e.key === 'Enter') { e.preventDefault(); setPlan(); } if (e.target.dataset.a === 'ctecka' && e.key === 'Enter') { e.preventDefault(); pipni(e.target.value); e.target.value = ''; } });
     ukNacti();
     const q = new URLSearchParams(location.search);
     get('smesi').then(L => { if (Array.isArray(L) && L.length) { LIST = L; const x = $('sm'); if (x) x.innerHTML = '<option value="">🥣 Míchat bez úkolu — vyber směs</option>' + opts();

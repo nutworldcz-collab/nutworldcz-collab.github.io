@@ -204,7 +204,7 @@
         <div class="r" data-f="typy" style="margin:6px 0 4px">${Object.entries(TYPY).map(([k, v]) => `<button type="button" class="b ${k === typ ? 'ok' : 'lite'}" data-t="${k}">${v[0]}</button>`).join('')}</div>
         <div class="r" data-f="pole" style="align-items:flex-end"></div>
         <label class="l" style="margin-top:8px">Co udělat (text úkolu)</label><textarea data-f="text" rows="2" style="width:100%;box-sizing:border-box"></textarea>
-        <div class="r" style="align-items:flex-end"><div style="flex:1"><label class="l">Kdo</label><select data-f="kdo" style="width:100%"><option value="">🙋 Volný — vezme si ho, kdo je píchnutý</option>${NWUkoly.lide().map(p => `<option>${esc(p.jmeno)}</option>`).join('')}</select></div></div>
+        <div class="r" style="align-items:flex-end"><div style="flex:1"><label class="l">Kdo</label><select data-f="kdo" style="width:100%"><option value="">🙋 Volný — vezme si ho, kdo je píchnutý</option>${NWUkoly.lideDilna(TYPY[typ][1]).map(p => `<option>${esc(p.jmeno)}</option>`).join('')}</select></div></div>
         <div data-f="potreba" style="margin-top:8px"></div>
         <div class="msg err" data-f="err" hidden></div>
         <div class="r" style="justify-content:flex-end;margin-top:10px"><button type="button" class="b lite" data-f="zpet">Zpět</button><button type="button" class="b ok" data-f="ok">Zadat úkol</button></div></div>`;

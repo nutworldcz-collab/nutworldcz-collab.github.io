@@ -139,7 +139,7 @@
   const predat = t => S.data.muze_zadat && ['zadano', 'bezi', 'pauza'].includes(t.stav) && !t.moje
     ? ` <button type="button" class="vu-btn" data-vu-act="predat" data-id="${t.id}">↪ Předat</button>` : '';
   function predatDlg(t) {
-    const lide = (S.data.lide || []).filter(p => p.jmeno !== t.osoba).map(p => `<option>${esc(p.jmeno)}</option>`).join('');
+    const lide = lideDilna(t.dilna || 'balirna').filter(p => p.jmeno !== t.osoba).map(p => `<option>${esc(p.jmeno)}</option>`).join('');
     const ov = overlay(`<h3>${t.osoba ? '↪ Předat úkol' : '👤 Přidělit volný úkol'}</h3><div class="sub">${esc(t.ukon)} · ${esc(t.produkt || t.text)} · ${t.ks} ks${t.osoba ? ' · teď ' + esc(t.osoba) : ''}${t.minuty ? ' · ' + fmtMin(t.minuty) + ' h' : ''}</div>
       ${t.minuty ? `<label>Kolik kusů už ${esc(t.osoba.split(' ')[0])} udělal(a)?</label><input type="number" min="0" max="${t.ks}" inputmode="numeric" data-f="ks" value="0">
       <div class="sub" style="margin-top:4px">Jeho čas zůstane jemu, nový člověk dostane zbytek.</div>` : ''}
@@ -149,7 +149,7 @@
     const f = k => ov.querySelector(`[data-f="${k}"]`), err = ov.querySelector('.err');
     ov.querySelector('[data-x]').onclick = () => ov.remove();
     ov.querySelector('[data-qr]').onclick = async () => { const kod = await scan(); if (!kod) return;
-      try { const j = await api('/api/nastenky/qr/kdo?k=' + encodeURIComponent(kod)); if (!j.ucet) throw new Error(j.jmeno + ' nemá účet v aplikaci'); f('osoba').value = j.ucet; }
+      try { const j = await api('/api/nastenky/qr/kdo?k=' + encodeURIComponent(kod)); if (!j.ucet) throw new Error(j.jmeno + ' nemá účet v aplikaci'); f('osoba').value = j.ucet; if (f('osoba').value !== j.ucet) throw new Error(j.ucet + ' tuhle práci nedělá — sklad a doprava jen Ostatní práce.'); }
       catch (e) { err.hidden = false; err.textContent = e.message; } };
     ov.querySelector('.ok').onclick = async () => {
       if (!f('osoba').value) { err.hidden = false; err.textContent = 'Vyber, komu to předáš.'; return; }
@@ -189,7 +189,8 @@
   // o = {zdroj, ref, karta, firma, produkt, kod, obal, gram, ks, dilna, ukon}
   function assign(o) {
     const text0 = o.text || `Udělej ${o.ks} ks ${o.produkt}${o.gram ? ' ' + o.gram : ''}${o.obal ? ' · ' + o.obal : ''}`;
-    const lide = (S.data.lide || []).map(p => `<option>${esc(p.jmeno)}</option>`).join('');
+    const lideOpt = d => lideDilna(d).map(p => `<option>${esc(p.jmeno)}</option>`).join('');
+    const lide = lideOpt(o.dilna || 'balirna');
     const ov = overlay(`<h3>👤 Zadat úkol</h3><div class="sub">${esc(o.firma || '')}</div>
       <label>Co udělat</label><textarea rows="2" data-f="text">${esc(text0)}</textarea>
       <div class="row"><div><label>Úkon</label><select data-f="ukon">${ukonOptions(o.dilna || 'balirna', o.ukon || (o.dilna === 'darkovna' ? 'Kompletace' : 'Balení'))}</select></div>
@@ -201,6 +202,10 @@
       <div class="akce"><button class="zp" type="button">Zpět</button><button class="ok" type="button">Zadat</button></div>`);
     const f = k => ov.querySelector(`[data-f="${k}"]`);
     ov.querySelector('.zp:not([data-qr])').onclick = () => ov.remove();
+    f('ukon').addEventListener('change', () => {              // other workshop chosen -> other people
+      const os = f('osoba'), was = os.value, d = String(f('ukon').value).split('|')[0];
+      os.innerHTML = `<option value="">— vyber —</option><option value="__volny">🙋 Volný — vezme si ho, kdo je píchnutý</option>${lideOpt(d)}`;
+      if ([...os.options].some(x => x.value === was)) os.value = was; });
     try { const p = JSON.parse(sessionStorage.getItem('nw_vu_osoba') || 'null');   // card scanned in the app a moment ago
       if (p && Date.now() - p.t < 30 * 60e3) f('osoba').value = p.j; } catch (e) { }
     ov.querySelector('[data-qr]').onclick = async () => {      // 🪪 the worker's card instead of the list (Jan 2026-11-28)
@@ -209,7 +214,7 @@
       try {
         const j = await api('/api/nastenky/qr/kdo?k=' + encodeURIComponent(kod));
         if (!j.ucet) throw new Error(`${j.jmeno} zatím nemá účet v aplikaci — řekni Honzovi, ať ho založí.`);
-        f('osoba').value = j.ucet;
+        f('osoba').value = j.ucet; if (f('osoba').value !== j.ucet) throw new Error(j.ucet + ' tuhle práci nedělá — sklad a doprava jen Ostatní práce.');
         const roz = j.ukoly.filter(t => OPEN(t.stav));
         info.hidden = false;
         info.innerHTML = `✅ <b>${esc(j.ucet)}</b>` + (roz.length ? ` · rozdělané: ${roz.map(t => `${esc(t.ukon)} ${t.ks} ks ${esc(t.produkt)} (${t.stav === 'bezi' ? '▶ běží' : t.stav === 'pauza' ? '⏸' : '⏳'})`).join(', ')}` : ' · teď nemá žádný úkol');
@@ -488,6 +493,10 @@
   const zadat = o => on() && S.data.muze_zadat ? assign(o) : alert('Úkoly zadává Honza nebo vedoucí.');
   const muzeZadat = () => on() && !!S.data.muze_zadat;
   const lide = () => (S.data && S.data.lide) || [];
+  // Jan 2026-12-15: mixing + packing (balírna, dárkovna) only leads of both workshops, workers and temp workers;
+  // warehouse / transport only for „ostatní“ work (dofas, write-offs, stocking…)
+  const PROD_ROLE = ['vyroba', 'darkovna', 'brigadnik', 'balirna_vedouci', 'darkovna_vedouci'];
+  const lideDilna = d => lide().filter(p => !p.role || d === 'ostatni' || PROD_ROLE.includes(p.role));
   const vytvor = async o => { const j = await api(API, o); await refresh(); return j; };
-  window.NWUkoly = { load, on, byRef, refDone, html, meta, refresh, fmtMin, num, scan, beru, zadat, muzeZadat, sledovat, chips, OPEN, lide, vytvor, esc };
+  window.NWUkoly = { load, on, byRef, refDone, html, meta, refresh, fmtMin, num, scan, beru, zadat, muzeZadat, sledovat, chips, OPEN, lide, lideDilna, vytvor, esc };
 })();
