@@ -11,7 +11,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet"/>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{--bd:#5c381f;--br:#83502e;--kraft:#f1e6da;--acc:#da1668;--amb:#f7ab31;--leaf:#6fa044;
+:root{--bd:#5c381f;--br:#83502e;--kraft:#f1e6da;--acc:#f7ab31;--amb:#f7ab31;--leaf:#6fa044;
   --muted:#8a6a50;--bg:#e8ddd4;--card:#fff;--border:#d4c0a8;--fg:#2a1a0e}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#1a1108;--card:#2a1e12;--border:#4a3420;--fg:#e8d5be;--muted:#a08060;--kraft:#3a2a1a;color-scheme:dark}}
 :root[data-theme=dark]{--bg:#1a1108;--card:#2a1e12;--border:#4a3420;--fg:#e8d5be;--muted:#a08060;--kraft:#3a2a1a;color-scheme:dark}
@@ -32,10 +32,10 @@ body{font-family:'Source Sans 3',Arial,sans-serif;background:var(--bg);color:var
 .list{display:flex;flex-direction:column;gap:6px}
 .it{background:var(--card);border:1.5px solid var(--border);border-radius:12px;padding:10px 12px;cursor:pointer;display:flex;gap:10px;align-items:center}
 .it:hover{border-color:var(--br)}
-.it.sel{border-color:var(--acc);box-shadow:0 0 0 2px rgba(218,22,104,.18)}
+.it.sel{border-color:var(--acc);box-shadow:0 0 0 2px rgba(247,171,49,.35)}
 .it.off{opacity:.6}
 .badge{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;white-space:nowrap}
-.b-produkt{background:#e7f0dc;color:#2d5a1b}.b-darek{background:#fdf0d8;color:#7a5200}.b-archiv{background:#efe4f5;color:#5a2d6b}
+.b-produkt{background:#e7f0dc;color:#2d5a1b}.b-darek{background:#fdf0d8;color:#7a5200}.b-archiv{background:#efe4f5;color:#5a2d6b}.b-eshop{background:#eee8e0;color:#5c381f}
 .it .kod{font-family:'Exo 2',sans-serif;font-weight:700;color:var(--br);min-width:70px}
 .it .nm{flex:1;line-height:1.25}
 .it small{display:block;color:var(--muted);font-size:12px}
@@ -58,10 +58,10 @@ details{margin-top:12px}
 summary{cursor:pointer;font-size:13px;color:var(--muted)}
 .go{display:flex;gap:8px;margin-top:16px}
 .btn{flex:1;border:none;border-radius:12px;padding:13px;font:inherit;font-size:16px;font-weight:700;cursor:pointer}
-.btn.p{background:var(--acc);color:#fff}.btn.s{background:var(--kraft);color:var(--bd);flex:0 0 auto;padding:13px 16px}
+.btn.p{background:var(--acc);color:#3d2412}.btn.s{background:var(--kraft);color:var(--bd);flex:0 0 auto;padding:13px 16px}
 .btn:disabled{opacity:.5;cursor:wait}
 .msg{margin-top:12px;font-size:14px;border-radius:10px;padding:10px 12px;display:none}
-.msg.ok{display:block;background:#e7f0dc;color:#2d5a1b}.msg.err{display:block;background:#fff5f7;color:#a0124f;border:1.5px solid var(--acc)}
+.msg.ok{display:block;background:#e7f0dc;color:#2d5a1b}.msg.err{display:block;background:#fff2cd;color:#7a3e00;border:1.5px solid var(--acc)}
 .hd{display:flex;gap:12px;align-items:flex-start;margin-bottom:4px}
 .hd img{width:92px;height:92px;object-fit:cover;border-radius:12px;border:1.5px solid var(--border);background:var(--kraft);cursor:zoom-in;flex:0 0 auto}
 .hd .ph{width:92px;height:92px;border-radius:12px;background:var(--kraft);display:flex;align-items:center;justify-content:center;font-size:30px;flex:0 0 auto}
@@ -97,6 +97,7 @@ summary{cursor:pointer;font-size:13px;color:var(--muted)}
       <button class="chip" data-t="produkt">🥜 Produkty</button>
       <button class="chip" data-t="darek">🎁 Dárky</button>
       <button class="chip" data-t="archiv">📁 Zakázky a archiv</button>
+      <button class="chip" data-t="eshop">🛒 Ostatní z e-shopu</button>
     </div>
     <div class="meta" id="meta">Načítám…</div>
     <div class="list" id="list"></div>
@@ -121,8 +122,9 @@ async function load() {
     if (!r.ok) throw new Error(j.chyba || 'HTTP ' + r.status);
     D = j;
     ALL = [
-      ...j.produkty.map(x => ({...x, typ: 'produkt', hay: norm(x.kod + ' ' + x.nazev + ' ' + x.nazev_sk)})),
-      ...j.darky.map(x => ({...x, typ: 'darek', hay: norm(x.kod + ' ' + x.nazev + ' ' + x.nazev_sk + ' ' + x.obal)})),
+      ...j.produkty.map(x => ({...x, typ: 'produkt', hay: norm([x.kod, x.nazev, x.nazev_sk, x.eshop, ...(x.varianty || [])].join(' '))})),
+      ...j.darky.map(x => ({...x, typ: 'darek', hay: norm([x.kod, x.nazev, x.nazev_sk, x.obal, x.eshop, ...(x.varianty || [])].join(' '))})),
+      ...(j.ostatni || []).map(x => ({...x, typ: 'eshop', hay: norm([x.kod, x.nazev, ...(x.varianty || [])].join(' '))})),
       ...j.archiv.map((x, i) => ({...x, kod: (x.kody || []).join(', '), typ: 'archiv', id: 'a' + i, hay: norm(x.nazev + ' ' + (x.kody || []).join(' '))})),
     ];
     const p = new URLSearchParams(location.search);
@@ -136,12 +138,15 @@ function render() {
   const q = norm($('q').value.trim());
   const w = q.split(/\s+/).filter(Boolean);
   let res = ALL.filter(x => (!typ || x.typ === typ) && w.every(t => x.hay.includes(t)));
-  if (q) res.sort((a, b) => (b.kod === q) - (a.kod === q) || (b.kod.startsWith(q)) - (a.kod.startsWith(q)) || (!!b.aktivni) - (!!a.aktivni));
+  const hit = x => norm(x.kod) === q || (x.varianty || []).some(v => norm(v) === q || norm(v) === 'skx' + q);
+  if (q) res.sort((a, b) => hit(b) - hit(a) || (norm(b.kod).startsWith(q)) - (norm(a.kod).startsWith(q)) || (b.typ !== 'eshop') - (a.typ !== 'eshop') || (!!b.aktivni) - (!!a.aktivni));
   $('meta').textContent = `${res.length} štítků` + (res.length > 60 ? ' — zobrazuji 60, upřesni hledání' : '');
   $('list').innerHTML = res.length ? res.slice(0, 60).map((x, i) => {
-    const B = {produkt: ['b-produkt', '🥜 Produkt'], darek: ['b-darek', '🎁 Dárek'], archiv: ['b-archiv', '📁 Zakázka']}[x.typ];
-    const sub = x.typ === 'produkt' ? (x.gramy.length ? x.gramy.map(fmtG).join(' · ') : 'gramáž zadáš') + (x.sk ? '' : ' · bez SK dat')
-      : x.typ === 'darek' ? (x.obal || '') + (x.druhy ? ' · více druhů' : '')
+    const B = {produkt: ['b-produkt', '🥜 Produkt'], darek: ['b-darek', '🎁 Dárek'], archiv: ['b-archiv', '📁 Zakázka'], eshop: ['b-eshop', '🛒 E-shop']}[x.typ];
+    const es = x.eshop && norm(x.eshop) !== norm(x.nazev) ? ' · e-shop: ' + x.eshop : '';
+    const sub = x.typ === 'eshop' ? 'bez štítkových dat' + ((x.varianty || []).length > 1 ? ` · ${x.varianty.length} variant` : '')
+      : x.typ === 'produkt' ? (x.gramy.length ? x.gramy.map(fmtG).join(' · ') : 'gramáž zadáš') + (x.sk ? '' : ' · bez SK dat') + (x.zaklad ? ' · obsah = ' + x.zaklad : '') + es
+      : x.typ === 'darek' ? (x.obal || '') + (x.druhy ? ' · více druhů' : '') + es
       : `${fmtS(x.size)} mm · ${x.ts} · ${Object.keys(x.soubory).map(l => l === 'bilingual' ? 'CZ+SK' : l.toUpperCase()).join(' · ')}`;
     const off = x.typ !== 'archiv' && !x.aktivni ? ' off' : '';
     return `<div class="it${off}${cur && cur.typ === x.typ && cur.kod === x.kod && cur.id === x.id ? ' sel' : ''}" data-i="${i}">
@@ -178,10 +183,15 @@ function kresli() {
     return `<button class="tg${V.jazyky.includes(l) ? ' on' : ''}" ${ok ? '' : 'disabled'} onclick="jazyk('${l}')">${JL[l] || esc(l)}</button>`;
   }).join('');
   $('panel').innerHTML = `
-    <div class="hd">${DET && DET.foto ? `<img src="${esc(DET.foto)}" alt="" onclick="window.open(this.src)">` : `<div class="ph">${DET ? (x.typ === 'darek' ? '🎁' : x.typ === 'archiv' ? '📁' : '🥜') : '⏳'}</div>`}
+    <div class="hd">${DET && DET.foto ? `<img src="${esc(DET.foto)}" alt="" onclick="window.open(this.src)">` : `<div class="ph">${DET ? (x.typ === 'darek' ? '🎁' : x.typ === 'archiv' ? '📁' : x.typ === 'eshop' ? '🛒' : '🥜') : '⏳'}</div>`}
     <div><h2>${esc(x.nazev)}</h2>
-    <div class="sub" style="margin-bottom:0">${x.typ === 'archiv' ? '📁 ' + esc(fmtS(x.size)) + ' mm · ' + esc(x.ts) + (x.kod ? ' · kódy ' + esc(x.kod) : '') : (x.typ === 'darek' ? '🎁 Dárek ' : '🥜 Produkt ') + esc(x.kod)}</div>
+    <div class="sub" style="margin-bottom:0">${x.typ === 'archiv' ? '📁 ' + esc(fmtS(x.size)) + ' mm · ' + esc(x.ts) + (x.kod ? ' · kódy ' + esc(x.kod) : '') : (x.typ === 'darek' ? '🎁 Dárek ' : x.typ === 'eshop' ? '🛒 E-shop ' : '🥜 Produkt ') + esc(x.kod) + (x.eshop && norm(x.eshop) !== norm(x.nazev) && x.typ !== 'eshop' ? ' · na e-shopu „' + esc(x.eshop) + '“' : '') + (x.zaklad ? ' · štítek s obsahem ' + esc(x.zaklad) : '')}</div>
     ${DET && DET.eshop ? `<div class="ln">${Object.entries(DET.eshop).map(([sh, e]) => `<a href="${esc(e.url)}" target="_blank">🛒 e-shop ${sh.toUpperCase()}${e.viditelny === false ? ' (skrytý)' : ''}</a>`).join('')}</div>` : ''}</div></div>
+    ${x.typ === 'eshop' ? `<div class="co"><div class="lbl" style="margin-top:0">🏷 Štítek</div>
+      <p>Pro tenhle produkt nemáme štítková data (složení, alergeny, výživa), takže štítek odsud nevytiskneme.</p>
+      <p class="hint">Prodává se v originálním balení výrobce? Pak má štítek od něj a nic tisknout netřeba. Balíme ho sami? Pošli specifikaci na legislativu (legislativa@nutworld.cz) — doplní data a štítek tu pak bude.</p>
+      ${(x.varianty || []).length ? `<p class="hint">Kódy na e-shopu: ${x.varianty.map(esc).join(' · ')}</p>` : ''}</div>` : ''}
+    ${x.typ === 'eshop' ? '' : `
     ${x.typ === 'produkt' ? `<div class="lbl">Gramáž</div><div class="row">${x.gramy.map(g => `<button class="tg${+V.gram === g ? ' on' : ''}" onclick="nastav('gram',${g})">${fmtG(g)}</button>`).join('')}
        <input type="number" min="1" max="30000" placeholder="jiná (g)" value="${x.gramy.includes(+V.gram) ? '' : esc(V.gram)}" onchange="nastav('gram',this.value)"></div>` : ''}
     ${x.druhy ? `<div class="lbl">Druh v sáčku</div><select onchange="V.druh=this.value;nactiSarze();kresli()" style="width:100%">${x.druhy.map(d => `<option value="${esc(d.kod)}"${d.kod === V.druh ? ' selected' : ''}>${esc(d.kod)} · ${esc(d.nazev)}</option>`).join('')}</select>` : ''}
@@ -195,13 +205,13 @@ function kresli() {
     ${x.typ !== 'archiv' ? `<div class="lbl">Šarže a datum trvanlivosti</div>
       ${sarzeHtml()}
       <div class="row"><input type="date" value="${esc(V.dmt || '')}" onchange="V.dmt=this.value;RUCNE=true;kresli()" title="Minimální trvanlivost do">
-      <input type="text" placeholder="Šarže" maxlength="40" value="${esc(V.sarze || '')}" onchange="V.sarze=this.value.trim();RUCNE=true;kresli()" style="flex:1">
+      <input type="text" placeholder="Šarže" maxlength="80" value="${esc(V.sarze || '')}" onchange="V.sarze=this.value.trim();RUCNE=true;kresli()" style="flex:1">
       ${V.sarze || V.dmt ? '<button class="tg" onclick="V.sarze=V.dmt=\'\';RUCNE=true;kresli()" title="Bez šarže — dopíše se rukou">✕</button>' : ''}</div>` : ''}
     <div class="go"><button class="btn s" onclick="nahled()">👁 Náhled</button>
       <button class="btn p" id="go" onclick="${t.typ === 'pdf' ? 'stahni()' : 'tiskni()'}">${t.typ === 'pdf' ? '⬇️ Otevřít PDF' : '🖨 Vytisknout'}</button></div>
     <div class="msg" id="msg"></div>
     ${t.typ === 'arch' ? '<div class="hint">Vlož archy Avery 3669 do podavače Ricohu. Tiskne se, když je tiskový pomocník ve firmě zapnutý.</div>' : ''}
-    ${obsahHtml()}`;
+    ${obsahHtml()}`}`;
 }
 
 const alerg = t => esc(t).replace(/\b([A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽĽĹŔÄÔ]{3,}(?:[ -][A-ZÁČĎÉĚÍŇÓŘŠŤÚŮÝŽĽĹŔÄÔ]{2,})*)\b/g, '<b>$1</b>');
