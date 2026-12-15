@@ -297,7 +297,10 @@ async function loadArchives() {
   // goods-in archive is on the server since 2026-11-27 (behind login, without prices for the warehouse role)
   const prijmy = location.hostname.endsWith('github.io') ? Promise.resolve(null)
     : fetch('/api/prijem/archiv', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null);
-  const [p, m] = await Promise.all([prijmy, fetchJsonPublic('michani_archiv.json')]);
+  // mixing diary is on the server only since 2026-12-14 (michani_archiv.json removed from the public repo)
+  const michani = location.hostname.endsWith('github.io') ? Promise.resolve(null)
+    : fetch('/api/sklad/denik/archiv', { credentials: 'same-origin' }).then(r => r.ok ? r.json() : null).catch(() => null);
+  const [p, m] = await Promise.all([prijmy, michani]);
   if (p) prijmyData = p;
   if (m) michaniData = m;
   renderPrehled();
