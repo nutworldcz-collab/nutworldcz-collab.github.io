@@ -147,7 +147,9 @@
   // mixing without a task: planned kg → recipe kg per raw material, the how-to and the real-weight default
   function setPlan() {
     const i = root.querySelector('[data-a="plan"]'); if (!W || !i) return;
-    W.kg = +String(i.value).replace(',', '.') || 0;
+    const kg = +String(i.value).replace(',', '.') || 0;
+    if (kg === W.kg) return;                     // Enter + blur both fire — redraw once
+    W.kg = kg;
     W.rec = recept(W.kod, W.kg, W.t);
     praceDraw();
   }
