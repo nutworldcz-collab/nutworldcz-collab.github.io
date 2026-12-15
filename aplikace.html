@@ -673,12 +673,15 @@ async function drawJan() {
       <div class="s">náklady ${kcK(f.naklad)} · tržby e-shop ${kcK((f.eshop_cz || 0) + (f.eshop_sk || 0))} · firmy ${kcK(f.b2b)}</div>
       <div class="s">přišlo ${kcK(f.prislo)} · odešlo ${kcK(f.odeslo)}${f.mzdy_ucetni == null ? ' · mzdy z výpisu' : ''}${f.nezarazeno ? ` · ❓ ${f.nezarazeno} k zařazení` : ''}</div></div>`;
     const ph = fi.pohledavky || {};
-    const pk = ph.po_splatnosti ? `<div class="card click" data-u="soukrome/platby/"><div class="h">🧾 Dluží nám po splatnosti ${kcK(ph.po_splatnosti.kc)}</div>
-      <div class="s">${ph.po_splatnosti.pocet} faktur · brzy splatné ${kcK((ph.brzy || {}).kc)}</div></div>` : '';
+    const po = ph.po_splatnosti;
+    const pk = po ? `<div class="card click" data-u="soukrome/platby/"><div class="h">🧾 Po splatnosti ${kcK(po.kc)}</div>
+      <div class="s">${po.pocet} faktur · CZ ${kcK(po.cz)} · SK ${kcK(po.sk)} · brzy splatné ${kcK((ph.brzy || {}).kc)}</div>
+      ${(ph.dluznici || []).map(f => `<div style="display:flex;gap:8px;padding:4px 0;border-top:1px solid var(--ln,#eee);font-size:14px"><span style="flex:1">${esc(f.firma)} <span class="s">· ${f.max_dni} ${f.max_dni === 1 ? 'den' : f.max_dni < 5 ? 'dny' : 'dní'} po splatnosti</span></span><b style="white-space:nowrap${f.max_dni > 30 ? ';color:#a10e4c' : ''}">${kcK(f.kc)}</b></div>`).join('')}
+      ${ph.aktualizovano ? `<div class="s" style="margin-top:4px">stav nástěnky pohledávek ${esc(ph.aktualizovano)}</div>` : ''}</div>` : '';
     const zu = fi.zustatky || {}, ucty = zu.ucty || [];
     const zk = ucty.length ? `<div class="card click" data-u="finance.html"><div class="h">🏦 Na účtech ${kcK(zu.celkem_kc)}</div>
       <div class="s">${ucty.map(u => u.mena === 'EUR' ? `Fio SK ${Math.round(u.zustatek).toLocaleString('cs-CZ')} €` : `Fio CZ ${kcK(u.zustatek)}`).join(' · ')} · stav ${esc((zu.kdy || '').slice(0, 10) === new Date().toLocaleDateString('sv') ? (zu.kdy || '').slice(11, 16) : (zu.kdy || '').slice(8, 10).replace(/^0/, '') + '. ' + (zu.kdy || '').slice(5, 7).replace(/^0/, '') + '. ' + (zu.kdy || '').slice(11, 16))}</div></div>` : '';
-    put('jan-fin', `<h2 class="sek">Finance</h2>${zk}${karta(fi.minule, '')}${fi.ted ? karta(fi.ted, ' (zatím)') : ''}${pk}`);
+    put('jan-fin', `<h2 class="sek">Finance</h2>${zk}${pk}${karta(fi.minule, '')}${fi.ted ? karta(fi.ted, ' (zatím)') : ''}`);
   }
 }
 
