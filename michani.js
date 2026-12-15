@@ -93,7 +93,7 @@
     ov.innerHTML = `<div class="in nwmi" style="margin:0"><h3>➕ Úkol na míchání</h3>
       <label class="l">Směs (naše receptura)</label><select data-z="kod" style="width:100%"><option value="">— vyber směs —</option>${opts()}</select>
       <div class="r"><div><label class="l">Kolik kg</label><input data-z="kg" type="number" step="0.5" min="0.5" inputmode="decimal" style="width:110px"></div>
-      <div style="flex:1"><label class="l">Kdo</label><select data-z="kdo" style="width:100%"><option value="">🙋 Volný — vezme si ho, kdo je píchnutý</option>${NWUkoly.lide().map(p => `<option>${esc(p)}</option>`).join('')}</select></div></div>
+      <div style="flex:1"><label class="l">Kdo</label><select data-z="kdo" style="width:100%"><option value="">🙋 Volný — vezme si ho, kdo je píchnutý</option>${NWUkoly.lide().filter(p => !p.role || ['vyroba', 'brigadnik', 'sklad', 'balirna_vedouci'].includes(p.role)).map(p => `<option>${esc(p.jmeno || p)}</option>`).join('')}</select></div></div>
       <div data-z="rec" class="m"></div><div class="msg err" data-z="err" hidden></div>
       <div class="r" style="justify-content:flex-end"><button class="b lite" data-z="x">Zpět</button><button class="b ok" data-z="ok">Zadat úkol</button></div></div>`;
     document.body.appendChild(ov);
