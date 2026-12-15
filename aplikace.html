@@ -675,7 +675,10 @@ async function drawJan() {
     const ph = fi.pohledavky || {};
     const pk = ph.po_splatnosti ? `<div class="card click" data-u="soukrome/platby/"><div class="h">🧾 Dluží nám po splatnosti ${kcK(ph.po_splatnosti.kc)}</div>
       <div class="s">${ph.po_splatnosti.pocet} faktur · brzy splatné ${kcK((ph.brzy || {}).kc)}</div></div>` : '';
-    put('jan-fin', `<h2 class="sek">Finance</h2>${karta(fi.minule, '')}${fi.ted ? karta(fi.ted, ' (zatím)') : ''}${pk}`);
+    const zu = fi.zustatky || {}, ucty = zu.ucty || [];
+    const zk = ucty.length ? `<div class="card click" data-u="finance.html"><div class="h">🏦 Na účtech ${kcK(zu.celkem_kc)}</div>
+      <div class="s">${ucty.map(u => u.mena === 'EUR' ? `Fio SK ${Math.round(u.zustatek).toLocaleString('cs-CZ')} €` : `Fio CZ ${kcK(u.zustatek)}`).join(' · ')} · stav ${esc((zu.kdy || '').slice(0, 10) === new Date().toLocaleDateString('sv') ? (zu.kdy || '').slice(11, 16) : (zu.kdy || '').slice(8, 10).replace(/^0/, '') + '. ' + (zu.kdy || '').slice(5, 7).replace(/^0/, '') + '. ' + (zu.kdy || '').slice(11, 16))}</div></div>` : '';
+    put('jan-fin', `<h2 class="sek">Finance</h2>${zk}${karta(fi.minule, '')}${fi.ted ? karta(fi.ted, ' (zatím)') : ''}${pk}`);
   }
 }
 
