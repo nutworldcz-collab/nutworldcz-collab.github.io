@@ -11,7 +11,8 @@
   const put = (k, v) => { try { localStorage.setItem('nw_nv_' + k + '|' + me(), JSON.stringify(v)); } catch (e) {} };
   const rep = () => { try { return REPORT; } catch (e) { return null; } };   // `let REPORT` of the page (not on window)
   const at = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
-  const NV = window.NV = {on: get('on', false), p: [], g: [], misto: get('misto', 'vse'), open: new Set(get('open', [])),
+  const NV = window.NV = {on: get('on', true),   // default for everyone (Jan 2026-12-15 „co nejpřehlednější“); ✓ switches back
+                          p: [], g: [], misto: get('misto', 'vse'), open: new Set(get('open', [])),
                           dilna: null, dofas: {}};
 
   // ── styles (only inside the new view)
@@ -189,7 +190,10 @@
   function blok(b, p, gs, shop) {
     // a bag for a combined gift = has gifts in darky_kombinovane; a bare code without them is a one-product gift (kelímek 3615)
     b.L.forEach(x => { x.src = slozka(x.it) ? (gs[`${x.it.code}:${gramy(x.it)}`] || []) : []; x.sl = x.src.length > 0; });
-    const L = b.L.slice().sort((x, y) => (x.sl - y.sl) || (x.it.is_gift - y.it.is_gift) || gramy(y.it) - gramy(x.it) || y.q - x.q);
+    const L = b.L.slice().sort((x, y) => (x.sl - y.sl) || (x.it.is_gift - y.it.is_gift) || gramy(y.it) - gramy(x.it) || y.q - x.q)
+      // a bag going into several gifts -> one row per gift (each ticked + handed over on its own, 2026-12-15)
+      .flatMap(x => { const P = x.sl && typeof bagParts === 'function' ? bagParts(x.it, x.q, x.src) : null;
+        return P ? P.map((s, i) => ({...x, it: {...x.it, _part: s, _pi: i, _pn: P.length, _pall: x.q}, q: s.q, src: [{...s, qty: s.q}]})) : [x]; });
     const naz = jmeno(L), id = shop + '|' + p.parent + '|' + b.k;
     const kg = L.reduce((a, x) => a + x.q * gramy(x.it), 0) / 1000;
     // header: only the main product number (89); gift codes/sizes are on each row with a quick look (Jan 2026-12-08)

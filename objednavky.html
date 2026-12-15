@@ -359,6 +359,8 @@ body.nh-trzby .nh-trz { display: flex !important; }
 
 /* 🇸🇰 Slovensko výrazně (Jan 2026-11-30) — modrá slovenské vlajky jen tady */
 .nh-sk { display: inline-block; margin-left: 6px; background: #0b4ea2; color: #fff; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 1px 8px; white-space: nowrap; vertical-align: 1px; }
+.nh-part { display: inline-block; margin-left: 6px; background: #f1e6da; color: #5c381f; border: 1px solid #c8976a; font-size: 11px; font-weight: 700; border-radius: 10px; padding: 1px 8px; white-space: nowrap; vertical-align: 1px; }
+.product-row.nh-dil + .product-row.nh-dil { border-top: 1px dashed #d9c9b8; }
 .product-row.nh-sk-only { box-shadow: inset 4px 0 0 #0b4ea2; background: rgba(11,78,162,.06); }
 .nh-sk-banner { background: #0b4ea2; color: #fff; font: 800 14px 'Exo 2', sans-serif; letter-spacing: .5px; padding: 8px max(20px, env(safe-area-inset-left, 0px)); }
 #tab-sk .variant-header { box-shadow: inset 0 -2px 0 rgba(11,78,162,.35); }
@@ -851,10 +853,14 @@ function buildCS() {
     }
   }))));
   const dk = new Map();
-  [...(cz.darky_kombinovane || []), ...(sk.darky_kombinovane || [])].forEach(x => {
+  // orig_bd = ordered (incl. shipped), sk_bd / sk_orig = the SK part — a bag row split per gift needs both (2026-12-15)
+  const add = (o, src) => { for (const [d, q] of Object.entries(src || {})) o[d] = (o[d] || 0) + q; };
+  [...(cz.darky_kombinovane || []).map(x => [x, false]), ...(sk.darky_kombinovane || []).map(x => [x, true])].forEach(([x, isSk]) => {
     const k = String(x.gift_code).replace(/^SKX/i, '') + (x.druh ? '|' + x.druh : ''), t = dk.get(k);   // „více druhů“: one entry per chosen kind
-    if (!t) dk.set(k, {...x, by_date: {...(x.by_date || {})}, _bd: undefined});
-    else { for (const [d, q] of Object.entries(x.by_date || {})) t.by_date[d] = (t.by_date[d] || 0) + q; t.qty += x.qty; }
+    const ob = x._bd || x.by_date || {};
+    if (!t) dk.set(k, {...x, by_date: {...(x.by_date || {})}, _bd: undefined, orig_bd: {...ob},
+      sk_bd: isSk ? {...(x.by_date || {})} : {}, sk_orig: isSk ? {...ob} : {}});
+    else { add(t.by_date, x.by_date); add(t.orig_bd, ob); if (isSk) { add(t.sk_bd, x.by_date); add(t.sk_orig, ob); } t.qty += x.qty; }
   });
   return {...cz, rozklad: roz, darky_kombinovane: [...dk.values()], velke_objednavky: []};
 }
@@ -898,7 +904,7 @@ function skladBadges(shopKey) {
     if (code.startsWith('giftslozka_')) return;
     predatBadge(row, code, qty);
     stitekBadge(row, code, qty);
-    polotovarBadge(row, code);
+    if (!row.dataset.part || row.dataset.pi === '0') polotovarBadge(row, code);
     obalBadge(row, code);
     // a bag of a gift (component „89“ = Mandle uzené 50 g) is not finished stock — only 📤 do dárkovny (Jan 2026-11-29)
     const darky = new Set(SKLAD_HOT._darky || []), base = code.replace(/^SKX/, '');
@@ -1190,7 +1196,7 @@ function predatBadge(row, code, qty) {
   const nm = (row.querySelector('.prod-name') || row).firstChild.textContent.trim();
   const a = document.createElement('a');
   a.className = 'sklad-badge nic dk-badge'; a.href = '#'; a.textContent = '📤 do dárkovny';
-  a.dataset.code = code; a.dataset.name = nm;
+  if (!row.dataset.part) { a.dataset.code = code; a.dataset.name = nm; }     // gift rows of a split bag: no shared bag total
   a.title = 'Sáčky jsou naplněné — předat do dárkovny (tam uvidí, že na dárek mají komponenty)';
   // 📤 = a hand-over of the staff app (lístek s QR → dárkovna převezme v aplikaci → sáčky se připíšou k dárkům), Jan 2026-11-29
   a.onclick = async e => { e.preventDefault(); e.stopPropagation();
@@ -1524,7 +1530,9 @@ function rowPortions(it, qty, shop) {
 const portionsOf = row => PORTIONS[+row.dataset.rid] || [{den: TODAY, key: row.dataset.code, ks: +row.dataset.qty || 0, cur: +row.dataset.qty || 0}];
 // done pieces of a portion = max(ticked, already shipped) — shipped orders were obviously made (3rd audit: a new order of the
 // same day after shipping must show as to-do); old ticks without pieces (ks 0) count as nothing
-const hotovo1 = p => { const t = TICKS[tk(p.den, p.key)]; return Math.min(p.ks, Math.max(t ? (t.ks || 0) : 0, p.ks - (p.cur ?? p.ks))); };
+// a gift part of a bag row (key „G:101/50>4513“) also counts its share of a whole-bag tick made before the split (legacy)
+const legShare = p => { const L = p.legacy ? TICKS[tk(p.den, p.legacy)] : null; return L ? Math.max(0, Math.min(p.ks, (L.ks || 0) - (p.off || 0))) : 0; };
+const hotovo1 = p => { const t = TICKS[tk(p.den, p.key)]; return Math.min(p.ks, Math.max(t ? (t.ks || 0) : 0, legShare(p), p.ks - (p.cur ?? p.ks))); };
 const hotovoKs = P => P.reduce((a, p) => a + hotovo1(p), 0);
 const zbyvaKs = P => P.reduce((a, p) => a + p.ks - hotovo1(p), 0);   // old ticks (ks 0) = not done
 async function rozPost(body) {
@@ -1549,8 +1557,9 @@ async function tickPortions(P) {
   const nove = []; let jine = null;
   for (const p of P) {
     if (p.ks - hotovo1(p) <= 0) continue;
+    const leg = legShare(p);
     const j = await rozPost({den: p.den, kod: p.key, hotovo: true, ks: p.ks});
-    const pred = j.pred || 0;                       // from the server, not the device cache (two tablets)
+    const pred = Math.max(j.pred || 0, leg);        // from the server, not the device cache (two tablets) + old whole-bag tick
     if (j.uz) { jine = j.uz; continue; }
     const delta = p.ks - pred, made = p.ks - Math.max(pred, p.ks - (p.cur ?? p.ks));
     if (delta > 0) nove.push({den: p.den, key: p.key, delta, made: Math.max(made, 0), pred});
@@ -1561,13 +1570,16 @@ async function tickPortions(P) {
 }
 // untick a row: every work record touching its ticks is reversed whole; ticks without a record are just removed
 async function untickPortions(P) {
-  const klice = P.map(p => tk(p.den, p.key));
+  const leg = [...new Set(P.filter(p => p.legacy && TICKS[tk(p.den, p.legacy)]).map(p => tk(p.den, p.legacy)))];
+  if (leg.length && !confirm('Tenhle sáček byl odškrtnutý ještě najednou pro všechny dárky — vrátí se celý (u všech dárků). Pokračovat?')) return false;
+  const klice = [...P.map(p => tk(p.den, p.key)), ...leg];
   let W = []; try { W = await apiJ('/api/appka/prace?klice=' + encodeURIComponent(klice.join(','))); } catch (e) { alert(e.message); return false; }
   const jine = W.filter(w => w.porce.some(x => !klice.includes(tk(x.den, x.key))));
   if (jine.length && !confirm('Tahle práce se týká i jiných dnů / řádků — vrátí se celá (i tam). Pokračovat?')) return false;
   for (const w of W) if (!(await vratPraci(w.id))) return false;     // the server refused -> nothing changed, ticks stay
   await syncDone();
   for (const p of P) if (TICKS[tk(p.den, p.key)]) await rozPost({den: p.den, kod: p.key, hotovo: false});
+  for (const k of leg) if (TICKS[k]) { const [den, ...r] = k.split('|'); await rozPost({den, kod: r.join('|'), hotovo: false}); }
   return true;
 }
 /* 🔒 no tick without a task (Jan 2026-12-07 „člověk by neměl mít možnost to odkliknout dřív, než si to někdo vezme jako úkol“):
@@ -1605,9 +1617,10 @@ async function toggleDone(code, row) {
 // (Jan 2026-12-08 „dal jsem Hotovo, odškrtlo se to, ale nenabídlo mi to tisk pro dárkovnu“)
 document.addEventListener('nw-ukol-hotovo', async e => {
   const ref = (e.detail || {}).ref; if (!ref) return;
-  const row = [...document.querySelectorAll('.product-row[data-vref]')].find(r => vuRef(r.dataset.shop || 'cz', r.dataset.vref) === ref);
-  if (!row) return;
+  const rows = [...document.querySelectorAll('.product-row[data-vref]')].filter(r => vuRef(r.dataset.shop || 'cz', r.dataset.vref) === ref);
+  if (!rows.length) return;
   await syncDone();
+  const row = rows.find(r => zbyvaKs(portionsOf(r)) > 0) || rows[0];     // a bag split per gift: the first gift not done yet
   if (zbyvaKs(portionsOf(row)) > 0) return toggleDone('', row);
   if (row.querySelector('.ing-src-row'))          // already ticked -> window only for the hand-over (like 📤 do dárkovny)
     apiJ('/api/appka/prace', {porce: portionsOf(row).map(p => ({den: p.den, key: p.key, delta: 0}))})
@@ -1835,23 +1848,26 @@ async function hotovoOkno(row, W, jiz = 0) {
   const lot = `<div id="ho-lot">${lotHtml()}</div>`;
   // the gifts of THIS row (today's orders: „13× 99853, 1× 3535“) + bag position from the gift recipe („1/2 z kód 99853“)
   const src = [...row.querySelectorAll('.ing-src-row')].map(r => ({ks: parseInt((r.querySelector('.ing-src-qty') || {}).textContent) || 0,
-    nazev: ((r.querySelector('.ing-src-name') || {}).textContent || '').trim(), kod: ((r.querySelector('.ing-src-code') || {}).textContent || '').trim()})).filter(x => x.kod && x.ks);
+    nazev: (((r.querySelector('.ing-src-name') || {}).firstChild || {}).textContent || '').trim(), kod: ((r.querySelector('.ing-src-code') || {}).textContent || '').trim()})).filter(x => x.kod && x.ks);
   const poz = kod => { const x = D.find(d => d.kod === kod || d.kod === kod.replace(/^SKX/i, '')); return x && !x.rollup ? x.pozice.join('+') + '/' + x.n : ''; };
   src.forEach(x => x.pozice = poz(x.kod));
   // 🎁 a box of several kinds: bags wait in balírna as „připraveno“, ONE label KOMPLET when every kind is there (Jan 2026-11-30)
   src.forEach(x => { const d = D.find(g => g.kod === x.kod || g.kod === x.kod.replace(/^SKX/i, '')); x.kombi = !!(d && d.n > 1 && !d.rollup); });
   await Promise.all(src.filter(x => x.kombi).map(async x => {
     x.st = await fetch('/api/appka/pripraveno?darek=' + encodeURIComponent(x.kod), {credentials: 'same-origin'}).then(r => r.ok ? r.json() : null).catch(() => null); }));
-  const stTxt = st => st ? `📦 krabička z ${st.druhu} druhů · připraveno <b>${st.hotovo_druhu}/${st.druhu}</b>${st.chybi.length ? ' · chybí: ' + h(st.chybi.join(', ')) : ''}` : '';
-  const darky = isBag ? (src.length ? `<div style="font-size:13px;font-weight:700;color:#5c381f;margin-top:10px">🎁 Do dárků (dnešní objednávky):</div>` + src.map(x => `
+  // short (2026-12-15 „hodně textu“): count only, the missing kinds behind a click
+  const stTxt = st => st ? `📦 krabička z ${st.druhu} druhů · připraveno <b>${st.hotovo_druhu}/${st.druhu}</b>${st.chybi.length
+    ? ` · <details style="display:inline"><summary style="display:inline;cursor:pointer;text-decoration:underline">chybí ${st.chybi.length}</summary> ${h(st.chybi.join(', '))}</details>` : ''}` : '';
+  const jeden = src.length === 1;                 // a bag split per gift: this row = one gift = one hand-over (2026-12-15)
+  const darky = isBag ? (src.length ? `<div style="font-size:13px;font-weight:700;color:#5c381f;margin-top:10px">${jeden ? '🎁 Do dárku:' : '🎁 Do dárků (dnešní objednávky):'}</div>` + src.map(x => `
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-bottom:1px solid #efe5da;padding:7px 0">
         <div style="flex:1;min-width:180px"><input class="ho-ks" data-k="${h(x.kod)}" type="number" min="0" inputmode="numeric" value="${jiz ? '' : x.ks}" placeholder="${x.ks}"
             style="width:64px;font:800 18px 'Exo 2',sans-serif;color:#2d5a1b;border:1.5px solid #c8976a;border-radius:8px;padding:2px 6px">×
           <span style="font-size:12px;color:#83502e" title="Kolik sáčků tenhle dárek potřebuje do dnešních objednávek">(potřeba <b>${x.ks}</b>)</span>
-          ${x.pozice ? `<span style="font-family:'Exo 2',sans-serif;font-size:20px;font-weight:800;color:#da1668">${h(x.pozice)}</span> z` : 'do'} kód: <b style="font-size:16px">${h(x.kod)}</b><br>
+          ${x.pozice ? `<span style="font-family:'Exo 2',sans-serif;font-size:20px;font-weight:800;color:#83502e">${h(x.pozice)}</span> z` : 'do'} kód: <b style="font-size:16px">${h(x.kod)}</b><br>
           <span style="font-size:12.5px;color:#83502e">${h(x.nazev)}</span>${x.kombi ? `<div style="font-size:12px;color:#5c381f;margin-top:2px">${stTxt(x.st)}</div>` : ''}</div>
         <span style="font-size:11.5px;color:#8a6a4a">štítek až na krabici v dárkovně</span></div>`).join('')
-      + `<div id="ho-vysledek"></div><button id="ho-predat" style="${LOT_BTN}background:#da1668;color:#fff;border:0;cursor:pointer;width:100%;margin-top:10px">📤 Předat do dárkovny + 🖨 štítek</button>
+      + `<div id="ho-vysledek"></div><button id="ho-predat" style="${LOT_BTN}background:#83502e;color:#fff;border:0;cursor:pointer;width:100%;margin-top:10px;font-size:17px;padding:12px">📤 Předat${jeden && !jiz ? ' ' + src[0].ks + ' ks' : ''} do dárkovny + 🖨 štítek</button>
          <div style="font-size:12px;color:#a07850;margin-top:4px">${src.some(x => x.kombi) ? 'Krabička z více druhů: sáčky se zapíšou jako připravené (zůstávají u vás) a <b>jeden štítek KOMPLET</b> vyjede, až budou všechny druhy. ' : ''}${src.some(x => !x.kombi) ? 'Dárek z jednoho druhu: štítek vyjede hned. ' : ''}Tiskne Zebra v balírně (45×20).</div>`
       : `<div style="font-size:12.5px;color:#a07850;margin-top:8px">U řádku nejsou dnešní dárky — sáček předáš tlačítkem 📤 do dárkovny.</div>`) : '';
   box.innerHTML = `<div style="background:#fff;color:#2a1a0e;color-scheme:light;border-radius:14px;padding:16px 18px;max-width:520px;width:100%;max-height:88vh;overflow:auto;font-family:'Source Sans 3',Arial">
@@ -1863,7 +1879,7 @@ async function hotovoOkno(row, W, jiz = 0) {
     ${skq ? `<div style="background:#0b4ea2;color:#fff;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:700">🇸🇰 Pozor: ${skq >= qty ? 'celé' : skq + ' z ' + qty + ' ks'} na slovenský e-shop → SK štítek${skq < qty ? ` (${czq} ks CZ)` : ''}</div>` : ''}
     ${lot}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      ${p.nalezeno ? (czq ? `<a target="_blank" href="/api/sklad/stitek_vyrobku?doklad=${encodeURIComponent(p.doklad)}" style="${LOT_BTN}background:#2d5a1b;color:#fff">🏷 ${czq}× CZ</a>` : '')
+      ${p.nalezeno && !isBag ? (czq ? `<a target="_blank" href="/api/sklad/stitek_vyrobku?doklad=${encodeURIComponent(p.doklad)}" style="${LOT_BTN}background:#2d5a1b;color:#fff">🏷 ${czq}× CZ</a>` : '')
         + (skq ? `<a target="_blank" href="/api/sklad/stitek_vyrobku?doklad=${encodeURIComponent(p.doklad)}&jazyk=sk" style="${LOT_BTN}background:#0b4ea2;color:#fff">🏷 ${skq}× SK 🇸🇰</a>` : '') : ''}
       ${dnes ? '' : `<button id="ho-zapis" style="${LOT_BTN}background:#f7ab31;color:#3e2c1c;border:0;cursor:pointer">✍️ Zapsat výrobu → nová šarže</button>`}</div>
     ${darky}
@@ -1924,7 +1940,8 @@ async function hotovoOkno(row, W, jiz = 0) {
         }
         await apiJ('/api/appka/prace/' + W.id + '/oprav', {porce: NOVE.map(q => ({den: q.den, key: q.key, delta: q.delta}))});
         W.made = n;
-        box.querySelectorAll('.ho-ks').forEach(inp => { inp.value = ''; inp.placeholder = '?'; });
+        box.querySelectorAll('.ho-ks').forEach(inp => { inp.value = jeden ? n : ''; inp.placeholder = jeden ? n : '?'; });
+        const pb = box.querySelector('#ho-predat'); if (pb && jeden) pb.textContent = `📤 Předat ${n} ks do dárkovny + 🖨 štítek`;
         if (autoDoklad) { await skPost('/api/sklad/vyroba/storno', {doklad: autoDoklad}); autoDoklad = ''; }
         if (n > 0) {
           const r = await skPost('/api/sklad/vyroba', isBag ? {kod: key, ks: n, jen_sarze: true} : {kod: key, ks: n, ulozit: true});
@@ -1973,15 +1990,20 @@ function buildGiftSources(shopKey) {
   const dk = (REPORT[shopKey] || {}).darky_kombinovane || [];
   const map = {};
   const getQ = g => activeDate === 'all' ? g.qty : ((g.by_date && g.by_date[activeDate]) || 0);
+  const addD = (o, src) => { for (const [d, q] of Object.entries(src || {})) o[d] = (o[d] || 0) + q; };
   for (const g of dk) {
     const qty = getQ(g);
     if (qty <= 0) continue;
+    // per day: bd open, ob ordered, sbd / sob the SK part (a bag row split per gift ticks and labels each gift on its own)
+    const ob = g.orig_bd || g._bd || g.by_date || {};
+    const sbd = shopKey === 'sk' ? g.by_date : shopKey === 'cs' ? g.sk_bd : {}, sob = shopKey === 'sk' ? ob : shopKey === 'cs' ? g.sk_orig : {};
     for (const i of g.ingredients) {
       const key = `${i.code}:${i.grams || 0}`;
       if (!map[key]) map[key] = {};
       const gk = g.gift_code;
-      if (!map[key][gk]) map[key][gk] = { name: g.gift_name, code: gk, qty: 0 };
-      map[key][gk].qty += qty;
+      if (!map[key][gk]) map[key][gk] = { name: g.gift_name, code: gk, qty: 0, bd: {}, ob: {}, sbd: {}, sob: {} };
+      const m = map[key][gk];
+      m.qty += qty; addD(m.bd, g.by_date); addD(m.ob, ob); addD(m.sbd, sbd); addD(m.sob, sob);
     }
   }
   const result = {};
@@ -2014,32 +2036,72 @@ function starsiBanner(shopKey) {
   if (ks) el.innerHTML = `⚠️ Z předchozích dnů (od ${fmtDate(od)}) čeká ještě <b>${ks.toLocaleString('cs-CZ')} ks</b> — objednávky zatím nevyřízené v Shoptetu.
     <button type="button" onclick="document.querySelector('.date-pill').click()">📅 Zobrazit vše</button>`;
 }
+/* 🎁 one bag kind going into several gifts = one row per gift (Jan 2026-12-15 „mandle 80 g do tří dárků po 20 — ať se udělá
+   dvacet a odvede, dvacet a odvede; ne odvést 60 a vyjedou tři převody a hodně textu“). Each gift row has its own tick
+   (key „G:101/50>4513“), its own lot and ONE hand-over to the dárkovna. Pieces that don't add up -> one row as before. */
+const sumD = o => Object.values(o || {}).reduce((a, b) => a + b, 0);
+function bagParts(it, qty, sources) {
+  if (!sources || sources.length < 2) return null;
+  const P = sources.map(s => ({...s, q: activeDate === 'all' ? sumD(s.bd) : ((s.bd || {})[activeDate] || 0)})).filter(s => s.q > 0);
+  if (P.length < 2 || P.reduce((a, s) => a + s.q, 0) !== qty) return null;
+  P.sort((a, b) => stariDny({by_date: b.bd}) - stariDny({by_date: a.bd}) || b.q - a.q || String(a.code).localeCompare(String(b.code)));
+  // where each gift starts inside an old whole-bag tick of the same day (ticks made before the split stay valid)
+  const run = {};
+  P.forEach(s => { s.off = {cz: {}, sk: {}};
+    for (const d of Object.keys(s.ob || {})) { const sk = (s.sob || {})[d] || 0, cz = Math.max(0, (s.ob[d] || 0) - sk);
+      s.off.cz[d] = run['cz' + d] || 0; run['cz' + d] = (run['cz' + d] || 0) + cz;
+      s.off.sk[d] = run['sk' + d] || 0; run['sk' + d] = (run['sk' + d] || 0) + sk; } });
+  return P;
+}
+function partPortions(it, s, shop) {
+  const gk = 'G:' + String(vuKod(it)).replace(/^SKX/i, ''), kcz = gk + '>' + String(s.code).replace(/^SKX/i, ''), ksk = kcz + '@SK';
+  const days = activeDate === 'all' ? Object.keys(s.bd || {}).filter(d => s.bd[d] > 0) : [activeDate], out = [];
+  for (const d of days) {
+    const q = activeDate === 'all' ? s.bd[d] || 0 : s.q; if (q <= 0) continue;
+    const sq = shop === 'sk' ? q : Math.min(q, (s.sbd || {})[d] || 0), o = Math.max((s.ob || {})[d] || 0, q), so = shop === 'sk' ? o : Math.max((s.sob || {})[d] || 0, sq);
+    if (shop !== 'sk' && q - sq > 0) out.push({den: d, key: kcz, ks: Math.max(o - so, q - sq), cur: q - sq, legacy: gk, off: s.off.cz[d] || 0});
+    if (sq > 0) out.push({den: d, key: ksk, ks: so, cur: sq, legacy: gk + '@SK', off: (shop === 'sk' ? s.off.cz[d] : s.off.sk[d]) || 0});
+  }
+  if (!out.length) out.push({den: activeDate === 'all' ? TODAY : activeDate, key: shop === 'sk' ? ksk : kcz, ks: s.q, cur: s.q});
+  PORTIONS.push(out);
+  return PORTIONS.length - 1;
+}
 function makeProductRow(it, qty, color, giftSrc) {
   // Lookup jen pro expandované složky kombinovaných dárků (base kód bez lomítka)
   // Jednodruhové dárky (kód s lomítkem jako "101/50") sources nepotřebují
-  let src = '';
-  if (it.is_gift && giftSrc && !it.code.includes('/')) {
+  let src = '', sources = null;
+  const P = it._part;
+  if (P) sources = [{...P, qty: P.q}];
+  else if (it.is_gift && giftSrc && !it.code.includes('/')) {
     const gramsM = it.name.match(/(\d+)g(?:\s|$)/);
     const grams  = gramsM ? parseInt(gramsM[1]) : 0;
-    src = giftSrcHtml(giftSrc[`${it.code}:${grams}`], color);
+    sources = giftSrc[`${it.code}:${grams}`];
+    const parts = bagParts(it, qty, sources);
+    if (parts) return parts.map((s, i) => makeProductRow({...it, _part: s, _pi: i, _pn: parts.length, _pall: qty}, s.q, color, giftSrc)).join('');
   }
+  if (sources) src = giftSrcHtml(sources, color);
   // 🇸🇰 how many of the pieces go to the SK e-shop (SK label!) — for the chosen day, not the whole week (Jan 2026-11-30)
-  const skq = VU_SHOP === 'sk' ? qty : VU_SHOP === 'cs' ? Math.min(qty, activeDate === 'all' ? (it.cs_sk || 0) : ((it.sk_bd || {})[activeDate] || 0)) : 0;
+  const skq = VU_SHOP === 'sk' ? qty : VU_SHOP === 'cs' ? Math.min(qty, P ? (activeDate === 'all' ? sumD(P.sbd) : ((P.sbd || {})[activeDate] || 0))
+    : activeDate === 'all' ? (it.cs_sk || 0) : ((it.sk_bd || {})[activeDate] || 0)) : 0;
   const skCls = VU_SHOP === 'cs' && skq > 0 && skq >= qty ? ' nh-sk-only' : '';
-  const st = activeDate === 'all' ? stariDny(it) : 0;
-  const stari = st >= 2 ? ` <span class="nh-old" title="Nejstarší objednávka s touto položkou je z ${fmtDate(nejstarsi(it))}">⏰ čeká ${st} ${st < 5 ? 'dny' : 'dní'}</span>` : '';
+  const st = activeDate === 'all' ? stariDny(P ? {by_date: P.bd} : it) : 0;
+  const stari = st >= 2 ? ` <span class="nh-old" title="Nejstarší objednávka s touto položkou je z ${fmtDate(nejstarsi(P ? {by_date: P.bd} : it))}">⏰ čeká ${st} ${st < 5 ? 'dny' : 'dní'}</span>` : '';
+  const dil = P ? ` <span class="nh-part" title="Sáček jde do ${it._pn} různých dárků — každý dárek se odškrtne a předá zvlášť">${it._pi + 1}. dárek z ${it._pn} · sáčků celkem ${it._pall}</span>` : '';
   const giftBadge = (it.is_gift ? ' <span class="gift-badge">🎁</span>' : '') + (VU_SHOP === 'cs' && skq > 0
     ? (skq >= qty ? ` <span class="nh-sk" title="Celé na slovenský e-shop — SK štítek">🇸🇰 jen SK</span>`
-                  : ` <span class="nh-sk" title="Štítky: ${qty - skq}× CZ, ${skq}× SK">${qty - skq} 🇨🇿 + ${skq} 🇸🇰</span>`) : '') + stari;
+                  : ` <span class="nh-sk" title="Štítky: ${qty - skq}× CZ, ${skq}× SK">${qty - skq} 🇨🇿 + ${skq} 🇸🇰</span>`) : '') + stari + dil;
   if (src) {
-    return `<div class="product-row ing-row${skCls}" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" data-sk="${skq}" data-rid="${rowPortions(it, qty, VU_SHOP)}" onclick="toggleDone('', this)">
+    // gift parts: the task (🙋 Beru si) is for the whole bag kind → its buttons only on the first gift row
+    const vu = P ? (it._pi === 0 ? vuHtml(it, it._pall) : '') : vuHtml(it, qty);
+    const rid = P ? partPortions(it, P, VU_SHOP) : rowPortions(it, qty, VU_SHOP);
+    return `<div class="product-row ing-row${skCls}${P ? ' nh-dil' : ''}" data-code="${it.code}" data-vref="${vuKod(it)}" data-shop="${VU_SHOP}" data-qty="${qty}" data-sk="${skq}" data-rid="${rid}"${P ? ` data-part="${P.code}" data-pi="${it._pi}"` : ''} onclick="toggleDone('', this)">
       <span class="done-check">✓</span>
       <span class="qty-badge" style="color:${color}">${qty}×</span>
       <div class="ing-name-wrap">
         <span class="prod-name">${it.name}${giftBadge}</span>
         <span class="prod-code-inline" data-nvk="${it.code}" title="Náhled produktu">${it.code}</span>
         ${src}
-        ${vuHtml(it, qty)}
+        ${vu}
       </div>
     </div>`;
   }
