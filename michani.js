@@ -65,6 +65,18 @@
   const recept = (kod, kg, t) => (t && t.recept && t.recept.length) ? t.recept.map(x => ({ ...x, kod: String(x.kod), podil: x.podil / 100, kg: Math.round(x.podil / 100 * kg * 100) / 100 }))
     : ((smes(kod) || {}).slozeni || []).map(x => ({ kod: String(x.kod), nazev: x.nazev, podil: x.podil / 100, kg: Math.round(x.podil / 100 * kg * 100) / 100 }));
 
+  // how-to per mix (Jan 2026-12-15): always for 1 kg and for 20 kg = 1 bucket
+  const KBELIK = 20;
+  function navod(rec, plan) {
+    if (!rec || !rec.length) return '';
+    const g = x => Math.round(x.podil * 1000), k = x => Math.round(x.podil * KBELIK * 100) / 100;
+    const n = plan > 0 ? plan / KBELIK : 0;
+    return `<div class="tb"><table><tr><th>Surovina</th><th>%</th><th>Na 1 kg</th><th>Na 20 kg = 1 kbelík</th></tr>
+      ${rec.map(x => `<tr><td><span class="k">${esc(x.kod)}</span> ${esc(x.nazev)}</td><td>${fmt(x.podil * 100, 1)} %</td><td><b>${fmt(g(x), 0)} g</b></td><td><b>${fmt(k(x))} kg</b></td></tr>`).join('')}
+      <tr><td><b>Celkem</b></td><td>${fmt(rec.reduce((a, x) => a + x.podil * 100, 0), 1)} %</td><td><b>${fmt(rec.reduce((a, x) => a + g(x), 0), 0)} g</b></td><td><b>${fmt(rec.reduce((a, x) => a + k(x), 0))} kg</b></td></tr></table></div>`
+      + (n ? `<p class="m">Plán ${fmt(plan, 1)} kg = <b>${Number.isInteger(n) ? n : fmt(n, 1)} ${n === 1 ? 'kbelík' : n < 5 && Number.isInteger(n) ? 'kbelíky' : 'kbelíků'}</b> po 20 kg${Number.isInteger(n) ? '' : ` (${Math.floor(n)}× celý + zbytek ${fmt(plan - Math.floor(n) * KBELIK, 1)} kg)`}.</p>` : '');
+  }
+
   let root, UK = [], W = null;   // W = the mixing in progress {kod, nazev, kg, t, rec, pytle: {kod: [sack]}}
   const $ = k => root.querySelector(`[data-mi="${k}"]`);
   const msg = (k, cls, h) => { const e = $(k); if (e) e.innerHTML = `<div class="msg ${cls}">${h}</div>`; };
@@ -99,7 +111,7 @@
     document.body.appendChild(ov);
     const z = k => ov.querySelector(`[data-z="${k}"]`);
     const upd = () => { const kg = +String(z('kg').value).replace(',', '.') || 0, r = recept(z('kod').value, kg);
-      z('rec').innerHTML = r.length ? '🧮 ' + r.map(x => `${esc(x.nazev)} ${kg ? '<b>' + fmt(x.kg) + ' kg</b>' : fmt(x.podil * 100, 1) + ' %'}`).join(' · ') : ''; };
+      z('rec').innerHTML = r.length ? (kg ? '🧮 Na ' + fmt(kg, 1) + ' kg: ' + r.map(x => `${esc(x.nazev)} <b>${fmt(x.kg)} kg</b>`).join(' · ') : '') + '<div style="margin-top:6px">📖 Návod</div>' + navod(r, kg) : ''; };
     z('kod').onchange = upd; z('kg').oninput = upd;
     z('x').onclick = () => ov.remove(); ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
     z('ok').onclick = async () => {
@@ -132,6 +144,7 @@
     if (!W) { $('prace').innerHTML = ''; return; }
     $('prace').innerHTML = `<div class="u" style="background:#fff8e6;border-color:#f3d899">
       <b style="font-size:16px">🥣 ${esc(W.kod)} ${esc(W.nazev)}</b> <span class="m">${W.t ? 'podle úkolu' : 'bez úkolu'} · plán ${fmt(W.kg, 1)} kg</span>
+      <details open style="margin:6px 0"><summary class="m">📖 Návod na 1 kg a na 20 kg (1 kbelík)</summary>${navod(W.rec, W.kg)}</details>
       <div class="r"><button class="b lite" data-a="qr">📷 Pípnout QR pytle</button><label class="b lite" style="cursor:pointer">📸 Fotka etikety<input type="file" accept="image/*" capture="environment" data-a="foto" hidden></label>
       <input data-a="ctecka" placeholder="nebo čtečka / opiš P000123" style="width:190px"></div><div data-mi="info"></div>
       ${W.rec.map(r => { const P = W.pytle[r.kod] || []; return `<div class="sur"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
@@ -256,9 +269,12 @@
     el.innerHTML = `<h3>📋 Úkoly míchání</h3><div class="r"><button class="b lite" data-mi="zadat" hidden>➕ Zadat úkol</button>
       <select data-mi="sm" style="max-width:260px"><option value="">🥣 Míchat bez úkolu — vyber směs</option>${opts()}</select></div>
       <div data-mi="uk"><p class="m">Načítám…</p></div><div data-mi="prace"></div>
+      <details data-mi="nd"><summary><h3 style="display:inline">📖 Návody směsí — 1 kg a 20 kg (kbelík)</h3></summary>
+      <select data-mi="nsm" style="max-width:100%;margin:6px 0"><option value="">— vyber směs —</option>${opts()}</select><div data-mi="nout"></div></details>
       <details data-mi="ad"><summary><h3 style="display:inline">📜 Archiv míchání — šarže a DMT</h3></summary><div data-mi="arch"></div></details>`;
     $('zadat').onclick = zadatForm;
     $('sm').onchange = e => { if (e.target.value) { start(e.target.value, 0, null); e.target.value = ''; } };
+    $('nsm').onchange = e => { $('nout').innerHTML = e.target.value ? navod(recept(e.target.value, 0)) : ''; };
     $('ad').addEventListener('toggle', () => { if ($('ad').open) archiv(); });
     el.addEventListener('click', e => {
       const s = e.target.closest('[data-start]'); if (s) { const t = UK.find(x => String(x.id) === s.dataset.start); if (t) start(t.kod || t.ref.split(':')[2], t.ks, t); return; }
@@ -275,9 +291,11 @@
       if (e.target.dataset.a === 'kg' && W) $('zt').innerHTML = ztrata(W.kg, +String(e.target.value).replace(',', '.') || 0); } });
     el.addEventListener('keydown', e => { if (e.target.dataset.a === 'ctecka' && e.key === 'Enter') { e.preventDefault(); pipni(e.target.value); e.target.value = ''; } });
     ukNacti();
-    get('smesi').then(L => { if (Array.isArray(L) && L.length) { LIST = L; const x = $('sm'); if (x) x.innerHTML = '<option value="">🥣 Míchat bez úkolu — vyber směs</option>' + opts(); } }).catch(() => {});
     const q = new URLSearchParams(location.search);
-    if (q.get('michat')) start(q.get('michat'), +q.get('kg') || 0, null);
+    get('smesi').then(L => { if (Array.isArray(L) && L.length) { LIST = L; const x = $('sm'); if (x) x.innerHTML = '<option value="">🥣 Míchat bez úkolu — vyber směs</option>' + opts();
+      const y = $('nsm'); if (y) y.innerHTML = '<option value="">— vyber směs —</option>' + opts(); } }).catch(() => {})
+      // ?michat= after the list is loaded (firm mixes come only from the server)
+      .finally(() => { if (q.get('michat')) start(q.get('michat'), +q.get('kg') || 0, null); });
   }
   window.NWMichani = { on: true, render, archiv: el => { css(); el.classList.add('nwmi'); archiv(el, 365); } };
 })();
