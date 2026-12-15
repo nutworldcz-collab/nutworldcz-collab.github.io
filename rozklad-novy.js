@@ -237,19 +237,22 @@
   }
 
   // ── ⏳ DMT + lot of the last production right on the row (Jan 2026-12-06) — one request for all products, 2 min cache
-  let LOTY = null, LOTY_T = 0;
+  let LOTY = null, LOTY_T = 0, PRIJ = {};
   function dmtRadky() {
     if (typeof SKLAD_ON === 'undefined' || !SKLAD_ON) return;
     if (!LOTY || Date.now() - LOTY_T > 120000) {
-      if (LOTY_T >= 0) { LOTY_T = -1; fetch('/api/sklad/posledni_vyroby', {credentials: 'same-origin'}).then(r => r.ok ? r.json() : {})
-        .then(d => { LOTY = d || {}; LOTY_T = Date.now(); dmtRadky(); }).catch(() => { LOTY_T = Date.now(); }); }
+      if (LOTY_T >= 0) { LOTY_T = -1;
+        const js = u => fetch(u, {credentials: 'same-origin'}).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+        Promise.all([js('/api/sklad/posledni_vyroby'), js('/api/sklad/dmt_prijmy')])
+          .then(([d, p]) => { LOTY = d || {}; PRIJ = p || {}; LOTY_T = Date.now(); dmtRadky(); }); }
       if (!LOTY) return;
     }
     const dnes = new Date(TODAY);
     document.querySelectorAll('.nv-blok .product-row[data-code]').forEach(r => {
-      // the raw material lying on the balírna (FEFO) is what gets packed now → its DMT for every gramáž of the kind;
-      // without it, the DMT of the last production of this exact product (Jan 2026-12-06: „DMT jen u jednoho, stejný druh“)
-      const sk = r.closest('.nv-blok') && r.closest('.nv-blok').querySelector('.nv-sklad'), su = sk && NV.lot && NV.lot[sk.dataset.k];
+      // the raw material's NEWEST receipt = what gets packed now (Jan 2026-12-15: an older delivery is most likely sold out,
+      // until the stock tracks sacks) → its DMT for every gramáž of the kind; without it, the last production of this product
+      const sk = r.closest('.nv-blok') && r.closest('.nv-blok').querySelector('.nv-sklad'),
+        su = (sk && PRIJ[sk.dataset.k]) || PRIJ[String(r.dataset.code || '').replace(/^G:/, '').replace(/^SKX/i, '').split(/[\/>@]/)[0]];
       const k = String(r.dataset.vref || r.dataset.code || '').replace(/^SKX/i, ''), vy = LOTY[k] || LOTY[k.replace(/(\/\d+)G$/i, '$1')];
       // no own production of this gramáž → newest production of any gramáž of the same kind (same raw material)
       let dr = null;
@@ -264,7 +267,8 @@
       el.className = 'nv-dmt' + (su ? ' sur' : '') + (dni < 0 ? ' pryc' : dni < 60 ? ' brzy' : '');
       el.textContent = `⏳ DMT ${+d}. ${+m}. ${y}`;
       const c = String(x.cas || '').slice(0, 10).split('-');
-      el.title = su ? `Surovina na balírně, bere se první (nejkratší DMT): šarže ${su.sarze || '?'} · ${String(su.mn).replace('.', ',')} kg${dni < 0 ? ' — PROŠLÉ' : dni < 60 ? ' — končí do ' + dni + ' dní' : ''}`
+      const pk = su && su.kdy ? su.kdy.split('-') : [];
+      el.title = su ? `Poslední příjem suroviny${pk.length === 3 ? ' ' + (+pk[2]) + '. ' + (+pk[1]) + '.' : ''}: šarže ${su.sarze || '?'} (starší příjem se bere jako vyprodaný)${dni < 0 ? ' — PROŠLÉ' : dni < 60 ? ' — končí do ' + dni + ' dní' : ''}`
         : (dr ? `Stejný druh (${dr.kod}) — ` : '') + `Poslední výroba: šarže ${x.sarze}${c.length === 3 ? ' · ' + (+c[2]) + '. ' + (+c[1]) + '.' : ''} (${x.doklad}, ${x.ks} ks)${dni < 0 ? ' — PROŠLÉ' : dni < 60 ? ' — končí do ' + dni + ' dní' : ''}`;
     });
   }
