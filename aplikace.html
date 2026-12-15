@@ -1458,6 +1458,7 @@ async function drawPich() {
   const send = async (body, el) => { if (el) el.disabled = true; try { const r = await pApi(body); const o = (r.zaznam && r.zaznam.overeni) || {}, lp = ((r.zaznam && r.zaznam.pauzy) || []).slice(-1)[0] || {};
       const v = body.akce === 'pauza' ? lp.ov_od : body.akce === 'konec_pauzy' ? lp.ov_do : o[body.akce === 'prisel' ? 'prichod' : 'odchod'];
       if (v && !v.ok) toast({title: '⚠️ Zapsáno s označením', body: !v.qr ? 'Bez QR kódu.' : v.m == null ? 'Bez polohy. ' + (POLOHA_PROC[v.chyba] || 'Poloha se nepodařila zjistit.') : `Telefon byl ${v.m} m od provozovny.`});
+      else if (body.akce === 'prisel' || body.akce === 'odchod') toast({title: body.akce === 'prisel' ? '✅ Příchod zapsán' : '👋 Odchod zapsán', body: 'Hotovo, nic dalšího není potřeba.'});
       drawPich(); } catch (e) { msg(e.message, true); if (el) el.disabled = false; } };
   const clock = async (akce, el, extra) => {
     let r;
@@ -1468,7 +1469,8 @@ async function drawPich() {
     send({akce, ...r, ...(extra || {})}, el);
   };
   if ($('#p-in')) $('#p-in').onclick = e => clock('prisel', e.target);
-  if ($('#p-out')) $('#p-out').onclick = e => clock('odchod', e.target);
+  // Jan 2026-12-14: right after clocking in the same spot shows „Odcházím“ — a second tap must not read as leaving
+  if ($('#p-out')) $('#p-out').onclick = e => { if (presence < 15 && !confirm(`Příchod máš zapsaný v ${d.from} ✅\n\nOpravdu už odcházíš?`)) return; clock('odchod', e.target); };
   // breaks also by the QR next to the changing room (Jan 2026-11-27) — start and end
   if ($('#p-ko')) $('#p-ko').onclick = e => clock('pauza', e.target, {typ: 'koureni'});
   if ($('#p-ji')) $('#p-ji').onclick = e => clock('pauza', e.target, {typ: 'jidlo'});
