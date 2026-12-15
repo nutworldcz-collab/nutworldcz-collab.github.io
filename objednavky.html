@@ -1284,34 +1284,34 @@ async function renderDarkovna() {
           ${!hot && x.dni >= 2 ? `<span class="nh-old" title="Nejstarší objednávka z ${fmtDate(x.od)}">⏰ čeká ${x.dni} ${x.dni < 5 ? 'dny' : 'dní'}</span>`
             : !hot && x.od ? `<span class="dk-od">od ${x.dni ? 'včera' : 'dnes'}</span>` : ''}
           <span style="flex:1"></span>
-          <span><b style="font-size:18px">${x.zbyva}</b> ks zbývá <span style="color:#a07850">(objednáno ${x.ks}${x.hotovo ? ', hotovo ' + x.hotovo : ''})</span></span>
-          ${hot ? '<span class="sklad-badge ok">✓ hotovo</span>' : `<span class="sklad-badge ${ok ? 'ok' : cast ? 'cast' : 'nic'}">${ok ? '✓ komponenty jsou' : cast ? `komponenty na ${x.lze} ks` : '⏳ čeká na balírnu'}</span>`}
+          <span><b style="font-size:22px">${hot ? x.ks : x.zbyva}</b> ks${x.hotovo && !hot ? ` <span style="color:#a07850">(hotovo ${x.hotovo} z ${x.ks})</span>` : ''}</span>
+          ${hot ? '<span class="sklad-badge ok">✓ hotovo</span>' : `<span class="sklad-badge ${ok ? 'ok' : cast ? 'cast' : 'nic'}" style="font-size:14px">${ok ? '✅ můžeš skládat' : cast ? `🟡 můžeš ${x.lze} z ${x.zbyva}` : '⏳ čeká na balírnu'}</span>`}
         </div>
         <div style="background:#fff8e6;border:1.5px solid #f7ab31;border-radius:10px;padding:8px 12px;margin:8px 0;font-size:15px">
           📦 Do: <b style="font-size:17px">${h(x.krabicka)}</b>${x.rozmery ? ` <span style="color:#a07850">${h(x.rozmery)} mm</span>` : ''}
           <a href="/postupy-darku.html?kod=${encodeURIComponent(String(x.kod).replace(/^SKX/i, ''))}" target="_blank" rel="noopener" style="float:right;font-weight:700;color:#5c381f;text-decoration:none;border:1.5px solid #c8976a;border-radius:8px;padding:1px 8px;background:#fff" title="Standardní postup výroby tohoto dárku (krok za krokem, čas na kus)">📋 Postup</a>
-          ${(x.kompletace || []).length ? `<div style="font-size:13.5px;margin-top:3px">Dárkovna přidá na 1 ks: ${x.kompletace.map(c => `<b>${h(c.nazev)}</b>${c.ks !== 1 ? ' ' + c.ks + '×' : ''}`).join(' · ')}</div>` : ''}</div>
+          ${(x.kompletace || []).length ? `<span style="font-size:14px;color:#5c381f"> · přidat: ${x.kompletace.map(c => `<b>${h(c.nazev)}</b>${c.ks !== 1 ? ' ' + c.ks + '×' : ''}`).join(' · ')}</span>` : ''}</div>
         ${KPm[String(x.kod).replace(/^SKX/i, '')] ? (k => `<div style="background:#fff3d6;border:1.5px dashed #b45309;border-radius:10px;padding:6px 10px;margin:6px 0;font-size:14px;color:#7a3d00">
           📦 <b>V balírně se sbírá: ${k.hotovo_druhu}/${k.druhu} druhů</b> (${k.sacku} sáčků)${k.chybi.length ? ' · chybí: <b>' + h(k.chybi.join(', ')) + '</b>' : ' · všechno je, komplet jde k vám'}${k.od ? ' · leží od ' + fmtDate(k.od.slice(0, 10)) + ' ' + k.od.slice(11, 16) : ''}</div>`)(KPm[String(x.kod).replace(/^SKX/i, '')]) : ''}
         ${x.starsi ? `<div style="font-size:13px;color:#b45309">⏮ + ${x.starsi} ks ze starších dnů ještě čeká (sáčky dostávají nejdřív starší objednávky)</div>` : ''}
-        <div style="font-size:13px;color:#a07850;margin-top:4px">${x.druh ? `Dárek „více druhů“ — tahle karta je jen druh <b>${h(x.slozky[0].nazev)}</b>, ostatní druhy mají vlastní karty` : x.rollup ? '1 sáček podle druhu, který si zákazník vybral' : 'Komponenty — kdo dělá a kolik je v dárkovně'}:</div>
+        <div style="font-size:13px;color:#a07850;margin-top:4px">${x.druh ? 'Sáček z balírny' : x.rollup ? 'Sáčky z balírny — 1 sáček podle druhu, který si zákazník vybral' : 'Sáčky z balírny'}:</div>
         <table style="width:100%;border-collapse:collapse;font-size:14px;margin:2px 0 6px">${(x.rollup ? [...x.slozky].sort((a, b) => (b.objednano || 0) - (a.objednano || 0)) : x.slozky).map(c => {
           const kdoDela = dkKdoDela(c, x), kdoPred = Object.entries(c.kdo || {}).map(([k, v]) => `${h(k.split(' ')[0])} ${v}`).join(', ');
           const ok = x.rollup ? c.predano > 0 : c.predano >= c.na_kus * Math.max(x.zbyva, 1);
           return `<tr style="border-bottom:1px solid #efe5da"><td style="padding:4px 6px;width:24px">${ok ? '✅' : c.predano > 0 ? '🟡' : '⏳'}</td>
             <td style="padding:4px 6px"><b>${h(c.nazev)}</b> ${c.g} g <span class="prod-code-inline" data-nvk="${h(String(c.key).split('/')[0])}" title="Náhled produktu">${h(c.key)}</span>
 </td>
-            <td style="padding:4px 6px;white-space:nowrap">${x.rollup ? `<span style="font-size:15px">zákazníci zvolili <b style="font-size:17px;color:#da1668">${c.objednano || 0}</b></span><br>` : ''}v dárkovně <b>${c.predano}</b>${x.rollup ? '' : ' / potřeba ' + c.na_kus * x.zbyva}${c.ceka ? `<br><span style="color:#b45309;font-size:12px">📤 ${c.ceka} čeká na převzetí</span>` : ''}</td>
+            <td style="padding:4px 6px;white-space:nowrap">v dárkovně <b style="font-size:16px">${c.predano}</b> z ${x.druh ? x.zbyva : x.rollup ? (c.objednano || 0) : c.na_kus * x.zbyva}${c.ceka ? `<br><span style="color:#b45309;font-size:12px">📤 ${c.ceka} čeká na převzetí</span>` : ''}</td>
             <td style="padding:4px 6px;color:#5c381f">${kdoDela || '<span style="color:#a07850">nikdo nedělá</span>'}${kdoPred ? `<br><span style="font-size:12px;color:#a07850">předali: ${kdoPred}</span>` : ''}</td></tr>`; }).join('')}</table>
         ${x.kOdeslani > 0 ? `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#eef6e8;border:2px solid #2d5a1b;border-radius:10px;padding:8px 12px;margin:6px 0">
             <span style="font-size:15px;color:#2d5a1b"><b>${x.kOdeslani} ks</b> hotových čeká na předání na expediční sklad${x.naSklad ? ` (už odesláno ${x.naSklad})` : ''}</span>
             <button class="view-btn" data-sklad="${i}" style="background:#2d5a1b;border-color:#2d5a1b;color:#fff;margin-left:auto">🚚 Na expediční sklad + štítek</button></div>` : ''}
         ${hot ? `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="view-btn" data-dkst="${i}" title="Vytisknout štítek na krabici znovu (šarže + DMT z posledního dokončení)">🏷 Štítek</button></div>`
           : `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${window.NWUkoly && NWUkoly.on() ? dkUkol(x) : ''}
-          <button class="view-btn" data-dk="${i}" ${x.lze ? '' : 'title="Od balírny ještě nic nepřišlo — jde dokončit i tak (potvrdíš)"'}>✅ Hotovo</button>
-          <button class="view-btn" data-dksklad="${i}" style="background:#2d5a1b;border-color:#2d5a1b;color:#fff" title="Dokončí dárek (štítek na krabici) a hned ho předá na expediční sklad s lístkem">✅ Hotovo + 🚚 na expediční sklad</button>
-          <button class="view-btn" data-dkst="${i}" title="Vytisknout štítek na krabici znovu (šarže + DMT z posledního dokončení) — když se pokazil nebo došel">🏷 Štítek</button>
-          <span style="font-size:12.5px;color:#8a6a4a">🏷 po Hotovo vyjede <b>jeden štítek na krabici</b> — šarže + nejkratší trvanlivost z obsahu</span></div>`}
+          <button class="view-btn" data-dksklad="${i}" style="${x.lze ? 'background:#2d5a1b;border-color:#2d5a1b;color:#fff;' : 'opacity:.55;'}font-size:15px;padding:8px 14px" title="Dokončí dárek, vytiskne jeden štítek na krabici (šarže + nejkratší trvanlivost z obsahu) a předá ho na expediční sklad s lístkem">✅ Hotovo + 🚚 na expedici</button>
+          <button class="view-btn" data-dk="${i}" title="Jen dokončit (štítek na krabici), na expediční sklad až později${x.lze ? '' : ' — od balírny ještě nic nepřišlo, jde dokončit i tak (potvrdíš)'}">✅ Jen hotovo</button>
+          <span style="flex:1"></span>
+          <button class="view-btn" data-dkst="${i}" style="font-size:12.5px;padding:4px 9px" title="Vytisknout štítek na krabici znovu (šarže + DMT z posledního dokončení) — když se pokazil nebo došel">🏷 Znovu štítek</button></div>`}
       </div>`; }).join('') || '<div class="state-msg">Žádné dárky v tomto dni.</div>'}
   </div>`;
   dkFotky(box);
