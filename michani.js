@@ -100,12 +100,12 @@
     set(l);
     $('zadat').hidden = !NWUkoly.muzeZadat();
   }
-  function zadatForm() {
+  function zadatForm(pre = {}) {
     const ov = document.createElement('div'); ov.className = 'nwmi-sheet';
     ov.innerHTML = `<div class="in nwmi" style="margin:0"><h3>➕ Úkol na míchání</h3>
       <label class="l">Směs (naše receptura)</label><select data-z="kod" style="width:100%"><option value="">— vyber směs —</option>${opts()}</select>
       <div class="r"><div><label class="l">Kolik kg</label><input data-z="kg" type="number" step="0.5" min="0.5" inputmode="decimal" style="width:110px"></div>
-      <div style="flex:1"><label class="l">Kdo</label><select data-z="kdo" style="width:100%"><option value="">🙋 Volný — vezme si ho, kdo je píchnutý</option>${NWUkoly.lide().filter(p => !p.role || ['vyroba', 'brigadnik', 'sklad', 'balirna_vedouci'].includes(p.role)).map(p => `<option>${esc(p.jmeno || p)}</option>`).join('')}</select></div></div>
+      <div style="flex:1"><label class="l">Kdo</label><select data-z="kdo" style="width:100%"><option value="">🙋 Volný — vezme si ho, kdo je píchnutý</option>${NWUkoly.lideDilna('balirna').map(p => `<option>${esc(p.jmeno)}</option>`).join('')}</select></div></div>
       <div data-z="rec" class="m"></div><div class="msg err" data-z="err" hidden></div>
       <div class="r" style="justify-content:flex-end"><button class="b lite" data-z="x">Zpět</button><button class="b ok" data-z="ok">Zadat úkol</button></div></div>`;
     document.body.appendChild(ov);
@@ -113,6 +113,7 @@
     const upd = () => { const kg = +String(z('kg').value).replace(',', '.') || 0, r = recept(z('kod').value, kg);
       z('rec').innerHTML = r.length ? (kg ? '🧮 Na ' + fmt(kg, 1) + ' kg: ' + r.map(x => `${esc(x.nazev)} <b>${fmt(x.kg)} kg</b>`).join(' · ') : '') + '<div style="margin-top:6px">📖 Návod</div>' + navod(r, kg) : ''; };
     z('kod').onchange = upd; z('kg').oninput = upd;
+    if (pre.kod) { z('kod').value = pre.kod; if (pre.kg) z('kg').value = pre.kg; upd(); }
     z('x').onclick = () => ov.remove(); ov.addEventListener('click', e => { if (e.target === ov) ov.remove(); });
     z('ok').onclick = async () => {
       const kod = z('kod').value, kg = +String(z('kg').value).replace(',', '.') || 0, kdo = z('kdo').value, s = smes(kod), err = z('err');
@@ -237,7 +238,7 @@
         Šarže směsi <b>${esc(r.sarze_vyrobku)}</b> · min. trvanlivost do <b>${fdate(r.dmt)}</b> <span class="m">(= nejkratší DMT surovin; napiš na kbelík, když netiskneš)</span>
         <div class="r"><a class="b lite" style="text-decoration:none" href="/denik-michani.html?doklad=${encodeURIComponent(r.doklad.cislo)}">📒 Doplnit deník míchání</a>
         <a class="b lite" style="text-decoration:none" href="/sklad.html#polotovary" target="_blank">🖨 Štítek kbelíku (sklad)</a></div></div>${sur}`;
-      W = null; NWUkoly && NWUkoly.refresh(); archiv();
+      W = null; NWUkoly && NWUkoly.refresh(); archiv(); potreba();
     } catch (e) { msg('out', 'err', esc(e.message)); ok.disabled = false; }
   }
 
@@ -250,18 +251,59 @@
   }
 
   // ---------- archive (PM documents: what, kg, raw lots + DMT, mix lot + DMT, who)
+  let AR = null;
   async function archiv(el, dni = 60) {
     el = el || (root && $('arch')); if (!el) return;
-    const od = new Date(Date.now() - dni * 864e5).toISOString().slice(0, 10);
+    const own = root && el === $('arch');
+    const od = own && $('aod').value ? $('aod').value : new Date(Date.now() - dni * 864e5).toISOString().slice(0, 10);
+    const dO = own && $('ado').value ? '&do=' + $('ado').value : '';
     try {
-      const L = await get('michani?od=' + od);
+      AR = await get('michani?od=' + od + dO);
+      archivDraw(el, own ? $('aq').value : '', dni);
+    } catch (e) { el.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+  }
+  // search: mix (code/name), lot of the mix, lot or code of a raw material
+  function archivDraw(el, q, dni) {
+    q = String(q || '').trim().toLowerCase();
+    const has = v => String(v || '').toLowerCase().includes(q);
+    const L = (AR || []).filter(x => !q || has(x.kod) || has(x.nazev) || has(x.sarze) || has(x.cislo)
+      || (x.suroviny || []).some(r => has(r.sarze) || has(r.kod) || has(r.nazev) || has(r.jednotka)));
+    {
       el.innerHTML = L.length ? `<div class="tb"><table><tr><th>Kdy · kdo</th><th>Směs</th><th>Kg</th><th>Šarže · DMT směsi</th><th>Suroviny (šarže · DMT · kg)</th></tr>${L.map(x => `<tr>
         <td>${new Date(x.cas).toLocaleString('cs-CZ', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}<div class="m">${esc(x.kdo)}</div></td>
         <td><span class="k">${esc(x.kod)}</span> ${esc(x.nazev)}<div class="m">${esc(x.cislo)}</div></td><td><b>${fmt(x.kg, 1)}</b>${x.plan ? `<div style="font-size:12px">${ztrata(x.plan, x.kg) || '<span class="m">= plán</span>'}</div>` : ''}</td>
         <td><b>${esc(x.sarze)}</b><div style="${dmtSt(x.dmt)}">${fdate(x.dmt)}</div></td>
         <td>${x.suroviny.map(s => `<div class="m"><span class="k">${esc(s.kod)}</span> ${esc(s.nazev)} · ${esc(s.sarze || '—')} · <span style="${dmtSt(s.dmt)}">${fdate(s.dmt)}</span> · ${fmt(s.kg, 2)} kg</div>`).join('')}</td></tr>`).join('')}</table></div>`
-        : `<p class="m">Za posledních ${dni} dní nic namícháno přes sklad.</p>`;
-    } catch (e) { el.innerHTML = `<div class="msg err">${esc(e.message)}</div>`; }
+        : `<p class="m">${q ? 'Nic neodpovídá hledání.' : 'V tomto období se nic nemíchalo.'}</p>`;
+    }
+  }
+
+  // ---------- 📋 how much of each mix is needed (server plan: open e-shop orders CZ+SK + firm orders − already mixed)
+  let PL = null;
+  async function potreba() {
+    try { PL = (await get('polotovary')).plan; } catch (e) { msg('pot', 'err', esc(e.message)); return; }
+    potrebaDraw();
+  }
+  function potrebaDraw() {
+    if (!PL) return;
+    const dni = +$('pobd').value, DO = new Date(Date.now() + dni * 864e5).toISOString().slice(0, 10);
+    const v = d => d === 'bez termínu' || d <= DO;
+    const R = (PL.smesi || []).map(x => {
+      const firmy = Object.entries(x.firmy || {}).filter(([d]) => v(d)).reduce((a, [, n]) => a + n, 0);
+      const pozdeji = Object.entries(x.firmy || {}).filter(([d]) => !v(d)).reduce((a, [, n]) => a + n, 0);
+      const pot = x.eshop + firmy;
+      return { ...x, firmyObd: firmy, pozdeji, pot, nam: Math.max(pot - x.na_sklade, 0) };
+    }).filter(x => x.pot > 0 || x.pozdeji > 0).sort((a, b) => b.nam - a.nam || b.pot - a.pot);
+    const tot = R.reduce((a, x) => a + x.nam, 0);
+    $('pot').innerHTML = R.length ? `<div class="tb"><table><tr><th>Směs</th><th>E-shop</th><th>Firmy</th><th>Potřeba</th><th>Namícháno</th><th>Namíchat</th><th></th></tr>${R.map(x => `<tr>
+      <td><span class="k">${esc(x.kod)}</span> ${esc(x.nazev)}${x.zakazky.length ? `<div class="m">${x.zakazky.map(z => `🏢 ${esc(z.nazev)} · ${fmt(z.kg)} kg${z.termin ? ' · ' + fdate(z.termin) : ''}`).join('<br>')}</div>` : ''}</td>
+      <td>${x.eshop ? fmt(x.eshop) + ' kg<div class="m">' + x.objednavek + ' obj.</div>' : ''}</td>
+      <td>${x.firmyObd ? fmt(x.firmyObd) + ' kg' : ''}${x.pozdeji ? `<div class="m">+ ${fmt(x.pozdeji)} kg později</div>` : ''}</td>
+      <td><b>${fmt(x.pot)} kg</b></td><td>${x.na_sklade ? fmt(x.na_sklade) + ' kg' : ''}</td>
+      <td>${x.nam ? `<b style="color:#b91c1c">${fmt(x.nam)} kg</b><div class="m">${fmt(x.nam / KBELIK, 1)} kbelíku</div>` : '<span style="color:#2d5a1b">✓</span>'}</td>
+      <td style="white-space:nowrap">${x.nam ? `<button class="b lite" data-pm="${esc(x.kod)}" data-kg="${Math.ceil(x.nam * 2) / 2}">🥣 Míchat</button>${window.NWUkoly && NWUkoly.muzeZadat() ? ` <button class="b lite" data-pu="${esc(x.kod)}" data-kg="${Math.ceil(x.nam)}">➕ Úkol</button>` : ''}` : ''}</td></tr>`).join('')}
+      <tr><td colspan="5"><b>Celkem namíchat</b></td><td><b style="color:#b91c1c">${fmt(tot, 1)} kg</b></td><td></td></tr></table></div>`
+      : '<p class="m">Na toto období se nic míchat nemusí.</p>';
   }
 
   function render(el) {
@@ -269,15 +311,28 @@
     el.innerHTML = `<h3>📋 Úkoly míchání</h3><div class="r"><button class="b lite" data-mi="zadat" hidden>➕ Zadat úkol</button>
       <select data-mi="sm" style="max-width:260px"><option value="">🥣 Míchat bez úkolu — vyber směs</option>${opts()}</select></div>
       <div data-mi="uk"><p class="m">Načítám…</p></div><div data-mi="prace"></div>
+      <details data-mi="pd" open><summary><h3 style="display:inline">📋 Kolik které směsi je potřeba</h3></summary>
+      <div class="r"><div><label class="l">Zakázky firem s termínem do</label><select data-mi="pobd"><option value="0">Dnes</option><option value="1">Zítra</option><option value="7" selected>Týden</option><option value="14">2 týdny</option><option value="31">Měsíc</option><option value="9999">Vše</option></select></div></div>
+      <div data-mi="pot"><p class="m">Načítám…</p></div>
+      <p class="m">Potřeba = otevřené objednávky e-shopu 🇨🇿+🇸🇰 (bez toho, co už leží hotové) + zakázky firem s termínem v období − co už je namícháno v kbelících.</p></details>
       <details data-mi="nd"><summary><h3 style="display:inline">📖 Návody směsí — 1 kg a 20 kg (kbelík)</h3></summary>
       <select data-mi="nsm" style="max-width:100%;margin:6px 0"><option value="">— vyber směs —</option>${opts()}</select><div data-mi="nout"></div></details>
-      <details data-mi="ad"><summary><h3 style="display:inline">📜 Archiv míchání — šarže a DMT</h3></summary><div data-mi="arch"></div></details>`;
+      <details data-mi="ad"><summary><h3 style="display:inline">📜 Co se kdy míchalo — šarže a DMT</h3></summary>
+      <div class="r"><div><label class="l">Od</label><input type="date" data-mi="aod"></div><div><label class="l">Do</label><input type="date" data-mi="ado"></div>
+      <div style="flex:1;min-width:200px"><label class="l">Hledat (směs, šarže směsi nebo suroviny, pytel)</label><input data-mi="aq" placeholder="např. 161, Alza nebo P000418" style="width:100%"></div></div>
+      <div data-mi="arch"></div></details>`;
     $('zadat').onclick = zadatForm;
     $('sm').onchange = e => { if (e.target.value) { start(e.target.value, 0, null); e.target.value = ''; } };
     $('nsm').onchange = e => { $('nout').innerHTML = e.target.value ? navod(recept(e.target.value, 0)) : ''; };
-    $('ad').addEventListener('toggle', () => { if ($('ad').open) archiv(); });
+    $('ad').addEventListener('toggle', () => { if ($('ad').open && !AR) archiv(); });
+    ['aod', 'ado'].forEach(k => $(k).addEventListener('change', () => archiv()));
+    $('aq').addEventListener('input', () => archivDraw($('arch'), $('aq').value));
+    $('pobd').onchange = potrebaDraw;
+    potreba();
     el.addEventListener('click', e => {
       const s = e.target.closest('[data-start]'); if (s) { const t = UK.find(x => String(x.id) === s.dataset.start); if (t) start(t.kod || t.ref.split(':')[2], t.ks, t); return; }
+      const pm = e.target.closest('[data-pm]'); if (pm) return start(pm.dataset.pm, +pm.dataset.kg || 0, null);
+      const pu = e.target.closest('[data-pu]'); if (pu) return zadatForm({ kod: pu.dataset.pu, kg: pu.dataset.kg });
       const h = e.target.closest('[data-hledat]'); if (h) return hledat(h.dataset.hledat);
       const p = e.target.closest('[data-pryc]'); if (p) { const [k, j] = p.dataset.pryc.split('|'); W.pytle[k] = (W.pytle[k] || []).filter(x => x.jednotka !== j); return praceDraw(); }
       const a = e.target.closest('[data-a]'); if (!a) return;
