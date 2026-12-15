@@ -629,7 +629,22 @@ function api(path, p={}) {
 function saveCache(l,c){ try{localStorage.setItem(CACHE_KEY,JSON.stringify({lists:l,cards:c,ts:Date.now()}));}catch(e){} }
 function loadCache(){ try{return JSON.parse(localStorage.getItem(CACHE_KEY));}catch(e){return null;} }
 
+/* 🏢 Firm mixes (Alza B01/B02, Vilgain…, Jan 2026-12-15): recipes only from the server (/api/sklad/smesi, never in the public repo);
+   firm cards list only the product name („Bery Jones Směs ořechů natural 500g“) → matched by name to the firm mix */
+window.NW_FIRM_MIX={}; let FIRM_MATCH=[];
+const NW_FIRM_READY=(location.hostname.endsWith('github.io')?Promise.resolve([]):
+  Promise.race([fetch('/api/sklad/smesi',{credentials:'same-origin'}).then(r=>r.ok?r.json():[]),new Promise(ok=>setTimeout(()=>ok([]),4000))]).catch(()=>[]))
+  .then(L=>{ (Array.isArray(L)?L:[]).filter(s=>s.firma&&!(window.NW_S&&NW_S.get(s.kod))).forEach(s=>{ NW_FIRM_MIX[s.kod]=s; });
+    if(window.NW_S&&!NW_S._firm){ const g=NW_S.get, a=NW_S.all; NW_S.get=k=>g(k)||NW_FIRM_MIX[String(k)]||null; NW_S.all=()=>a().concat(Object.values(NW_FIRM_MIX)); NW_S._firm=1; }
+    const norm=t=>String(t||'').toLowerCase().replace(/\s+/g,' ').trim();
+    FIRM_MATCH=Object.values(NW_FIRM_MIX).map(s=>[norm(s.nazev.replace(/\s*\([A-Z]\d{2}\)|\s*[—–-]\s.*$/g,'')),s]).filter(x=>x[0].length>=10).sort((a,b)=>b[0].length-a[0].length);
+    window.firmMixFor=name=>{ const t=norm(name), m=FIRM_MATCH.find(x=>t.includes(x[0])); if(!m) return null;
+      const g=t.match(/(\d+(?:[.,]\d+)?)\s*(kg|g)\b/); return g?{kod:m[1].kod,nazev:m[1].nazev,gram:g[1]+g[2],obal:''}:null; };
+  });
+window.firmMixFor=()=>null;
+
 async function loadData(force=false) {
+  await NW_FIRM_READY;
   document.getElementById('refresh-info').textContent='načítám…';
   document.getElementById('main-content').innerHTML='<div class="state-box"><div class="spinner"></div><p>Načítám zakázky z Trella…</p></div>';
   const cache=loadCache();
@@ -705,6 +720,8 @@ function parseCard(card){
     }
     if(cur) produkty.push(cur);
   }
+  // firm mix bag without composition on the card (Alza EDI) → its mix as the composition
+  produkty.forEach(p=>{ if(!p.isSluzba&&!p.slozeni.length){ const f=firmMixFor(p.nazev); if(f) p.slozeni=[f]; } });
   // Personalizace sekce
   const psect=desc.match(/##\s*✏️\s*Personalizace\n+([\s\S]*?)(?:\n##\s|$)/);
   let personalizace='';
@@ -1354,7 +1371,7 @@ function mixBlockHtml(kod,kgLeft){
     return `<div class="smes-comp-row" style="cursor:default;padding-left:24px"><div class="smes-comp-name">${c.nazev}<span class="smes-comp-kod">kód ${c.kod}</span></div>`+
       `<span class="smes-comp-gram">${pct!=null?pct.toLocaleString('cs')+' %':''}</span><div class="smes-comp-kg">${fmtKg(c.kg)}</div></div>`;
   }).join('');
-  return `<div class="pack-hdr" style="background:#fff8e1"><span class="pack-darek">🥣 Namíchat ${fmtKg(kgLeft)} — recept ze smesi.csv</span></div>${rows}`;
+  return `<div class="pack-hdr" style="background:#fff8e1"><span class="pack-darek">🥣 Namíchat ${fmtKg(kgLeft)} — ${NW_FIRM_MIX[kod]?'recept z firemního ceníku ('+vzEsc(NW_FIRM_MIX[kod].firma)+')':'recept ze smesi.csv'}</span></div>${rows}`;
 }
 
 /* ═══ OBALY: co do čeho jde (obaly-data.js = obaly.csv + obaly_slozeni.csv + komponenty, Jan 2026-11-26) ═══ */
@@ -1695,7 +1712,7 @@ function renderVyroba(cards){
     const panel=document.createElement('details');
     panel.className='icard smes-icard'; panel.open=true; panel.style.marginBottom='14px';
     panel.innerHTML=`<summary class="ihdr" style="cursor:pointer;list-style:none"><div class="iname-wrap"><div class="iname">🥣 Míchání — suroviny celkem<span class="smes-badge">zbývá</span></div>`+
-      `<div class="ikod">součet za všechny nehotové zakázky se směsmi · recepty ze smesi.csv</div></div><div class="itotal-kg">${fmtKg(tot)}</div></summary>`+
+      `<div class="ikod">součet za všechny nehotové zakázky se směsmi · recepty ze smesi.csv a firemních ceníků</div></div><div class="itotal-kg">${fmtKg(tot)}</div></summary>`+
       [...mixNeed.values()].sort((a,b)=>a.nazev.localeCompare(b.nazev,'cs')).map(c=>
         `<div class="smes-comp-row" style="cursor:default;padding-left:14px"><div class="smes-comp-name"><b>${c.nazev}</b><span class="smes-comp-kod">kód ${c.kod}</span></div>`+
         `<span class="smes-comp-gram">do směsí ${[...c.via].join(', ')}</span><div class="smes-comp-kg">${fmtKg(c.kg)}</div></div>`).join('');
