@@ -821,6 +821,7 @@ function render(){
   else if(activeView==='darkovna') renderDarkovnaF(cards);
   else if(activeView==='den') renderDen(cards);
   else renderVyroba(cards);
+  if(['firmy','vyroba'].includes(activeView)){ const m=mixSouhrnEl(cards), mc=document.getElementById('main-content'); if(m) mc.insertBefore(m,mc.firstChild); }
 }
 
 function updateSummary(cards){
@@ -940,17 +941,74 @@ function mixRowsHtml(kod,gPerKs,ks,pad){
   return L.map(c=>`<div class="smes-comp-row" style="cursor:default;padding-left:${pad}px"><div class="smes-comp-name">${vzEsc(c.nazev)}<span class="smes-comp-kod">kód ${vzEsc(c.kod)}</span></div>`+
     `<span class="smes-comp-gram">${(Math.round(c.g/gPerKs*1000)/10).toLocaleString('cs')} %${ks?` · ${fmtG(c.g)}/ks`:''}</span><div class="smes-comp-kg">${fmtKgMix(c.g*(ks||1)/1000)}</div></div>`).join('');
 }
-function mixZakazkaHtml(produkty){   // whole order: how much of each mix to mix + ingredients total
+/* 🥣 Mixes per order + total (Jan 2026-12-15): every firm order shows how much of each mix it needs (with a task),
+   the top panel sums each mix over all shown orders (with one summary task). Items already ticked off are left out.
+   Tasks = mixing tasks of the mixing page: ref polotovar:michani:<kod> (summary) / polotovar:michani:<kod>:<card> (one order) */
+function cardMixes(card){
   const mixes=new Map();
-  produkty.forEach(p=>{ if(p.isSluzba) return; p.slozeni.forEach(s=>{ if(getDarkyKod(s)||!isMixKod(s.kod)) return;
-    const kg=gramToKg(s.gram)*p.ks; if(!kg) return;
-    if(!mixes.has(s.kod)) mixes.set(s.kod,{kod:s.kod,kg:0,bal:[]});
-    const m=mixes.get(s.kod); m.kg+=kg; m.bal.push(`${p.ks}× ${s.gram}`); }); });
+  const add=(kod,kg,txt)=>{ if(!kg) return; if(!mixes.has(kod)) mixes.set(kod,{kod,kg:0,bal:[]}); const m=mixes.get(kod); m.kg+=kg; m.bal.push(txt); };
+  const DD=(typeof DARKY_DATA!=='undefined')?DARKY_DATA:{};
+  card.produkty.forEach((p,pi)=>{ if(p.isSluzba) return; p.slozeni.forEach((s,ci)=>{
+    if(isDone(card.id,pi,ci)) return;
+    const dk=getDarkyKod(s);
+    if(dk){ ((DD[dk]||{}).obsah||[]).forEach(x=>{ if(isMixKod(String(x.kod))) add(String(x.kod),(+x.gram||0)/1000*p.ks,`${p.ks}× ${x.gram} g v dárku`); }); return; }
+    if(!isMixKod(s.kod)) return;
+    add(s.kod,gramToKg(s.gram)*p.ks,`${p.ks}× ${s.gram}`); }); });
+  return mixes;
+}
+let MIX_UK=[];   // open mixing tasks (zdroj polotovar)
+function mixUkRefs(ref,pref){ return MIX_UK.filter(t=>NWUkoly.OPEN(t.stav)&&(pref?String(t.ref||'').startsWith(ref):t.ref===ref)); }
+function mixUkolHtml(kod,kg,ref,firma){
+  if(!window.NWUkoly||!NWUkoly.on()) return '';
+  const S=NW_S.get(kod)||{}, nm=String(S.nazev||kod).replace(/\s*\(směs\)\s*$/i,'');
+  const l=mixUkRefs(ref), zad=l.reduce((a,t)=>a+(+t.ks||0),0);
+  window.MIX_META=window.MIX_META||{};
+  MIX_META[ref]={zdroj:'polotovar',ref,kod,produkt:`${kod} ${nm}`.trim(),gram:'',ks:Math.ceil(kg),dilna:'balirna',ukon:'Míchání',volny:true,
+    firma:firma||'Směsi celkem',text:`Namíchat ${(Math.ceil(kg*2)/2).toLocaleString('cs')} kg ${nm}${firma?' — '+firma:''} (počet = kg)`,onDone:()=>mixUkNacti()};
+  return `<span class="mix-uk">${l.length?NWUkoly.chips(l)+(zad?` <span class="smes-comp-kod">zadáno ${zad} kg</span>`:''):''}`+
+    `${NWUkoly.muzeZadat()?` <button type="button" class="vu-btn" data-mixuk="${vzEsc(ref)}">➕ Úkol míchání</button>`:''}`+
+    ` <a class="vu-btn" style="text-decoration:none" href="/denik-michani.html?michat=${encodeURIComponent(kod)}&kg=${Math.ceil(kg*2)/2}" target="_blank" title="Otevřít míchání s receptem a návodem">🥣 Míchat</a></span>`;
+}
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-mixuk]'); if(!b) return; e.preventDefault(); e.stopPropagation();
+  const m=(window.MIX_META||{})[b.dataset.mixuk]; if(m) NWUkoly.zadat(m); },true);
+async function mixUkNacti(){
+  if(!window.NWUkoly||!NWUkoly.on()) return;
+  const set=l=>{ const n=(l||[]).filter(t=>String(t.ref||'').startsWith('polotovar:michani:')); const ch=JSON.stringify(n.map(t=>t.id+t.stav+t.ks))!==JSON.stringify(MIX_UK.map(t=>t.id+t.stav+t.ks)); MIX_UK=n; if(ch&&['firmy','vyroba'].includes(activeView)) render(); };
+  set(await NWUkoly.sledovat('polotovar',set).catch(()=>[]));
+}
+let MIX_SKLAD=null;   // kg already mixed in buckets (server plan), loaded once
+function mixSkladNacti(){
+  if(MIX_SKLAD||location.hostname.endsWith('github.io')) return;
+  MIX_SKLAD={};
+  fetch('/api/sklad/polotovary',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(j=>{
+    ((j&&j.plan&&j.plan.smesi)||[]).forEach(x=>{ if(x.na_sklade) MIX_SKLAD[x.kod]=x.na_sklade; });
+    document.querySelectorAll('[data-mixsklad]').forEach(el=>{ const v=MIX_SKLAD[el.dataset.mixsklad]; if(v) el.textContent=`· v kbelících ${fmtKg(v)}`; });
+  }).catch(()=>{});
+}
+function mixZakazkaHtml(card){   // one order: how much of each mix + ingredients + task
+  const mixes=cardMixes(card);
   if(!mixes.size) return '';
   const tot=[...mixes.values()].reduce((a,m)=>a+m.kg,0);
   return `<details class="mix-zakazka" open><summary>🥣 Namíchat pro tuto zakázku <b>${fmtKg(tot)}</b> <span>(${mixes.size} ${mixes.size===1?'směs':mixes.size<5?'směsi':'směsí'})</span></summary>`+
-    [...mixes.values()].map(m=>`<div class="mix-z-hdr"><span>${vzEsc(NW_S.get(m.kod).nazev.replace(/\s*\(směs\)\s*$/i,''))} <span class="smes-comp-kod">kód ${vzEsc(m.kod)}</span><br><small>${m.bal.map(vzEsc).join(' + ')}</small></span><b>${fmtKg(m.kg)}</b></div>`+
+    [...mixes.values()].map(m=>`<div class="mix-z-hdr"><span>${vzEsc(NW_S.get(m.kod).nazev.replace(/\s*\(směs\)\s*$/i,''))} <span class="smes-comp-kod">kód ${vzEsc(m.kod)}</span><br><small>${m.bal.map(vzEsc).join(' + ')}</small>`+
+      `<br>${mixUkolHtml(m.kod,m.kg,'polotovar:michani:'+m.kod+':'+card.id,card.firma)}</span><b>${fmtKg(m.kg)}</b></div>`+
       mixRowsHtml(m.kod,m.kg*1000,0,22)).join('')+`</details>`;
+}
+function mixSouhrnEl(cards){   // top panel: each mix summed over all shown orders
+  const T=new Map();
+  cards.filter(c=>!isNabaleno(c.id)).forEach(c=>cardMixes(c).forEach(m=>{ if(!T.has(m.kod)) T.set(m.kod,{kod:m.kod,kg:0,firmy:[]}); const t=T.get(m.kod); t.kg+=m.kg; t.firmy.push({firma:c.firma,kg:m.kg,id:c.id}); }));
+  if(!T.size) return null;
+  mixSkladNacti();
+  const tot=[...T.values()].reduce((a,t)=>a+t.kg,0);
+  const el=document.createElement('details');
+  el.className='icard smes-icard'; el.open=true; el.style.marginBottom='14px';
+  el.innerHTML=`<summary class="ihdr" style="cursor:pointer;list-style:none"><div class="iname-wrap"><div class="iname">🥣 Směsi celkem — kolik namíchat<span class="smes-badge">zbývá</span></div>`+
+    `<div class="ikod">součet za zobrazené zakázky (bez odškrtnutých položek) · úkol tady = jeden úkol na celé množství, úkol u firmy = jen její zakázka</div></div><div class="itotal-kg">${fmtKg(tot)}</div></summary>`+
+    [...T.values()].sort((a,b)=>b.kg-a.kg).map(t=>{ const firmUk=mixUkRefs('polotovar:michani:'+t.kod+':',true).reduce((a,x)=>a+(+x.ks||0),0);
+      return `<div class="smes-comp-row" style="cursor:default;padding-left:14px;flex-wrap:wrap"><div class="smes-comp-name"><b>${vzEsc(NW_S.get(t.kod).nazev.replace(/\s*\(směs\)\s*$/i,''))}</b><span class="smes-comp-kod">kód ${vzEsc(t.kod)} <span data-mixsklad="${vzEsc(t.kod)}">${MIX_SKLAD&&MIX_SKLAD[t.kod]?'· v kbelících '+fmtKg(MIX_SKLAD[t.kod]):''}</span></span>`+
+        `<div style="font-size:12px;color:#83502e;margin-top:2px">${t.firmy.map(f=>`${vzEsc(f.firma)} ${fmtKg(f.kg)}`).join(' · ')}${firmUk?` · <i>úkoly u firem ${firmUk} kg</i>`:''}</div>`+
+        `<div style="margin-top:4px">${mixUkolHtml(t.kod,t.kg,'polotovar:michani:'+t.kod,'')}</div></div><div class="smes-comp-kg">${fmtKg(t.kg)}</div></div>`; }).join('');
+  return el;
 }
 
 function buildFirmaCard(card){
@@ -1046,7 +1104,7 @@ function buildFirmaCard(card){
     el.appendChild(box);
   }
 
-  { const mz=mixZakazkaHtml(produkty); if(mz){ const w=document.createElement('div'); w.innerHTML=mz; el.appendChild(w.firstChild); } }
+  { const mz=mixZakazkaHtml(card); if(mz){ const w=document.createElement('div'); w.innerHTML=mz; el.appendChild(w.firstChild); } }
 
   // Dárkové produkty
   const darkyWrap=document.createElement('div');
@@ -2238,7 +2296,7 @@ loadFirmaStatus();
 loadData();
 </script>
 <script src="vukoly.js"></script>
-<script>NWUkoly.load('vyroba',()=>activeView==='vzorky'?renderVzorky():render()).then(d=>{if(d&&d.smi)(activeView==='vzorky'?renderVzorky():render());});</script>
+<script>NWUkoly.load('vyroba',()=>activeView==='vzorky'?renderVzorky():render()).then(d=>{if(d&&d.smi){(activeView==='vzorky'?renderVzorky():render());mixUkNacti();}});</script>
 <script src="nw-data.js"></script>
 <script src="vyroba-sync.js"></script>
 <script src="vyroba-nahled.js"></script>
