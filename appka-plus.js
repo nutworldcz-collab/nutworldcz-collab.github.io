@@ -324,7 +324,13 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
     },
     home(b) {
       const p = PL || {};
-      return (p.kontroly ? b('kontroly', '✅ Kontroly', p.kontroly_chybi) : '') + (p.reklamace && p.rekl_vse ? b('reklamace', '↩️ Reklamace', p.reklamace_otevrene) : '')
+      // Jan 2026-12-15: today's daily checks as a task card on top of the tiles (orange until all done)
+      const kd = p.kontroly && p.kontroly_dnes && p.kontroly_dnes.length ? p.kontroly_dnes : null;
+      const kdHotovo = kd && kd.every(x => x.hotovo);
+      const karta = kd ? `<div class="card" style="order:-1;flex:1 1 100%;margin:0;border-left:5px solid ${kdHotovo ? '#6fa044' : '#f7ab31'}">
+          <div class="h">${kdHotovo ? '✅ Dnešní kontroly hotové' : '📋 Dnešní úkol — kontroly'}</div>
+          ${kd.map(x => `<button class="big ${x.hotovo ? 'b-l' : 'b-h'}" style="margin:6px 0 0" onclick="go('kontrola/${esc(x.id)}')">${x.hotovo ? '✅' : '⏳'} ${esc(x.nazev)}</button>`).join('')}</div>` : '';
+      return karta + (p.kontroly && !kd ? b('kontroly', '✅ Kontroly', p.kontroly_chybi) : '') + (p.reklamace && p.rekl_vse ? b('reklamace', '↩️ Reklamace', p.reklamace_otevrene) : '')
         + (sk() ? b('dochazi', '📦 Dochází obal') : '')
         // Jan 2026-12-01: tiles for Objednávky u dodavatelů + Chybí do objednávek (pages open inside the app); number = needs attention
         + (NK ? b('s/nakup.html', '📋 Objednávky u dodavatelů', (NK.planovane || 0) + (NK.po_terminu || 0)) : '')
