@@ -1277,7 +1277,7 @@ async function renderDarkovna() {
     ${D.map((x, i) => {
       const ok = x.lze >= x.zbyva && x.zbyva > 0, cast = x.lze > 0 && !ok, hot = !x.zbyva;
       const barva = hot ? '#a7e3bb' : ok ? '#6fa044' : cast ? '#f7ab31' : '#d9c9b8';
-      return `<div class="dk-card" data-t="${h((x.kod + ' ' + x.nazev + ' ' + x.obal).toLowerCase())}" style="border:2px solid ${barva};border-radius:12px;padding:10px 14px;margin-bottom:10px;background:${hot ? '#f6fbf3' : '#fff'}">
+      return `<div class="dk-card" data-k2="${h(x.kod)}|${h(x.druh || '')}" data-t="${h((x.kod + ' ' + x.nazev + ' ' + x.obal).toLowerCase())}" style="border:2px solid ${barva};border-radius:12px;padding:10px 14px;margin-bottom:10px;background:${hot ? '#f6fbf3' : '#fff'}">
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:baseline">
           <span class="dk-foto" data-dkf="${h(x.kod)}" data-nvk="${h(x.kod)}" title="Jak dárek vypadá na e-shopu — klikni pro větší náhled"></span>
           <b style="font-size:17px">${h(x.nazev)}</b><span class="prod-code-inline" data-nvk="${h(x.kod)}" title="Náhled dárku z e-shopu">${h(x.kod)}</span>
@@ -2503,5 +2503,6 @@ NWUkoly.load('eshop', () => { if (!REPORT) return; renderCurrentView('cz'); rend
 <script src="polotovary.js"></script>
 <script src="dofas-modal.js"></script>
 <script src="rozklad-novy.js"></script>
+<script src="k2-odvody.js"></script>
 </body>
 </html>

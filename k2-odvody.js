@@ -1,0 +1,144 @@
+/* k2-odvody.js — objednavky.html: our breakdown + final booking in K2 (Honza 2026-12-16, NÁHLED).
+   „vyrábět podle našeho rozkladu, finálně odvádět přes K2; u nás jen zakliknout hotovo“.
+   Switch on: objednavky.html?k2=1 (remembered in this browser), off: ?k2=0. Only on the server address (data behind login).
+   Data: /api/sklad/k2 (nw_sklad.py) <- k2_odvody.py every 10 min (K2 průvodky = odvod on the terminals) + K2 stock.
+   Balírna rows: 🅺 badge = booked in K2 today vs ordered; our ✓ hotovo without a K2 booking -> ⚠.
+   Dárkovna cards: booked into ROZ (finished gifts) + planned job cards in K2. Nothing is written to K2. */
+(function () {
+  const qs = new URLSearchParams(location.search);
+  try {
+    if (qs.get('k2') === '1') localStorage.setItem('nw_k2', '1');
+    if (qs.get('k2') === '0') localStorage.removeItem('nw_k2');
+  } catch (e) {}
+  let on = false;
+  try { on = localStorage.getItem('nw_k2') === '1'; } catch (e) {}
+  if (!on || /github\.io$/.test(location.hostname)) return;
+
+  let K = null, DEN = null;
+  const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const n = x => (Math.round((+x || 0) * 100) / 100).toString().replace('.', ',');
+  const base = c => String(c || '').replace(/^SKX/i, '');
+
+  const css = document.createElement('style');
+  css.textContent = `.k2-badge{display:inline-block;margin-left:6px;border-radius:99px;padding:1px 8px;font:700 12px 'Exo 2',Arial,sans-serif;
+    white-space:nowrap;cursor:help;vertical-align:1px;border:1.5px solid #d9c9b8;background:#f1e6da;color:#5c381f}
+  .k2-badge.ok{background:#e7f2dd;border-color:#6fa044;color:#2d5a1b}.k2-badge.cast{background:#fff2cd;border-color:#f7ab31;color:#7a5200}
+  .k2-badge.chyba{background:#fff2cd;border-color:#b45309;color:#7a3d00}
+  .dk-k2{margin:6px 0;padding:6px 10px;border-radius:10px;border:1.5px dashed #c8976a;background:#fbf6ef;font-size:13.5px;color:#5c381f}
+  #k2-lista{position:sticky;top:0;z-index:50;background:#fff2cd;border-bottom:1.5px solid #f7ab31;padding:6px 14px;font:600 13px 'Source Sans 3',Arial,sans-serif;color:#5c381f}`;
+  document.head.appendChild(css);
+
+  function lista() {
+    let l = document.getElementById('k2-lista');
+    if (!l) { l = document.createElement('div'); l.id = 'k2-lista'; document.body.prepend(l); }
+    const odv = K ? Object.values(K.odvody).reduce((a, x) => a + x.pruvodky.length, 0) : 0;
+    const pl = K ? Object.values(K.plan).reduce((a, x) => a + x.pruvodky.length, 0) : 0;
+    l.innerHTML = `🅺 <b>NÁHLED K2</b> · odvody z terminálů K2 ${K ? `od ${h((K.od || '').split('-').reverse().slice(0, 2).join('. '))}. <b>${odv}</b> průvodek · v K2 naplánováno ${pl} · data z ${h((K.cas || '').slice(11, 16))}` : 'načítám…'}
+      · u nás „✓ hotovo“, finální odvod v K2 · <a href="?k2=0" style="color:#83502e">vypnout náhled</a>`;
+  }
+
+  function pruv(L) {
+    return L.slice(0, 6).map(p => `č. ${p.cislo} · ${n(p.ks)} ks · ${p.sklad} · ${p.kdo} · ${String(p.cas).slice(11, 16)}`).join('\n')
+      + (L.length > 6 ? `\n… a dalších ${L.length - 6}` : '');
+  }
+
+  function dvojity(L) {        // same quantity booked twice within 2 minutes (e.g. 4621XRED 14 ROZ + 14 VYR) -> worth a look
+    const s = [...L].sort((a, b) => String(a.cas).localeCompare(String(b.cas)));
+    for (let i = 1; i < s.length; i++) {
+      const dt = Math.abs(new Date(s[i].cas) - new Date(s[i - 1].cas)) / 60000;
+      if (s[i].ks === s[i - 1].ks && s[i].ks > 1 && dt <= 2) return s[i];
+    }
+    return null;
+  }
+
+  function badges() {
+    if (!K) return;
+    const darky = new Set((typeof SKLAD_HOT !== 'undefined' && SKLAD_HOT && SKLAD_HOT._darky) || []);
+    document.querySelectorAll('.product-row[data-code]').forEach(row => {
+      const code = row.dataset.code || '';
+      if (code.startsWith('giftslozka_') || row.dataset.part) return;      // a bag of a gift is not a K2 product
+      if (row.querySelector('.gift-badge') && !darky.has(code) && !darky.has(base(code)) && !code.includes('/')) return;
+      const qty = +row.dataset.qty || 0, k = base(code);
+      const o = K.odvody[k] || {ks: 0, pruvodky: []}, p = K.plan[k], s = K.stav[k] || {};
+      const done = row.classList.contains('done');
+      let b = row.querySelector('.k2-badge');
+      if (!b) {
+        b = document.createElement('span');
+        b.onclick = e => e.stopPropagation();
+        (row.querySelector('.prod-name') || row).appendChild(b);
+      }
+      const dv = dvojity(o.pruvodky);
+      let cls = '', txt;
+      if (o.ks >= qty && qty) { cls = 'ok'; txt = `🅺 odvedeno ${n(o.ks)} ✓`; }
+      else if (done) { cls = 'chyba'; txt = `🅺 ⚠ hotovo u nás, v K2 ${n(o.ks)} z ${qty}`; }
+      else if (o.ks > 0) { cls = 'cast'; txt = `🅺 odvedeno ${n(o.ks)} z ${qty}`; }
+      else txt = p ? `🅺 naplánováno ${n(p.ks)}` : '🅺 —';
+      if (dv) { cls = 'chyba'; txt += ' · 2× odvod?'; }
+      b.className = 'k2-badge ' + cls;
+      b.textContent = txt;
+      b.title = `K2 — ${k}\nOdvedeno od ${K.od}: ${n(o.ks)} ks${o.pruvodky.length ? '\n' + pruv(o.pruvodky) : ''}`
+        + (p ? `\nNaplánováno v K2: ${n(p.ks)} ks (${p.pruvodky.length} průvodek)` : '')
+        + `\nSklad K2: ${['VYR', 'ROZ', 'EXP'].map(w => s[w] ? `${w} ${n(s[w])}` : '').filter(Boolean).join(' · ') || 'nic'}`
+        + (dv ? `\n⚠ Stejné množství odvedené 2× během 2 minut (č. ${dv.cislo}) — zkontrolovat v K2` : '');
+    });
+  }
+
+  function bloky() {          // card header of the „Druh“ view (rozklad-novy.js): booked in K2 for the whole card, no need to open it
+    document.querySelectorAll('.nv-blok').forEach(c => {
+      let q = 0, o = 0, chyba = 0;
+      c.querySelectorAll('.product-row[data-code]').forEach(r => {
+        const b = r.querySelector('.k2-badge'); if (!b) return;
+        const qty = +r.dataset.qty || 0, x = (K.odvody[base(r.dataset.code)] || {}).ks || 0;
+        q += qty; o += Math.min(x, qty); if (b.classList.contains('chyba')) chyba++;
+      });
+      let s = c.querySelector('.k2-sum');
+      if (!q) { if (s) s.remove(); return; }
+      if (!s) { s = document.createElement('span'); const pp = c.querySelector('.nv-pp'); if (!pp) return; pp.before(s); }
+      s.className = 'k2-badge k2-sum ' + (chyba ? 'chyba' : o >= q ? 'ok' : o ? 'cast' : '');
+      s.textContent = `🅺 ${n(o)}/${q}${chyba ? ' ⚠' : ''}`;
+      s.title = `Odvedeno v K2 od ${K.od} ${n(o)} z ${q} ks v této kartě${chyba ? ` · ${chyba}× hotovo u nás bez odvodu v K2 nebo 2× odvod` : ''}`;
+    });
+  }
+
+  function darkovna() {
+    if (!K) return;
+    document.querySelectorAll('#darkovna-view .dk-card[data-k2]').forEach(card => {
+      const [kod, druh] = card.dataset.k2.split('|');
+      let k = base(kod);
+      if (druh) {                     // roll-up (4725 VÍCE DRUHŮ): the chosen kind = its own K2 code (4725/MAN …)
+        const b = base(druh).split('/')[0];
+        const v = Object.entries(K.rollup || {}).find(([c, d]) => base(c).startsWith(k + '/') && String(d) === b);
+        if (v) k = base(v[0]);
+      }
+      const o = K.odvody[k] || {ks: 0, pruvodky: []}, p = K.plan[k], s = K.stav[k] || {};
+      const roz = o.pruvodky.filter(x => x.sklad === 'ROZ').reduce((a, x) => a + x.ks, 0);
+      const dv = dvojity(o.pruvodky);
+      let el = card.querySelector('.dk-k2');
+      if (!el) { el = document.createElement('div'); el.className = 'dk-k2'; (card.children[0] || card).after(el); }
+      el.innerHTML = `🅺 <b>K2 ${h(k)}</b>: odvedeno od ${h(K.od)} <b>${n(o.ks)} ks</b>${roz && roz !== o.ks ? ` (do ROZ ${n(roz)})` : ''}`
+        + (o.pruvodky.length ? ` <span style="color:#a07850">· ${o.pruvodky.slice(0, 3).map(x => `č. ${x.cislo} ${n(x.ks)} ks ${x.sklad} ${x.kdo}`).join(', ')}</span>` : '')
+        + (p ? ` · naplánováno v K2 <b>${n(p.ks)}</b>` : '')
+        + ` · sklad K2: ${['VYR', 'ROZ', 'EXP'].map(w => s[w] ? `${w} ${n(s[w])}` : '').filter(Boolean).join(' · ') || '0'}`
+        + (dv ? ` · <b style="color:#b45309">⚠ 2× stejný odvod během 2 min — zkontrolovat</b>` : '');
+    });
+  }
+
+  async function load() {
+    try {
+      // the day picked in the page; „Vše (7 dní)“ -> from the oldest day shown (orders of 7 days vs K2 bookings of 7 days)
+      const den = (typeof activeDate !== 'undefined' && activeDate && activeDate !== 'all') ? activeDate
+        : (typeof rangeOd === 'function' ? rangeOd() : '');
+      DEN = den;
+      const r = await fetch('/api/sklad/k2' + (den ? '?od=' + encodeURIComponent(den) : ''), {credentials: 'same-origin', cache: 'no-store'});
+      if (r.ok) K = await r.json();
+    } catch (e) {}
+    lista(); badges(); bloky(); darkovna();
+  }
+  lista();
+  load();
+  setInterval(() => { if (!document.hidden) load(); }, 120000);
+  setInterval(() => { if (document.hidden) return;
+    const d = (typeof activeDate !== 'undefined' && activeDate !== 'all') ? activeDate : (typeof rangeOd === 'function' ? rangeOd() : '');
+    if (DEN !== null && d !== DEN) { DEN = d; load(); return; }      // another day picked -> bookings of that day
+    badges(); bloky(); darkovna(); }, 4000);   // re-render of the page / ticks
+})();
