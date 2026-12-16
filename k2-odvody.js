@@ -164,6 +164,18 @@
         + (p ? ` · naplánováno v K2 <b>${n(p.ks)}</b>` : '')
         + ` · sklad K2: ${['VYR', 'ROZ', 'EXP'].map(w => s[w] ? `${w} ${n(s[w])}` : '').filter(Boolean).join(' · ') || '0'}`
         + (dv ? ` · <b style="color:#b45309">⚠ 2× stejný odvod během 2 min — zkontrolovat</b>` : '');
+      // finished gifts lying in K2 (ROZ dárkovna, EXP, VYR) cover the open orders first -> fold only the rest (Honza 2026-12-16)
+      const zb = +card.dataset.zbyva || 0, sk = (s.VYR || 0) + (s.EXP || 0) + (s.ROZ || 0);
+      let v = card.querySelector('.dk-k2v');
+      if (!zb) { if (v) v.remove(); return; }
+      if (!v) { v = document.createElement('div'); v.className = 'dk-k2v'; el.after(v); }
+      const cele = sk >= zb;
+      v.style.cssText = `border-radius:10px;padding:6px 12px;margin:6px 0;font:700 15px 'Source Sans 3',Arial,sans-serif;border:1.5px solid ${cele ? '#6fa044' : sk ? '#f7ab31' : '#d9c9b8'};background:${cele ? '#e7f2dd' : sk ? '#fff2cd' : '#f1e6da'};color:${cele ? '#2d5a1b' : '#5c381f'}`;
+      v.textContent = cele ? `🅺 V K2 je hotových ${n(sk)} ks → NESKLÁDAT, jen vychystat (${zb} ks)`
+        : sk ? `🅺 V K2 je hotových ${n(sk)} ks → poskládat už jen ${n(zb - sk)} z ${zb}`
+        : `🅺 V K2 žádný hotový → poskládat ${zb} ks`;
+      const pryc = SKRYT && cele;
+      if (pryc !== card.classList.contains('k2-pryc')) card.classList.toggle('k2-pryc', pryc);
     });
   }
 
