@@ -82,7 +82,7 @@ details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); fon
 <div class="page">
   <div class="hdr"><div class="label">Nutworld · sklad</div><h1>🔎 Stav objednávky</h1>
     <form class="q" id="f"><input id="q" placeholder="číslo objednávky nebo firma" autocomplete="off" inputmode="search" enterkeyhint="search"><button>🔎</button></form></div>
-  <div class="nahled">Náhled skladu — stav počítá ze zkušebních dat skladu (ostře od 2. 1. 2027), takže „chybí surovina“ může být jen chybějící zásoba v náhledu.</div>
+  <div class="nahled">Zásoby (suroviny, obaly, hotové výrobky) bere do 1. 1. 2027 živě z K2 — od 2. 1. 2027 z našeho skladu po inventuře.</div>
   <div id="out"><div class="box muted">Zadej číslo objednávky (stačí konec, např. 4982) nebo název firmy u zakázky.</div></div>
 </div>
 <script>
@@ -205,7 +205,7 @@ details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); fon
         <div class="tot" style="margin-top:14px"><div><div class="big"><span class="${o.ks_hotovo >= o.ks_celkem ? 'ok' : ''}">${n0(o.ks_hotovo)}</span> / ${n0(o.ks_celkem)} ks</div><div class="muted">vyrobeno kusů</div></div>
           <div><div class="big">${o.hotovo} / ${o.celkem}</div><div class="muted">vyrobených položek</div></div></div>
         ${bar(o.ks_hotovo, o.ks_celkem)}
-        ${jeStorno(o) ? '' : `<div class="muted" style="margin-top:8px">Naše výroba <span style="font-size:12px">(náhled — náš sklad má do inventury 31. 12. jen zkušební čísla, platí řádek 🅺 K2 výše)</span>:</div><div class="st ${esc(o.stav)}" style="margin-top:4px">${esc(o.stav_text)}</div>`}
+        ${jeStorno(o) ? '' : `<div class="muted" style="margin-top:8px">Naše výroba <span style="font-size:12px">${o.sklad_k2 ? '(zásoby z K2, stav ' + esc(String(o.sklad_k2).slice(11, 16)) + ')' : '(náhled skladu)'}</span>:</div><div class="st ${esc(o.stav)}" style="margin-top:4px">${esc(o.stav_text)}</div>`}
         ${o.vychystano ? `<div class="muted" style="margin-top:6px">📮 vychystal ${esc(o.vychystano.kdo)} ${ft(o.vychystano.cas)}${o.vychystano.zabaleno ? ` · 📦 zabalil ${esc(o.vychystano.zabaleno.kdo)} ${ft(o.vychystano.zabaleno.cas)}` : ''}</div>` : ''}</div>
       <div class="box"><b>Položky</b> <span class="muted">— nahoře to, co objednávku drží</span>${radky}</div>
       ${o.kroky.length ? `<div class="box"><b>Co dál</b><ol class="kroky">${o.kroky.map(k => `<li>${esc(k)}</li>`).join('')}</ol></div>` : ''}
