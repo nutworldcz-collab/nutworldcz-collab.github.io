@@ -376,6 +376,10 @@ body{font-family:'Source Sans 3',Arial,sans-serif;background:#e8ddd4;color:#2a1a
 .obal-vyroba-l{display:flex;flex-wrap:wrap;gap:4px 6px}
 .obal-vyroba-l span{background:#f1e6da;border-radius:5px;padding:2px 7px;color:#2a1a0e}
 .obal-vyroba-w{margin-top:4px;color:#83502e;font-size:11px}
+.eshop-tag{display:inline-block;font-size:11px;font-weight:700;background:#fff2cd;border:1.5px solid #f7ab31;color:#5c381f;border-radius:8px;padding:1px 7px;vertical-align:2px}
+.eshop-tag.k2{background:#e6f0dc;border-color:#6fa044;color:#3f6b22}
+.eshop-nahled{flex-basis:100%;margin-top:6px;font-size:13px;color:#5c381f;background:#fbf6ef;border:1.5px dashed #c8976a;border-radius:12px;padding:7px 12px}
+.eshop-nahled a{color:#83502e;font-weight:700}
 </style>
 <script src="nw-hledej.js"></script>
 <script src="normy-data.js"></script>
@@ -389,7 +393,7 @@ body{font-family:'Source Sans 3',Arial,sans-serif;background:#e8ddd4;color:#2a1a
   <a href="/vzorky.html">🧪 Vzorky</a>
   <div class="topbar-right">
     <span class="refresh-info" id="refresh-info">načítám…</span>
-    <button class="btn-refresh" onclick="loadData(true)">↻ Obnovit</button>
+    <button class="btn-refresh" onclick="loadData(true);loadEshopB2B()">↻ Obnovit</button>
   </div>
 </div>
 
@@ -452,6 +456,30 @@ const FIRMA_STATUS_KEY= 'nw_firma_status';
 const EXCL = ['archiv','storno','hotov','dokončen','faktura','firmy 20','rok 202','nabídky','markét','vzorky 20','průvodky'];
 
 let allLists = [], allCards = [], parsedCards = [];
+/* 🏢 B2B e-shop orders as own orders of the plan (Honza 2026-12-16: „napasujeme do výrobního plánu — číslo objednávky
+   a rozklad na produkty“; deadline = ordered + 3 working days; ticked off only here). Server b2b_eshop.py via
+   /api/sklad/b2b_eshop; before the launch only Honza sees them. ?b2b=ukazka adds orders already picked in K2 (to try). */
+const ESHOP_LIST={id:'ESHOP_B2B',name:'🏢 B2B e-shop'};
+let ESHOP_CARDS=[], ESHOP_INFO=null;
+function eshopTermin(t){ const x=new String(t||''); x.primo=true; return x; }   // the date itself is the production deadline
+function eshopCard(k){
+  const flag=k.zeme==='SK'?'🇸🇰':'🇨🇿';
+  return {id:k.id,eshop:true,cislo:k.cislo,zeme:k.zeme,k2:k.k2||'',zaplaceno:k.zaplaceno,doprava:k.doprava||'',stav:k.stav||'',
+    firma:`${flag} ${vzEsc(k.firma)} · č. ${vzEsc(k.cislo)}`,termin:eshopTermin(k.termin),terminZdroj:'eshop',idList:ESHOP_LIST.id,
+    url:k.url||'',produkty:(k.produkty||[]).map(p=>({...p,slozeni:(p.slozeni||[]).map(c=>({...c}))})),
+    personalizace:'',interni:'',volnyText:'',doplneno:false};
+}
+async function loadEshopB2B(){
+  if(/github\.io$/.test(location.hostname)) return;
+  try{
+    const uk=new URLSearchParams(location.search).get('b2b')==='ukazka'?'?ukazka=1':'';
+    const r=await fetch('/api/sklad/b2b_eshop'+uk,{credentials:'same-origin',cache:'no-store'});
+    if(!r.ok) return;
+    ESHOP_INFO=await r.json();
+    ESHOP_CARDS=(ESHOP_INFO.karty||[]).map(eshopCard);
+    if(allLists.length) process();
+  }catch(e){}
+}
 let activeLists = new Set(['ALL']);
 let activeView  = 'firmy';
 let progress    = {};
@@ -755,8 +783,8 @@ function parseCard(card){
 
 function process(){
   const vis=new Set(allLists.filter(l=>!isExcl(l.name)).map(l=>l.id));
-  parsedCards=allCards.filter(c=>vis.has(c.idList)).map(parseCard);
-  buildFilters([...allLists].filter(l=>vis.has(l.id)));
+  parsedCards=allCards.filter(c=>vis.has(c.idList)).map(parseCard).concat(ESHOP_CARDS);
+  buildFilters([...allLists].filter(l=>vis.has(l.id)).concat(ESHOP_CARDS.length?[ESHOP_LIST]:[]));
   loadProg();
   render();
 }
@@ -768,7 +796,7 @@ function buildFilters(lists){
   const a=mkPill('Vše','lpill lpill-all'+(activeLists.has('ALL')?' on':''),()=>{activeLists=new Set(['ALL']);buildFilters(lists);render();});
   c.appendChild(a);
   lists.forEach(l=>{
-    const cnt=allCards.filter(x=>x.idList===l.id).length;
+    const cnt=parsedCards.filter(x=>x.idList===l.id).length;
     const b=mkPill(`${l.name} (${cnt})`,'lpill'+(activeLists.has(l.id)?' on':''),()=>{
       activeLists.delete('ALL');
       activeLists.has(l.id)?activeLists.delete(l.id):activeLists.add(l.id);
@@ -893,6 +921,15 @@ function renderFirmy(cards){
     nabBtn.textContent=`📦 Zabaleno (${nabCnt})`;
     nabBtn.onclick=()=>{showNabaleno=!showNabaleno;render();};
     fbar.appendChild(nabBtn);
+  }
+
+  if(ESHOP_INFO&&ESHOP_INFO.nahled){   // 🏢 preview note (only Honza until the launch)
+    const nb=document.createElement('div'); nb.className='eshop-nahled';
+    const n=ESHOP_CARDS.length, uk=new URLSearchParams(location.search).get('b2b')==='ukazka';
+    nb.innerHTML=`👁 <b>Náhled jen pro tebe:</b> 🏢 B2B objednávky z e-shopu jako zakázky (termín = objednání + ${ESHOP_INFO.dny||3} prac. dny). `+
+      (n?`Teď ${n} ${n===1?'objednávka':n<5?'objednávky':'objednávek'}.`:'Teď žádná nečeká na výrobu.')+
+      (uk?` <a href="?">Skrýt ukázku</a>`:` <a href="?b2b=ukazka">Ukázat i už vychystané v K2 (na zkoušku)</a>`);
+    fbar.appendChild(nb);
   }
 
   const list=document.createElement('div');
@@ -1038,9 +1075,10 @@ function buildFirmaCard(card){
   hdr.className='firma-hdr';
   hdr.innerHTML=`
     <div>
-      <div class="firma-name">${firma}${url?` <a href="${url}" target="_blank" style="font-size:11px;font-weight:400;color:var(--br);text-decoration:none;margin-left:6px" title="Trello">🃏</a>`:''}${doplneno?` <span style="font-size:11px;font-weight:600;color:#8a6200;background:#fff3cd;border-radius:6px;padding:1px 6px;margin-left:6px" title="Údaje doplněny jen ve výrobě, v Trellu nejsou">📝 doplněno</span>`:''}</div>
+      <div class="firma-name">${card.eshop?'<span class="eshop-tag" title="Objednávka velkoobchodního zákazníka z e-shopu">🏢 B2B e-shop</span> ':''}${firma}${url?` <a href="${url}" target="_blank" style="font-size:11px;font-weight:400;color:var(--br);text-decoration:none;margin-left:6px" title="${card.eshop?'Objednávka v Shoptetu':'Trello'}">${card.eshop?'🛒':'🃏'}</a>`:''}${card.k2?` <span class="eshop-tag k2" title="Už má výdejku v K2 — ukázka">📦 vychystáno v K2 ${vzEsc(card.k2)}</span>`:''}${doplneno?` <span style="font-size:11px;font-weight:600;color:#8a6200;background:#fff3cd;border-radius:6px;padding:1px 6px;margin-left:6px" title="Údaje doplněny jen ve výrobě, v Trellu nejsou">📝 doplněno</span>`:''}</div>
       <div class="firma-meta">
-        ${termin?`<span><strong>Termín dodání:</strong> <span class="meta-val">${termin}</span></span>`:''}
+        ${termin?`<span><strong>${card.eshop?'Odeslat do':'Termín dodání'}:</strong> <span class="meta-val">${termin}</span></span>`:''}
+        ${card.eshop?`<span><strong>Doprava:</strong> <span class="meta-val">${vzEsc(card.doprava)||'—'}</span></span><span><strong>Shoptet:</strong> <span class="meta-val">${vzEsc(card.stav)}</span></span>`:''}
         <span><strong>Objednávka:</strong> <span class="meta-val">${totalKs} ks</span></span>
       </div>
       ${vtInfo.html?`<div>${vtInfo.html}</div>`:''}
@@ -1265,10 +1303,10 @@ function buildFirmaCard(card){
     banner.className='hotovo-banner';
     banner.innerHTML=`
       <div class="hotovo-banner-txt">✅ Výroba hotová — kam přesunout?</div>
-      <div class="hotovo-btns">
+      <div class="hotovo-btns">${card.eshop?'<span style="font-size:13px;color:var(--fg2)">🚚 Předat na expediční sklad (objednávku vyřídí expedice v K2 / Shoptetu)</span>':`
         <button class="hotovo-btn darky" onclick="moveCard('${id}','darky',this)">🎁 Dárkovna</button>
         <button class="hotovo-btn verpet" onclick="moveCard('${id}','verpet',this)">🏭 VERPET Náchod</button>
-        <button class="hotovo-btn done"   onclick="moveCard('${id}','hotovo',this)">✅ Hotovo → zabalení</button>
+        <button class="hotovo-btn done"   onclick="moveCard('${id}','hotovo',this)">✅ Hotovo → zabalení</button>`}
         <button class="hotovo-btn nabaleno" onclick="event.stopPropagation();markNabaleno('${id}')">📦 Nabaleno — schovat</button>
       </div>
     `;
@@ -1332,7 +1370,7 @@ function calcVyrobniTermin(terminStr){
   if(!terminStr) return null;
   const [d,m,y]=terminStr.split('.').map(Number);
   let date=new Date(y,m-1,d);
-  let days=14;
+  let days=terminStr.primo?0:14;   // 🏢 B2B e-shop: the deadline already is the production day
   while(days>0){
     date.setDate(date.getDate()-1);
     const dow=date.getDay();
@@ -2294,6 +2332,7 @@ loadPackTimes();
 loadNabaleno();
 loadFirmaStatus();
 loadData();
+loadEshopB2B();
 </script>
 <script src="vukoly.js"></script>
 <script>NWUkoly.load('vyroba',()=>activeView==='vzorky'?renderVzorky():render()).then(d=>{if(d&&d.smi){(activeView==='vzorky'?renderVzorky():render());mixUkNacti();}});</script>

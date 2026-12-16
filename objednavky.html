@@ -2433,6 +2433,21 @@ function showSnapshotBadge(lockedUntil) {
   });
 }
 
+/* 🏢 B2B e-shop orders are made in the production plan (Honza 2026-12-16: „odškrtávat jen ve výrobě“) — once launched,
+   objednavky.py leaves them out of this breakdown and writes how many into the report (cz/sk.b2b_eshop) */
+function b2bBanner() {
+  const n = ((REPORT.cz || {}).b2b_eshop || 0) + ((REPORT.sk || {}).b2b_eshop || 0);
+  let el = document.getElementById('b2b-eshop-banner');
+  if (!n) { if (el) el.remove(); return; }
+  if (!el) {
+    el = document.createElement('a'); el.id = 'b2b-eshop-banner'; el.href = '/vyroba.html';
+    el.style.cssText = 'display:block;margin:10px 16px;padding:10px 14px;border-radius:14px;background:#fff2cd;border:1.5px solid #f7ab31;color:#5c381f;font-weight:600;text-decoration:none';
+    const st = document.getElementById('state-msg'); st.parentNode.insertBefore(el, st);
+  }
+  const cz = (REPORT.cz || {}).b2b_eshop || 0, sk = (REPORT.sk || {}).b2b_eshop || 0;
+  el.textContent = `🏢 ${n} ${n === 1 ? 'B2B objednávka' : n < 5 ? 'B2B objednávky' : 'B2B objednávek'} z e-shopu (${cz} 🇨🇿 + ${sk} 🇸🇰) se dělá ve Výrobním plánu → otevřít`;
+}
+
 /* ── Load data ───────────────────────────────────────────── */
 async function loadData() {
   try {
@@ -2469,6 +2484,7 @@ async function loadData() {
     loadDone(); syncDone();
     vyrizenoStart(); kompletNacti();
     buildHeader();
+    b2bBanner();
     buildDatePills();
     renderSummary('cz');
     renderSummary('sk');
