@@ -523,7 +523,7 @@ async function drawK2Obj() {
   const co = r => r.hotove ? '📦 jen vychystat' : (r.chybi && r.chybi.length ? '❗ chybí materiál' : '🛠 vyrobit');
   if (!jan && !P.length) { box.innerHTML = ''; return; }
   const rows = P.map(r => `<div style="padding:6px 0;border-top:1px solid var(--ln,#eee)">
-      <b>${r.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${esc(r.cislo)}</b> <span class="tag t-r">${dd(r.vytvoreno)} · ${r.dni} d</span> <span class="tag">${co(r)}</span>
+      <b class="click" data-u="stav-objednavky.html?q=${encodeURIComponent(r.cislo)}" style="text-decoration:underline">${r.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${esc(r.cislo)}</b> <span class="tag t-r">${dd(r.vytvoreno)} · ${r.dni} d</span> <span class="tag">${co(r)}</span>
       <div class="s">${pol(r)}</div>${jan ? `<div class="s" style="color:#7a3d00">${(r.proc || []).map(esc).join(' · ')}</div>` : ''}</div>`).join('');
   const n = k => (d[k] || []).length;
   box.innerHTML = `<h2 class="sek">${jan ? 'Objednávky × K2' : 'Udělat přednostně'}</h2>
@@ -532,7 +532,7 @@ async function drawK2Obj() {
       ${rows}
       ${jan ? `<div class="s" style="margin-top:6px">🟠 vychystané, neodeslané ${n('zaseknute')} · 🟡 osobní odběr přes týden ${n('odber')}</div>` : '<div class="s" style="margin-top:6px">Zaplacené / dobírka, 2+ pracovní dny a ještě neodešly. Ťukni → rozklad.</div>'}
       <div class="s">kontrola ${esc(String(d.cas).slice(11, 16))}</div></div>`;
-  box.querySelectorAll('[data-u]').forEach(c => c.onclick = () => openPage(c.dataset.u));
+  box.querySelectorAll('[data-u]').forEach(c => c.onclick = e => { e.stopPropagation(); openPage(c.dataset.u); });
 }
 
 async function drawDay() {

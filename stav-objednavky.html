@@ -169,6 +169,26 @@ details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); fon
       default: return esc(x.stav);
     }
   }
+  // 🅺 K2 + 📦 Balíkobot (Honza 2026-12-16): is the order in K2, reserved, picked (výdejka), cancelled; parcel + tracking
+  function k2box(k) {
+    if (!k) return '';
+    const dd = s => s ? `${+String(s).slice(8, 10)}. ${+String(s).slice(5, 7)}.` : '';
+    const p = [];
+    if (k.chyba) p.push(`⚠️ K2 teď nejde přečíst`);
+    else if (k.storno) p.push('<b style="color:#b45309">✖ v K2 STORNOVANÁ</b>');
+    else if (k.v_k2 === false) p.push('<b style="color:#b45309">⚠️ v K2 není</b> — import ze Shoptetu ji nepřevzal');
+    else {
+      const v = k.vydejka_doklad;
+      p.push(v ? `✅ vychystáno — výdejka K2 <b>${esc(v.vydejka)}</b> ${dd(v.datum)}`
+        : k.vydejka ? `⏳ výdejka v K2 ${k.vydejka === 'ano' ? 'hotová' : 'rozpracovaná'}`
+        : k.rezervace ? `⏳ rezervace v K2 ${k.rezervace === 'ano' ? 'hotová' : 'rozpracovaná'}, výdejka zatím ne`
+        : '📥 v K2 je, zatím bez rezervace a výdejky');
+    }
+    if (k.prednostne) p.push(`<b style="color:#b45309">⚡ přednostně (${esc(k.prednostne.dni)} prac. d.)</b>: ${(k.prednostne.proc || []).map(esc).join(' · ')}`);
+    else if (k.material && !k.vydejka_doklad) p.push(`podle skladu K2: ${esc(k.material)}`);
+    if (k.balik) p.push(`🚚 <a href="${esc(k.balik.url)}" target="_blank" rel="noopener">${esc(k.balik.dopravce)} ${esc(k.balik.cislo)}</a> <span class="muted">(${dd(k.balik.kdy)})</span>`);
+    return `<div class="muted" style="margin-top:10px;padding:8px 10px;border:1.5px dashed #c8976a;border-radius:12px;background:#fbf6ef;color:#5c381f">🅺 <b>K2:</b> ${p.join(' · ')}</div>`;
+  }
   function bar(h, c) { const p = c ? Math.min(100, Math.round(h / c * 100)) : 0; return `<div class="prog"><i style="width:${p}%"></i></div>`; }
   let LAST = null;
   function drawObj(o) {
@@ -181,10 +201,11 @@ details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); fon
         <div class="hrow"><h2>${o.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${esc(o.cislo)}</h2>${fazeChip(o)}</div>
         <div class="muted">${ft(o.vytvoreno)} · ${o.zaplaceno ? 'zaplaceno' : o.dobirka ? 'dobírka' : 'nezaplaceno'} · ${esc(o.doprava)}</div>
         ${faze(o)}
+        ${k2box(o.k2)}
         <div class="tot" style="margin-top:14px"><div><div class="big"><span class="${o.ks_hotovo >= o.ks_celkem ? 'ok' : ''}">${n0(o.ks_hotovo)}</span> / ${n0(o.ks_celkem)} ks</div><div class="muted">vyrobeno kusů</div></div>
           <div><div class="big">${o.hotovo} / ${o.celkem}</div><div class="muted">vyrobených položek</div></div></div>
         ${bar(o.ks_hotovo, o.ks_celkem)}
-        ${jeStorno(o) ? '' : `<div class="muted" style="margin-top:8px">Naše výroba <span style="font-size:12px">(náhled — fáze výroby doladíme)</span>:</div><div class="st ${esc(o.stav)}" style="margin-top:4px">${esc(o.stav_text)}</div>`}
+        ${jeStorno(o) ? '' : `<div class="muted" style="margin-top:8px">Naše výroba <span style="font-size:12px">(náhled — náš sklad má do inventury 31. 12. jen zkušební čísla, platí řádek 🅺 K2 výše)</span>:</div><div class="st ${esc(o.stav)}" style="margin-top:4px">${esc(o.stav_text)}</div>`}
         ${o.vychystano ? `<div class="muted" style="margin-top:6px">📮 vychystal ${esc(o.vychystano.kdo)} ${ft(o.vychystano.cas)}${o.vychystano.zabaleno ? ` · 📦 zabalil ${esc(o.vychystano.zabaleno.kdo)} ${ft(o.vychystano.zabaleno.cas)}` : ''}</div>` : ''}</div>
       <div class="box"><b>Položky</b> <span class="muted">— nahoře to, co objednávku drží</span>${radky}</div>
       ${o.kroky.length ? `<div class="box"><b>Co dál</b><ol class="kroky">${o.kroky.map(k => `<li>${esc(k)}</li>`).join('')}</ol></div>` : ''}

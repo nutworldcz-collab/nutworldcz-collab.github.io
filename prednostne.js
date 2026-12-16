@@ -32,7 +32,7 @@
     const dat = s => `${+s.slice(8, 10)}. ${+s.slice(5, 7)}.`;
     box.innerHTML = `<h3>⚡ Udělat přednostně (${P.length}) — zaplacené / dobírka, ${h(d.prah_dni)}+ prac. dny a v K2 stále bez výdejky</h3>`
       + P.map(r => `<div class="po">
-          <a class="cis" href="${h(r.admin)}" target="_blank" rel="noopener">${r.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${h(r.cislo)}</a>
+          <a class="cis" href="/stav-objednavky.html?q=${encodeURIComponent(r.cislo)}" title="Stav objednávky: položky, K2, kde co je, 🏭 zpět do výroby">${r.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${h(r.cislo)}</a>
           <span class="dny">${dat(r.vytvoreno)} · ${h(r.dni)} prac. d.</span> <span style="font-size:13px">${h(r.doprava)}</span>
           <div class="pol">${r.polozky.map(p => `${h(p.ks)}× ${h(p.nazev)}`).join(' · ')}</div>
           <div class="proc">${(r.proc || []).map(h).join(' · ')}</div></div>`).join('')
