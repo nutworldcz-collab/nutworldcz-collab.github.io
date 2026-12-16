@@ -89,6 +89,7 @@
       else if (sk > 0) { cls = 'cast'; txt = `🅺 skladem ${n(sk)} · vyrobit ${n(qty - sk)}`; }
       else txt = `🅺 vyrobit ${qty}` + (p ? ` · naplánováno ${n(p.ks)}` : '');
       if (dv) { cls = 'chyba'; txt += ' · 2× odvod?'; }
+      kVyrobe(row, qty, done ? 0 : sk);
       const pryc = SKRYT && cls === 'ok';                    // fully booked in K2, nothing suspicious -> out of the list
       if (pryc !== row.classList.contains('k2-pryc')) { row.classList.toggle('k2-pryc', pryc); row.style.display = pryc ? 'none' : ''; }
       b.className = 'k2-badge ' + cls;
@@ -98,6 +99,15 @@
         + `\nSklad K2: ${['VYR', 'ROZ', 'EXP'].map(w => s[w] ? `${w} ${n(s[w])}` : '').filter(Boolean).join(' · ') || 'nic'}`
         + (dv ? `\n⚠ Stejné množství odvedené 2× během 2 minut (č. ${dv.cislo}) — zkontrolovat v K2` : '');
     });
+  }
+
+  // Honza 2026-12-16 „když je něco skladem, vyrobit jen zbytek“: the big number on the row = what is left to make
+  function kVyrobe(row, qty, sk) {
+    const qb = row.querySelector('.qty-badge'); if (!qb) return;
+    if (!qb.dataset.k2o) qb.dataset.k2o = qb.innerHTML;
+    const zb = Math.max(qty - sk, 0);
+    if (sk > 0 && zb > 0) { qb.innerHTML = `${n(zb)}×<div style="font:600 11px 'Source Sans 3',Arial;opacity:.75;white-space:nowrap">z ${n(qty)}</div>`; qb.title = `Objednáno ${n(qty)}, v K2 hotových ${n(sk)} → vyrobit ${n(zb)}`; }
+    else { qb.innerHTML = qb.dataset.k2o; qb.title = ''; }
   }
 
   // bag into a gift (Honza 2026-12-16 „K2 i u sáčku“): K2 has no bag, only the gift (odvod to ROZ) -> show the gift's state
@@ -119,6 +129,7 @@
     else if (have > 0) { cls = 'cast'; txt = `🅺 dárek ${kody}: skladem ${n(have)} z ${n(need)}`; }
     else txt = `🅺 dárek ${kody}: v K2 zatím nic`;
     if (done && have < need) txt += ' · odvede se až celý dárek';
+    if (g.length === 1) kVyrobe(row, need, done ? 0 : have);
     const pryc = SKRYT && cls === 'ok';
     if (pryc !== row.classList.contains('k2-pryc')) { row.classList.toggle('k2-pryc', pryc); row.style.display = pryc ? 'none' : ''; }
     b.className = 'k2-badge ' + cls;
@@ -144,7 +155,7 @@
       if (!q) { if (s) s.remove(); return; }
       if (!s) { s = document.createElement('span'); const pp = c.querySelector('.nv-pp'); if (!pp) return; pp.before(s); }
       s.className = 'k2-badge k2-sum ' + (chyba ? 'chyba' : o >= q ? 'ok' : o ? 'cast' : '');
-      s.textContent = `🅺 ${n(o)}/${q}${chyba ? ' ⚠' : ''}`;
+      s.textContent = `🅺 ${n(o)}/${q}${o < q && o > 0 ? ` · vyrobit ${n(q - o)}` : ''}${chyba ? ' ⚠' : ''}`;
       s.title = `K2: hotových výrobků ve skladu K2 ${n(o)} z ${q} ks, které jsou v této kartě vidět (u sáčků do dárků se počítá hotový dárek)${chyba ? ` · ${chyba}× hotovo u nás bez odvodu v K2 nebo 2× odvod` : ''}`;
     });
   }
