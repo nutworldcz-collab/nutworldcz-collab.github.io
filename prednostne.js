@@ -37,8 +37,7 @@
           <div class="pol">${r.polozky.map(p => `${h(p.ks)}× ${h(p.nazev)}`).join(' · ')}</div>
           <div class="proc">${(r.proc || []).map(h).join(' · ')}</div></div>`).join('')
       + `<div class="dalsi">Ve výrobním rozkladu jsou u svého dne (i starší než 7 dní). `
-      + `Dál: vychystané v K2, ale neodeslané ${(d.zaseknute || []).length} · osobní odběr přes týden ${(d.odber || []).length} · `
-      + `nezaplacené 7+ dní ${(d.nezaplacene || []).length} · kontrola z ${h(String(d.cas || '').slice(11, 16))}</div>`;
+      + `Dál: vychystané v K2, ale neodeslané ${(d.zaseknute || []).length} · osobní odběr přes týden ${(d.odber || []).length} · kontrola z ${h(String(d.cas || '').slice(11, 16))}</div>`;
   }
 
   async function load() {
