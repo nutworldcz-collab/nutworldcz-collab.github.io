@@ -2453,7 +2453,8 @@ async function loadData() {
       try { snapData = await snapRes.json(); } catch {}
     }
     const today = new Date().toISOString().slice(0, 10);
-    if (snapData && snapData.snapshot_date === today &&
+    const k2nahled = (() => { try { return localStorage.getItem('nw_k2') === '1' && SKLAD_ON; } catch (e) { return false; } })();
+    if (!k2nahled && snapData && snapData.snapshot_date === today &&
         snapData.locked_until && new Date() < new Date(snapData.locked_until)) {
       REPORT = snapData;
       SNAPSHOT_ACTIVE = true;

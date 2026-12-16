@@ -38,7 +38,7 @@
     const pl = K ? Object.values(K.plan).reduce((a, x) => a + x.pruvodky.length, 0) : 0;
     l.innerHTML = `🅺 <b>NÁHLED K2</b> · odvody z terminálů K2 ${K ? `od ${h((K.od || '').split('-').reverse().slice(0, 2).join('. '))}. <b>${odv}</b> průvodek · v K2 naplánováno ${pl} · data z ${h((K.cas || '').slice(11, 16))}` : 'načítám…'}
       · u nás „✓ hotovo“, finální odvod v K2
-      · <a href="#" onclick="k2Skryt();return false" style="color:#83502e">${SKRYT ? `odvedené schované (${document.querySelectorAll('.product-row.k2-pryc').length}) — ukázat` : 'odvedené ukázané — schovat'}</a>
+      · <a href="#" onclick="k2Skryt();return false" style="color:#83502e">${SKRYT ? `hotové v K2 schované (${document.querySelectorAll('.product-row.k2-pryc').length}) — ukázat` : 'hotové v K2 ukázané — schovat'}</a>
       · <a href="?k2=0" style="color:#83502e">vypnout náhled</a>`;
   }
 
@@ -73,17 +73,20 @@
         (row.querySelector('.prod-name') || row).appendChild(b);
       }
       const dv = dvojity(o.pruvodky);
+      // what is still to make = orders NOT picked in K2 (picked ones are subtracted, ?k2=1) vs finished pieces lying in K2
+      // (VYR balírna + EXP + ROZ gifts). Today's bookings alone mislead: most of them already left with picked orders.
+      const sk = (s.VYR || 0) + (s.EXP || 0) + (s.ROZ || 0);
       let cls = '', txt;
-      if (o.ks >= qty && qty) { cls = 'ok'; txt = `🅺 odvedeno ${n(o.ks)} ✓`; }
-      else if (done) { cls = 'chyba'; txt = `🅺 ⚠ hotovo u nás, v K2 ${n(o.ks)} z ${qty}`; }
-      else if (o.ks > 0) { cls = 'cast'; txt = `🅺 odvedeno ${n(o.ks)} z ${qty}`; }
-      else txt = p ? `🅺 naplánováno ${n(p.ks)}` : '🅺 —';
+      if (sk >= qty && qty) { cls = 'ok'; txt = `🅺 skladem ${n(sk)} ✓ jen vychystat`; }
+      else if (done) { cls = 'chyba'; txt = `🅺 ⚠ hotovo u nás, v K2 skladem ${n(sk)} z ${qty}`; }
+      else if (sk > 0) { cls = 'cast'; txt = `🅺 skladem ${n(sk)} · vyrobit ${n(qty - sk)}`; }
+      else txt = `🅺 vyrobit ${qty}` + (p ? ` · naplánováno ${n(p.ks)}` : '');
       if (dv) { cls = 'chyba'; txt += ' · 2× odvod?'; }
       const pryc = SKRYT && cls === 'ok';                    // fully booked in K2, nothing suspicious -> out of the list
       if (pryc !== row.classList.contains('k2-pryc')) { row.classList.toggle('k2-pryc', pryc); row.style.display = pryc ? 'none' : ''; }
       b.className = 'k2-badge ' + cls;
       b.textContent = txt;
-      b.title = `K2 — ${k}\nOdvedeno od ${K.od}: ${n(o.ks)} ks${o.pruvodky.length ? '\n' + pruv(o.pruvodky) : ''}`
+      b.title = `K2 — ${k}\nHotové ve skladu K2: ${n(sk)} ks (VYR ${n(s.VYR || 0)} · EXP ${n(s.EXP || 0)} · ROZ ${n(s.ROZ || 0)})\nOdvedeno od ${K.od}: ${n(o.ks)} ks${o.pruvodky.length ? '\n' + pruv(o.pruvodky) : ''}`
         + (p ? `\nNaplánováno v K2: ${n(p.ks)} ks (${p.pruvodky.length} průvodek)` : '')
         + `\nSklad K2: ${['VYR', 'ROZ', 'EXP'].map(w => s[w] ? `${w} ${n(s[w])}` : '').filter(Boolean).join(' · ') || 'nic'}`
         + (dv ? `\n⚠ Stejné množství odvedené 2× během 2 minut (č. ${dv.cislo}) — zkontrolovat v K2` : '');
@@ -95,7 +98,7 @@
       let q = 0, o = 0, chyba = 0;
       c.querySelectorAll('.product-row[data-code]').forEach(r => {
         const b = r.querySelector('.k2-badge'); if (!b) return;
-        const qty = +r.dataset.qty || 0, x = (K.odvody[base(r.dataset.code)] || {}).ks || 0;
+        const st = K.stav[base(r.dataset.code)] || {}, qty = +r.dataset.qty || 0, x = (st.VYR || 0) + (st.EXP || 0) + (st.ROZ || 0);
         q += qty; o += Math.min(x, qty); if (b.classList.contains('chyba')) chyba++;
       });
       const rows = [...c.querySelectorAll('.product-row[data-code]')];
@@ -106,7 +109,7 @@
       if (!s) { s = document.createElement('span'); const pp = c.querySelector('.nv-pp'); if (!pp) return; pp.before(s); }
       s.className = 'k2-badge k2-sum ' + (chyba ? 'chyba' : o >= q ? 'ok' : o ? 'cast' : '');
       s.textContent = `🅺 ${n(o)}/${q}${chyba ? ' ⚠' : ''}`;
-      s.title = `Odvedeno v K2 od ${K.od} ${n(o)} z ${q} ks v této kartě${chyba ? ` · ${chyba}× hotovo u nás bez odvodu v K2 nebo 2× odvod` : ''}`;
+      s.title = `Hotové ve skladu K2 ${n(o)} z ${q} ks v této kartě${chyba ? ` · ${chyba}× hotovo u nás bez odvodu v K2 nebo 2× odvod` : ''}`;
     });
   }
 
@@ -133,7 +136,17 @@
     });
   }
 
+  let SOUHRN = null;
+  function zalozky() {            // „CZ — 200 objednávek“ = all orders of 7 days → real state: how many still to do (not picked in K2)
+    if (!SOUHRN) return;
+    for (const [id, z, fl] of [['btn-cz', 'CZ', '🇨🇿'], ['btn-sk', 'SK', '🇸🇰']]) {
+      const b = document.getElementById(id), x = SOUHRN[z]; if (!b || !x) continue;
+      const t = `${fl} ${z} — ${x.k_vyrizeni} k vyřízení · ${x.vychystane} vychystáno v K2`;
+      if (b.textContent !== t) { b.textContent = t; b.title = `Otevřené zaplacené / dobírka: ${x.k_vyrizeni} ještě bez výdejky v K2, ${x.vychystane} už vychystaných (čekají na odeslání). Nezaplacené převodem: ${x.nezaplacene}.`; }
+    }
+  }
   async function load() {
+    try { const r = await fetch('/api/sklad/prednostne', {credentials: 'same-origin', cache: 'no-store'}); if (r.ok) SOUHRN = (await r.json()).souhrn || null; } catch (e) {}
     try {
       // the day picked in the page; „Vše (7 dní)“ -> from the oldest day shown (orders of 7 days vs K2 bookings of 7 days)
       const den = (typeof activeDate !== 'undefined' && activeDate && activeDate !== 'all') ? activeDate
@@ -142,7 +155,7 @@
       const r = await fetch('/api/sklad/k2' + (den ? '?od=' + encodeURIComponent(den) : ''), {credentials: 'same-origin', cache: 'no-store'});
       if (r.ok) K = await r.json();
     } catch (e) {}
-    badges(); bloky(); darkovna(); lista();
+    badges(); bloky(); darkovna(); lista(); zalozky();
   }
   lista();
   load();
@@ -150,5 +163,5 @@
   setInterval(() => { if (document.hidden) return;
     const d = (typeof activeDate !== 'undefined' && activeDate !== 'all') ? activeDate : (typeof rangeOd === 'function' ? rangeOd() : '');
     if (DEN !== null && d !== DEN) { DEN = d; load(); return; }      // another day picked -> bookings of that day
-    badges(); bloky(); darkovna(); lista(); }, 4000);   // re-render of the page / ticks
+    badges(); bloky(); darkovna(); lista(); zalozky(); }, 4000);   // re-render of the page / ticks
 })();
