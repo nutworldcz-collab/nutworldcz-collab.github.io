@@ -164,6 +164,8 @@ function tiskarny() {
 function vyber(x) {
   cur = x;
   V.gram = x.typ === 'produkt' ? (x.gramy.includes(+V.gram) ? V.gram : (x.gramy[0] || '')) : '';
+  const qv = $('q').value.trim().toUpperCase().replace(/^SKX/, '').match(/^(\d+)\/(\d+\s*[A-Z]*)$/);
+  if (x.typ === 'produkt' && qv && qv[1] === String(x.kod)) V.gram = /[A-Z]$/.test(qv[2]) && !/^\d+G$/.test(qv[2]) ? qv[2] : (parseInt(qv[2]) || V.gram);   // typed 89/200VAN -> that variant
   V.druh = x.druhy ? x.druhy[0].kod : '';
   if (x.typ === 'archiv') V.jazyky = V.jazyky.filter(l => x.soubory[l]).length ? V.jazyky.filter(l => x.soubory[l]) : [Object.keys(x.soubory)[0]];
   if (x.typ === 'produkt' && !x.sk) V.jazyky = ['cz'];
@@ -192,8 +194,8 @@ function kresli() {
       <p class="hint">Prodává se v originálním balení výrobce? Pak má štítek od něj a nic tisknout netřeba. Balíme ho sami? Pošli specifikaci na legislativu (legislativa@nutworld.cz) — doplní data a štítek tu pak bude.</p>
       ${(x.varianty || []).length ? `<p class="hint">Kódy na e-shopu: ${x.varianty.map(esc).join(' · ')}</p>` : ''}</div>` : ''}
     ${x.typ === 'eshop' ? '' : `
-    ${x.typ === 'produkt' ? `<div class="lbl">Gramáž</div><div class="row">${x.gramy.map(g => `<button class="tg${+V.gram === g ? ' on' : ''}" onclick="nastav('gram',${g})">${fmtG(g)}</button>`).join('')}
-       <input type="number" min="1" max="30000" placeholder="jiná (g)" value="${x.gramy.includes(+V.gram) ? '' : esc(V.gram)}" onchange="nastav('gram',this.value)"></div>` : ''}
+    ${x.typ === 'produkt' ? `<div class="lbl">Gramáž</div><div class="row">${x.gramy.map(g => `<button class="tg${+V.gram === g && String(V.gram) === String(g) ? ' on' : ''}" onclick="nastav('gram',${g})">${fmtG(g)}</button>`).join('')}${(x.varianty || []).map(v => String(v).split('/')[1] || '').filter(v => /^\d+[A-Z]+$/i.test(v) && !/^\d+G$/i.test(v)).map(v => `<button class="tg${String(V.gram) === v ? ' on' : ''}" title="varianta ${esc(x.kod)}/${esc(v)} — QR přesně tento kód" onclick="nastav('gram','${esc(v)}')">${esc(v.replace(/^(\d+)/, '$1 g '))}</button>`).join('')}
+       <input type="number" min="1" max="30000" placeholder="jiná (g)" value="${x.gramy.includes(+V.gram) || /[A-Z]/i.test(String(V.gram)) ? '' : esc(V.gram)}" onchange="nastav('gram',this.value)"></div>` : ''}
     ${x.druhy ? `<div class="lbl">Druh v sáčku</div><select onchange="V.druh=this.value;nactiSarze();kresli()" style="width:100%">${x.druhy.map(d => `<option value="${esc(d.kod)}"${d.kod === V.druh ? ' selected' : ''}>${esc(d.kod)} · ${esc(d.nazev)}</option>`).join('')}</select>` : ''}
     <div class="lbl">Jazyk</div><div class="row">${jaz}</div>
     <div class="lbl">Tiskárna</div><div class="pr">${T.map(a => `<button class="tg${a.id === V.tiskarna ? ' on' : ''}" ${a.ok ? '' : 'disabled title="Jiná velikost štítku"'} onclick="nastav('tiskarna','${a.id}')">
