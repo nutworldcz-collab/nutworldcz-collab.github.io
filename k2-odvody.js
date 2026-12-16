@@ -79,7 +79,10 @@
       // (VYR balírna + EXP + ROZ gifts). Today's bookings alone mislead: most of them already left with picked orders.
       const sk = (s.VYR || 0) + (s.EXP || 0) + (s.ROZ || 0);
       let cls = '', txt;
-      if (sk >= qty && qty) { cls = 'ok'; txt = `🅺 skladem ${n(sk)} ✓ jen vychystat`; }
+      const posl = [...o.pruvodky].sort((a, b) => String(b.cas).localeCompare(String(a.cas)))[0];
+      // booked in K2 today but nobody ticked it here -> keep it visible: who did it is only in our system (Honza 2026-12-16)
+      if (sk >= qty && qty && o.ks > 0 && !done) { cls = 'cast'; txt = `🅺 odvedeno v K2 ${n(o.ks)} ks (${posl ? posl.kdo + ' ' + String(posl.cas).slice(11, 16) : ''}) — kdo? odškrtni ✓`; }
+      else if (sk >= qty && qty) { cls = 'ok'; txt = `🅺 skladem ${n(sk)} ✓ jen vychystat`; }
       else if (done) { cls = 'chyba'; txt = `🅺 ⚠ hotovo u nás, v K2 skladem ${n(sk)} z ${qty}`; }
       else if (sk > 0) { cls = 'cast'; txt = `🅺 skladem ${n(sk)} · vyrobit ${n(qty - sk)}`; }
       else txt = `🅺 vyrobit ${qty}` + (p ? ` · naplánováno ${n(p.ks)}` : '');
