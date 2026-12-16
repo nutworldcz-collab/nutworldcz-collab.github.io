@@ -1421,6 +1421,7 @@ function dofasDen() {
   NWDofas.open({ polozky: dofasPolozky(['cz', 'sk']), titulek: `Dofas na den — ${den} (CZ + SK)`, typ: 'hromadny' });
 }
 // #sklad-balirny = open the balírna stock straight away (app Domů tile for workers, Jan 2026-12-05)
+if (SKLAD_ON && location.hash === '#darkovna') window.addEventListener('load', () => setTimeout(() => { const b = document.getElementById('view-darkovna'); if (b && window.setView) setView('darkovna', b); }, 1500));
 if (SKLAD_ON && location.hash === '#sklad-balirny') window.addEventListener('load', () => setTimeout(() => window.NWDofas && NWDofas.dilna('BALIRNA'), 300));
 if (SKLAD_ON) document.addEventListener('DOMContentLoaded', () => { ['btn-dofas', 'btn-dilna', 'btn-archiv-df', 'view-darkovna', 'btn-stavobj', 'btn-polo'].forEach(i => { const b = document.getElementById(i); if (b) b.hidden = false; }); });
 
