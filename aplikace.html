@@ -437,12 +437,12 @@ function drawHome() {
   $('#domu').innerHTML = `${installHint()}
     <div id="pushhint"></div>
     <div class="hello"><img src="/pwa/ikona-192.png" alt=""><div><div class="g">${esc(greeting())}</div><div class="d">${today()}${ME.role === 'admin' ? ' · <span class="tag t-z">Jednatel</span>' : ''}</div></div></div>
-    ${JAN_HOME ? `${askHtml()}<div id="jan-ukoly"></div><div id="jan-lide"></div><div id="dnes-prace"></div><div id="jan-potr"></div><div id="jan-fb"></div><div id="jan-cisla"></div><div id="jan-fin"></div><div id="kal"></div>
+    ${JAN_HOME ? `${askHtml()}<div id="k2obj"></div><div id="jan-ukoly"></div><div id="jan-lide"></div><div id="dnes-prace"></div><div id="jan-potr"></div><div id="jan-fb"></div><div id="jan-cisla"></div><div id="jan-fin"></div><div id="kal"></div>
       <h2 class="sek">Další</h2>${roleHome()}<div id="appka-home"></div><div id="chybi"></div><div id="den"></div><div id="moje-pohl"></div>` : `
     ${roleHome()}
     ${ON_SERVER ? '<div id="appka-home"></div>' : ''}
     ${ON_SERVER && ME.role !== 'brigadnik' ? '<div id="chybi"></div>' : ''}
-    ${ON_SERVER ? '<div id="den"></div><div id="dnes-prace"></div><div id="moje-pohl"></div><div id="kal"></div>' : ''}
+    ${ON_SERVER ? '<div id="k2obj"></div><div id="den"></div><div id="dnes-prace"></div><div id="moje-pohl"></div><div id="kal"></div>' : ''}
     ${askHtml()}`}
     ${ROLE_HOME[ME.role] ? '' : `<h2 class="sek">Rychle otevřít</h2>${tiles(fav)}`}
     <button class="big b-l" onclick="go('vice')">☰ Všechny nástroje</button>`;
@@ -456,7 +456,7 @@ function drawHome() {
   }
   if (ME.role === 'admin') { drawJan(); if (JAN_HOME) drawJanUkoly(); }
   if (ON_SERVER && ME.role !== 'brigadnik') drawChybi();
-  if (ON_SERVER) { drawDay(); drawKal(); drawDnesPrace(); drawMojePohl(); if (window.APPKA) APPKA.home(); }
+  if (ON_SERVER) { drawK2Obj(); drawDay(); drawKal(); drawDnesPrace(); drawMojePohl(); if (window.APPKA) APPKA.home(); }
   pushHint();
 }
 
@@ -507,6 +507,32 @@ async function drawMojePohl() {
     <div style="flex:1"><div class="s">Po splatnosti</div><b style="font-size:22px;color:${n ? 'var(--ru)' : 'var(--ze)'}">${Math.round(ov).toLocaleString('cs-CZ')} Kč</b><div class="s">${n} položek${d.OV_EUR.length ? ' (i v €)' : ''}</div></div>
     <div style="flex:1"><div class="s">Splatné do 5 dní</div><b style="font-size:22px">${soon}</b><div class="s">položek</div></div></div></div>`;
   $('#mp-c').onclick = () => openPage('moje-pohledavky.html');
+}
+
+// ⚡ Orders × K2 (k2_objednavky.py, Honza 2026-12-16): Jan = the morning overview (all groups + why),
+// production = only what to make FIRST (order number, items, make / just pick) — no payment, no Shoptet links
+const K2OBJ_VYROBA = new Set(['vyroba', 'balirna_vedouci', 'darkovna_vedouci', 'darkovna', 'sklad', 'vedeni', 'plny']);
+async function drawK2Obj() {
+  const box = $('#k2obj'); if (!box) return;
+  const jan = ME.role === 'admin';
+  if (!jan && !K2OBJ_VYROBA.has(ME.role)) return;
+  const d = await fetch('/api/sklad/prednostne', {credentials: 'same-origin', cache: 'no-store'}).then(r => r.ok ? r.json() : null).catch(() => null);
+  if (!d || !d.cas) return;
+  const P = d.prednostne || [], dd = s => `${+s.slice(8, 10)}. ${+s.slice(5, 7)}.`;
+  const pol = r => r.polozky.slice(0, 4).map(p => `${p.ks}× ${esc(p.nazev)}`).join(' · ') + (r.polozky.length > 4 ? ` +${r.polozky.length - 4}` : '');
+  const co = r => r.hotove ? '📦 jen vychystat' : (r.chybi && r.chybi.length ? '❗ chybí materiál' : '🛠 vyrobit');
+  if (!jan && !P.length) { box.innerHTML = ''; return; }
+  const rows = P.map(r => `<div style="padding:6px 0;border-top:1px solid var(--ln,#eee)">
+      <b>${r.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${esc(r.cislo)}</b> <span class="tag t-r">${dd(r.vytvoreno)} · ${r.dni} d</span> <span class="tag">${co(r)}</span>
+      <div class="s">${pol(r)}</div>${jan ? `<div class="s" style="color:#7a3d00">${(r.proc || []).map(esc).join(' · ')}</div>` : ''}</div>`).join('');
+  const n = k => (d[k] || []).length;
+  box.innerHTML = `<h2 class="sek">${jan ? 'Objednávky × K2' : 'Udělat přednostně'}</h2>
+    <div class="card click" data-u="${jan ? 'soukrome/k2-objednavky/' : 'objednavky.html'}">
+      <div class="h">${P.length ? `⚡ ${P.length} ${P.length === 1 ? 'objednávka' : P.length < 5 ? 'objednávky' : 'objednávek'} přednostně` : '✅ Nic přednostně'}</div>
+      ${rows}
+      ${jan ? `<div class="s" style="margin-top:6px">🟠 vychystané, neodeslané ${n('zaseknute')} · 🟡 osobní odběr přes týden ${n('odber')} · ⚪ nezaplacené 7+ dní ${n('nezaplacene')}</div>` : '<div class="s" style="margin-top:6px">Zaplacené / dobírka, 2+ pracovní dny a ještě neodešly. Ťukni → rozklad.</div>'}
+      <div class="s">kontrola ${esc(String(d.cas).slice(11, 16))}</div></div>`;
+  box.querySelectorAll('[data-u]').forEach(c => c.onclick = () => openPage(c.dataset.u));
 }
 
 async function drawDay() {
