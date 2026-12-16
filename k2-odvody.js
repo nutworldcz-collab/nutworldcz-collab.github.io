@@ -14,7 +14,10 @@
   try { on = localStorage.getItem('nw_k2') === '1'; } catch (e) {}
   if (!on || /github\.io$/.test(location.hostname)) return;
 
-  let K = null, DEN = null;
+  let K = null, DEN = null, SKRYT = true;      // rows fully booked in K2 leave the list (Honza 2026-12-16 „může to rovnou zmizet“)
+  try { SKRYT = localStorage.getItem('nw_k2_ukazat') !== '1'; } catch (e) {}
+  window.k2Skryt = () => { SKRYT = !SKRYT; try { SKRYT ? localStorage.removeItem('nw_k2_ukazat') : localStorage.setItem('nw_k2_ukazat', '1'); } catch (e) {}
+    lista(); badges(); bloky(); };
   const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const n = x => (Math.round((+x || 0) * 100) / 100).toString().replace('.', ',');
   const base = c => String(c || '').replace(/^SKX/i, '');
@@ -34,7 +37,9 @@
     const odv = K ? Object.values(K.odvody).reduce((a, x) => a + x.pruvodky.length, 0) : 0;
     const pl = K ? Object.values(K.plan).reduce((a, x) => a + x.pruvodky.length, 0) : 0;
     l.innerHTML = `🅺 <b>NÁHLED K2</b> · odvody z terminálů K2 ${K ? `od ${h((K.od || '').split('-').reverse().slice(0, 2).join('. '))}. <b>${odv}</b> průvodek · v K2 naplánováno ${pl} · data z ${h((K.cas || '').slice(11, 16))}` : 'načítám…'}
-      · u nás „✓ hotovo“, finální odvod v K2 · <a href="?k2=0" style="color:#83502e">vypnout náhled</a>`;
+      · u nás „✓ hotovo“, finální odvod v K2
+      · <a href="#" onclick="k2Skryt();return false" style="color:#83502e">${SKRYT ? `odvedené schované (${document.querySelectorAll('.product-row.k2-pryc').length}) — ukázat` : 'odvedené ukázané — schovat'}</a>
+      · <a href="?k2=0" style="color:#83502e">vypnout náhled</a>`;
   }
 
   function pruv(L) {
@@ -74,6 +79,8 @@
       else if (o.ks > 0) { cls = 'cast'; txt = `🅺 odvedeno ${n(o.ks)} z ${qty}`; }
       else txt = p ? `🅺 naplánováno ${n(p.ks)}` : '🅺 —';
       if (dv) { cls = 'chyba'; txt += ' · 2× odvod?'; }
+      const pryc = SKRYT && cls === 'ok';                    // fully booked in K2, nothing suspicious -> out of the list
+      if (pryc !== row.classList.contains('k2-pryc')) { row.classList.toggle('k2-pryc', pryc); row.style.display = pryc ? 'none' : ''; }
       b.className = 'k2-badge ' + cls;
       b.textContent = txt;
       b.title = `K2 — ${k}\nOdvedeno od ${K.od}: ${n(o.ks)} ks${o.pruvodky.length ? '\n' + pruv(o.pruvodky) : ''}`
@@ -91,6 +98,9 @@
         const qty = +r.dataset.qty || 0, x = (K.odvody[base(r.dataset.code)] || {}).ks || 0;
         q += qty; o += Math.min(x, qty); if (b.classList.contains('chyba')) chyba++;
       });
+      const rows = [...c.querySelectorAll('.product-row[data-code]')];
+      const prazdna = SKRYT && rows.length && rows.every(r => r.classList.contains('k2-pryc'));   // whole card booked in K2
+      if (prazdna !== c.classList.contains('k2-pryc')) { c.classList.toggle('k2-pryc', prazdna); c.style.display = prazdna ? 'none' : ''; }
       let s = c.querySelector('.k2-sum');
       if (!q) { if (s) s.remove(); return; }
       if (!s) { s = document.createElement('span'); const pp = c.querySelector('.nv-pp'); if (!pp) return; pp.before(s); }
@@ -132,7 +142,7 @@
       const r = await fetch('/api/sklad/k2' + (den ? '?od=' + encodeURIComponent(den) : ''), {credentials: 'same-origin', cache: 'no-store'});
       if (r.ok) K = await r.json();
     } catch (e) {}
-    lista(); badges(); bloky(); darkovna();
+    badges(); bloky(); darkovna(); lista();
   }
   lista();
   load();
@@ -140,5 +150,5 @@
   setInterval(() => { if (document.hidden) return;
     const d = (typeof activeDate !== 'undefined' && activeDate !== 'all') ? activeDate : (typeof rangeOd === 'function' ? rangeOd() : '');
     if (DEN !== null && d !== DEN) { DEN = d; load(); return; }      // another day picked -> bookings of that day
-    badges(); bloky(); darkovna(); }, 4000);   // re-render of the page / ticks
+    badges(); bloky(); darkovna(); lista(); }, 4000);   // re-render of the page / ticks
 })();

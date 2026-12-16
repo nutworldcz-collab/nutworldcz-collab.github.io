@@ -966,13 +966,13 @@ function vyrizApply() {
 async function vyrizenoNacti() {
   if (!SKLAD_ON) return;
   const od = (REPORT || REPORT_LIVE || {}).generated || '';   // the SHOWN report (6:00 snapshot until 14:00!) already leaves out orders finished before it was made (audit 2026-12-06)
-  try { const r = await fetch('/api/sklad/vyrizeno?od=' + encodeURIComponent(od), {credentials: 'same-origin', cache: 'no-store'}); if (r.ok) VYRIZ = await r.json(); } catch (e) {}
+  try { const r = await fetch('/api/sklad/vyrizeno?od=' + encodeURIComponent(od) + (localStorage.getItem('nw_k2') === '1' ? '&k2=1' : ''), {credentials: 'same-origin', cache: 'no-store'}); if (r.ok) VYRIZ = await r.json(); } catch (e) {}
 }
 function vyrizBtn() {
   const b = document.getElementById('btn-vyriz'); if (!b || !VYRIZ) return;
   b.hidden = false; b.classList.toggle('active', VYRIZ_ON);
-  b.textContent = VYRIZ_ON ? `✓ Vyřízené schované (${VYRIZ.objednavek})` : `👁 Vyřízené ukázané (${VYRIZ.objednavek})`;
-  b.title = `Objednávky vyřízené v Shoptetu od posledního přehledu (${String(VYRIZ.od || '').replace('T', ' ').slice(0, 16)}) se z nadělávání schovají; starší vyřízené přehled vynechává sám. Klik = ukázat i je.`;
+  b.textContent = (VYRIZ_ON ? `✓ Vyřízené schované (${VYRIZ.objednavek})` : `👁 Vyřízené ukázané (${VYRIZ.objednavek})`) + (VYRIZ.k2 ? ` · z toho 🅺 vychystáno v K2 ${VYRIZ.k2}` : '');
+  b.title = `Objednávky vyřízené v Shoptetu od posledního přehledu (${String(VYRIZ.od || '').replace('T', ' ').slice(0, 16)}) se z nadělávání schovají; starší vyřízené přehled vynechává sám.${VYRIZ.k2 ? ` Náhled K2: schované i objednávky, které už mají v K2 výdejku (vychystané), i když Shoptet ještě píše „Vyřizuje se“ — ${VYRIZ.k2} obj.` : ''} Klik = ukázat i je.`;
 }
 function vyrizPrekresli() {
   if (REPORT_LIVE) return;                       // an older day from history stays as it was
