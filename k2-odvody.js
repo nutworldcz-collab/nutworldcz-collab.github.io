@@ -27,6 +27,7 @@
     white-space:nowrap;cursor:help;vertical-align:1px;border:1.5px solid #d9c9b8;background:#f1e6da;color:#5c381f}
   .k2-badge.ok{background:#e7f2dd;border-color:#6fa044;color:#2d5a1b}.k2-badge.cast{background:#fff2cd;border-color:#f7ab31;color:#7a5200}
   .k2-badge.chyba{background:#fff2cd;border-color:#b45309;color:#7a3d00}
+  .k2-pryc,.nv-blok .product-row.k2-pryc.k2-pryc,.variant-card.nv-blok.k2-pryc.k2-pryc{display:none !important}
   .dk-k2{margin:6px 0;padding:6px 10px;border-radius:10px;border:1.5px dashed #c8976a;background:#fbf6ef;font-size:13.5px;color:#5c381f}
   #k2-lista{position:sticky;top:0;z-index:50;background:#fff2cd;border-bottom:1.5px solid #f7ab31;padding:6px 14px;font:600 13px 'Source Sans 3',Arial,sans-serif;color:#5c381f}`;
   document.head.appendChild(css);
@@ -61,7 +62,8 @@
     const darky = new Set((typeof SKLAD_HOT !== 'undefined' && SKLAD_HOT && SKLAD_HOT._darky) || []);
     document.querySelectorAll('.product-row[data-code]').forEach(row => {
       const code = row.dataset.code || '';
-      if (code.startsWith('giftslozka_') || row.dataset.part) return;      // a bag of a gift is not a K2 product
+      if (code.startsWith('giftslozka_')) return;
+      if (row.querySelector('.ing-src-code')) { darekBadge(row); return; }    // bag into a gift: K2 knows only the whole gift
       if (row.querySelector('.gift-badge') && !darky.has(code) && !darky.has(base(code)) && !code.includes('/')) return;
       const qty = +row.dataset.qty || 0, k = base(code);
       const o = K.odvody[k] || {ks: 0, pruvodky: []}, p = K.plan[k], s = K.stav[k] || {};
@@ -93,11 +95,40 @@
     });
   }
 
+  // bag into a gift (Honza 2026-12-16 „K2 i u sáčku“): K2 has no bag, only the gift (odvod to ROZ) -> show the gift's state
+  function darekBadge(row) {
+    let need = 0, have = 0;
+    const g = [...row.querySelectorAll('.ing-src-row')].map(r => {
+      const kod = base((r.querySelector('.ing-src-code') || {}).textContent || '').trim(), q = parseFloat(r.querySelector('.ing-src-qty')?.textContent) || 0;
+      const s = K.stav[kod] || {}, sk = (s.VYR || 0) + (s.EXP || 0) + (s.ROZ || 0);
+      need += q; have += Math.min(sk, q);
+      return {kod, q, sk, s};
+    }).filter(x => x.kod);
+    if (!g.length) return;
+    const done = row.classList.contains('done');
+    let b = row.querySelector('.k2-badge');
+    if (!b) { b = document.createElement('span'); b.onclick = e => e.stopPropagation(); (row.querySelector('.prod-name') || row).appendChild(b); }
+    const kody = g.map(x => x.kod).join(', ');
+    let cls = '', txt;
+    if (have >= need && need) { cls = 'ok'; txt = `🅺 dárek ${kody} skladem ✓ sáček netřeba`; }
+    else if (have > 0) { cls = 'cast'; txt = `🅺 dárek ${kody}: skladem ${n(have)} z ${n(need)}`; }
+    else txt = `🅺 dárek ${kody}: v K2 zatím nic`;
+    if (done && have < need) txt += ' · odvede se až celý dárek';
+    const pryc = SKRYT && cls === 'ok';
+    if (pryc !== row.classList.contains('k2-pryc')) { row.classList.toggle('k2-pryc', pryc); row.style.display = pryc ? 'none' : ''; }
+    b.className = 'k2-badge ' + cls;
+    b.dataset.need = need; b.dataset.have = have;
+    b.textContent = txt;
+    b.title = 'Sáček do dárku K2 samostatně neeviduje — v K2 se odvádí až hotový dárek (průvodka do ROZ).\n'
+      + g.map(x => `${x.kod}: potřeba ${n(x.q)} ks · v K2 skladem ${n(x.sk)} (VYR ${n(x.s.VYR || 0)} · EXP ${n(x.s.EXP || 0)} · ROZ ${n(x.s.ROZ || 0)})`).join('\n');
+  }
+
   function bloky() {          // card header of the „Druh“ view (rozklad-novy.js): booked in K2 for the whole card, no need to open it
     document.querySelectorAll('.nv-blok').forEach(c => {
       let q = 0, o = 0, chyba = 0;
       c.querySelectorAll('.product-row[data-code]').forEach(r => {
         const b = r.querySelector('.k2-badge'); if (!b || r.hidden) return;   // hidden by „Jen volné“ / done filter -> not in the sum
+        if (b.dataset.need) { q += +b.dataset.need; o += +b.dataset.have; if (b.classList.contains('chyba')) chyba++; return; }   // gift bag
         const st = K.stav[base(r.dataset.code)] || {}, qty = +r.dataset.qty || 0, x = (st.VYR || 0) + (st.EXP || 0) + (st.ROZ || 0);
         q += qty; o += Math.min(x, qty); if (b.classList.contains('chyba')) chyba++;
       });
@@ -109,7 +140,7 @@
       if (!s) { s = document.createElement('span'); const pp = c.querySelector('.nv-pp'); if (!pp) return; pp.before(s); }
       s.className = 'k2-badge k2-sum ' + (chyba ? 'chyba' : o >= q ? 'ok' : o ? 'cast' : '');
       s.textContent = `🅺 ${n(o)}/${q}${chyba ? ' ⚠' : ''}`;
-      s.title = `K2: hotových výrobků ve skladu K2 ${n(o)} z ${q} ks, které jsou v této kartě vidět (sáčky do dárků K2 neeviduje)${chyba ? ` · ${chyba}× hotovo u nás bez odvodu v K2 nebo 2× odvod` : ''}`;
+      s.title = `K2: hotových výrobků ve skladu K2 ${n(o)} z ${q} ks, které jsou v této kartě vidět (u sáčků do dárků se počítá hotový dárek)${chyba ? ` · ${chyba}× hotovo u nás bez odvodu v K2 nebo 2× odvod` : ''}`;
     });
   }
 
