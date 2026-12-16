@@ -20,6 +20,7 @@
     lista(); badges(); bloky(); };
   const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   const n = x => (Math.round((+x || 0) * 100) / 100).toString().replace('.', ',');
+  const POSTUP_OD = '2027-01-02';
   const base = c => String(c || '').replace(/^SKX/i, '');
 
   const css = document.createElement('style');
@@ -80,8 +81,9 @@
       const sk = (s.VYR || 0) + (s.EXP || 0) + (s.ROZ || 0);
       let cls = '', txt;
       const posl = [...o.pruvodky].sort((a, b) => String(b.cas).localeCompare(String(a.cas)))[0];
-      // booked in K2 today but nobody ticked it here -> keep it visible: who did it is only in our system (Honza 2026-12-16)
-      if (sk >= qty && qty && o.ks > 0 && !done) { cls = 'cast'; txt = `🅺 odvedeno v K2 ${n(o.ks)} ks (${posl ? posl.kdo + ' ' + String(posl.cas).slice(11, 16) : ''}) — kdo? odškrtni ✓`; }
+      // from 2. 1. 2027 the order is: tick here first (who, batch, label), THEN book in K2 (Honza 2026-12-16). A K2 booking
+      // without our tick is then a mistake -> stays visible. Until then the old bookings are not chased (would be a mess).
+      if (POSTUP_OD <= new Date().toISOString().slice(0, 10) && sk >= qty && qty && o.ks > 0 && !done) { cls = 'cast'; txt = `🅺 odvedeno v K2 ${n(o.ks)} ks (${posl ? posl.kdo + ' ' + String(posl.cas).slice(11, 16) : ''}) — u nás neodškrtnuto ⚠`; }
       else if (sk >= qty && qty) { cls = 'ok'; txt = `🅺 skladem ${n(sk)} ✓ jen vychystat`; }
       else if (done) { cls = 'chyba'; txt = `🅺 ⚠ hotovo u nás, v K2 skladem ${n(sk)} z ${qty}`; }
       else if (sk > 0) { cls = 'cast'; txt = `🅺 skladem ${n(sk)} · vyrobit ${n(qty - sk)}`; }
