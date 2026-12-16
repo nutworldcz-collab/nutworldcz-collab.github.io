@@ -48,12 +48,15 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
     let K; try { K = await api('kontroly'); } catch (e) { return err(e); }
     const k = K.kontroly.find(x => x.id === id); if (!k) return err('Tuhle kontrolu neznám.');
     const v = {}, ph = A.photoPicker('kz-f');
+    const norma = p => p.min != null && p.max != null ? `norma ${p.min}–${p.max}${p.jedn ? ' ' + p.jedn : ''}` : p.max != null ? `max ${p.max}${p.jedn ? ' ' + p.jedn : ''}` : p.min != null ? `min ${p.min}${p.jedn ? ' ' + p.jedn : ''}` : '';
     const field = p => p.t === 'ano' ? `<div class="tog" data-a="${p.k}"><b>⬜</b><span>${esc(p.n)}</span></div>`
-      : `<div class="lab">${esc(p.n)}${p.min != null && p.max != null ? ` <span class="s" style="font-weight:400">(norma ${p.min}–${p.max})</span>` : p.max != null ? ` <span class="s" style="font-weight:400">(max ${p.max})</span>` : p.min != null ? ` <span class="s" style="font-weight:400">(min ${p.min})</span>` : ''}</div>`
-        + (p.t === 'cislo' ? `<input class="num" data-c="${p.k}" inputmode="decimal" autocomplete="off">` : `<input class="num" data-t="${p.k}" autocomplete="off" style="font-size:17px">`);
-    box().innerHTML = css + extra + `<div class="card"><div class="h">${esc(k.nazev)}</div>${k.pokyn ? `<div class="s" style="margin:6px 0">${esc(k.pokyn)}</div>` : ''}
+      : `<div class="lab">${esc(p.n)}${norma(p) ? ` <span class="s" style="font-weight:400">(${esc(norma(p))}${p.idealne ? ', ' + esc(p.idealne) : ''})</span>` : ''}</div>`
+        + (p.t === 'cislo' ? `<input class="num" data-c="${p.k}" inputmode="decimal" autocomplete="off" style="transition:background .2s,border-color .2s"><div class="kz-msg" data-m="${p.k}" hidden></div>` : `<input class="num" data-t="${p.k}" autocomplete="off" style="font-size:17px">`);
+    // Jan 2026-12-16: how to keep the limits, shown above the fields
+    const rady = (k.rady || []).length ? `<div style="background:#fbf6ef;border:1.5px solid #f7ab31;border-radius:12px;padding:10px 12px;margin:8px 0;color:#5c381f;font-size:14px;line-height:1.4"><b>📏 Jak držet normu</b>${k.rady.map(r => `<div style="margin-top:4px">• ${esc(r)}</div>`).join('')}</div>` : '';
+    box().innerHTML = css + extra + `<div class="card"><div class="h">${esc(k.nazev)}</div>${k.pokyn ? `<div class="s" style="margin:6px 0">${esc(k.pokyn)}</div>` : ''}${rady}
       ${k.pole.map(field).join('')}
-      <div id="kz-nap" hidden><div class="lab" style="color:#da1668">⚠️ Mimo normu — co jsi udělal(a)? (náprava)</div><textarea id="kz-n" rows="2" placeholder="např. vyvětráno, přeneseno, plochy znovu umyty, informován vedoucí"></textarea></div>
+      <div id="kz-nap" hidden><div class="lab" style="color:#c0392b">⚠️ Mimo normu — co jsi udělal(a)? (náprava)</div><textarea id="kz-n" rows="2" placeholder="např. vyvětráno, přeneseno, plochy znovu umyty, informován vedoucí"></textarea></div>
       <div class="lab">Poznámka (nepovinné)</div><textarea id="kz-p" rows="2"></textarea>${ph.html}
       <button class="big b-h" id="kz-go" style="margin-top:10px">Zapsat</button><div id="kz-m"></div><div class="s" style="margin-top:8px">Zdroj: ${esc(k.zdroj)}</div></div>
       ${k.zaznamy.length ? `<div class="card"><div class="h">Dnešní / poslední záznamy</div>${k.zaznamy.slice(0, 8).map(z => `<div class="s" style="margin:4px 0">${z.v_norme ? '✅' : '⚠️'} ${esc(z.kdo)} · ${z.den !== K.den ? fmtD(z.den) + ' ' : ''}${esc(z.cas)} — ${esc(Object.values(z.hodnoty).map(x => x === true ? 'ano' : x === false ? 'NE' : x).join(' · '))}${z.napraveno ? ' · náprava: ' + esc(z.napraveno) : ''}</div>`).join('')}</div>` : ''}
@@ -63,9 +66,29 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
       let bad = false;
       k.pole.forEach(p => {
         if (p.t === 'ano' && v[p.k] !== true) bad = true;
-        if (p.t === 'cislo' && v[p.k] !== undefined && v[p.k] !== '') {
-          const x = parseFloat(String(v[p.k]).replace(',', '.'));
-          if ((p.max != null && x > p.max) || (p.min != null && x < p.min)) bad = true;
+        if (p.t !== 'cislo') return;
+        const inp = box().querySelector(`[data-c="${p.k}"]`), msg = box().querySelector(`[data-m="${p.k}"]`);
+        const raw = v[p.k] === undefined ? '' : String(v[p.k]).trim();
+        const x = parseFloat(raw.replace(',', '.'));
+        let st = '', txt = '';
+        if (raw !== '' && !isNaN(x)) {
+          const j = p.jedn ? ' ' + p.jedn : '';
+          if (p.max != null && x > p.max) { st = 'bad'; txt = `⚠️ NAD NORMOU (max ${p.max}${j})` + (p.rada_max ? ' — ' + p.rada_max : ''); }
+          else if (p.min != null && x < p.min) { st = 'bad'; txt = `⚠️ POD NORMOU (min ${p.min}${j})` + (p.rada_min ? ' — ' + p.rada_min : ''); }
+          else { st = 'ok'; txt = '✅ V normě'; }
+        }
+        if (st === 'bad') bad = true;
+        if (inp) {
+          inp.style.background = st === 'bad' ? '#fde2e0' : st === 'ok' ? '#eaf4e1' : '';
+          inp.style.borderColor = st === 'bad' ? '#c0392b' : st === 'ok' ? '#6fa044' : '';
+          inp.style.color = st === 'bad' ? '#a3271b' : '';
+          inp.style.borderWidth = st ? '2px' : '';
+        }
+        if (msg) {
+          msg.hidden = !st; msg.textContent = txt;
+          msg.style.cssText = st === 'bad' ? 'margin:6px 0 4px;padding:8px 10px;border-radius:10px;background:#c0392b;color:#fff;font-weight:600;font-size:14px;line-height:1.35'
+            : 'margin:4px 0;color:#4f7a2c;font-weight:600;font-size:14px';
+          if (!st) msg.hidden = true;
         }
       });
       const touched = Object.keys(v).length > 0;
