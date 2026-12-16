@@ -97,7 +97,7 @@
     document.querySelectorAll('.nv-blok').forEach(c => {
       let q = 0, o = 0, chyba = 0;
       c.querySelectorAll('.product-row[data-code]').forEach(r => {
-        const b = r.querySelector('.k2-badge'); if (!b) return;
+        const b = r.querySelector('.k2-badge'); if (!b || r.hidden) return;   // hidden by „Jen volné“ / done filter -> not in the sum
         const st = K.stav[base(r.dataset.code)] || {}, qty = +r.dataset.qty || 0, x = (st.VYR || 0) + (st.EXP || 0) + (st.ROZ || 0);
         q += qty; o += Math.min(x, qty); if (b.classList.contains('chyba')) chyba++;
       });
@@ -109,7 +109,7 @@
       if (!s) { s = document.createElement('span'); const pp = c.querySelector('.nv-pp'); if (!pp) return; pp.before(s); }
       s.className = 'k2-badge k2-sum ' + (chyba ? 'chyba' : o >= q ? 'ok' : o ? 'cast' : '');
       s.textContent = `🅺 ${n(o)}/${q}${chyba ? ' ⚠' : ''}`;
-      s.title = `Hotové ve skladu K2 ${n(o)} z ${q} ks v této kartě${chyba ? ` · ${chyba}× hotovo u nás bez odvodu v K2 nebo 2× odvod` : ''}`;
+      s.title = `K2: hotových výrobků ve skladu K2 ${n(o)} z ${q} ks, které jsou v této kartě vidět (sáčky do dárků K2 neeviduje)${chyba ? ` · ${chyba}× hotovo u nás bez odvodu v K2 nebo 2× odvod` : ''}`;
     });
   }
 
