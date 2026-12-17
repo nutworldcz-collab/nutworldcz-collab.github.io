@@ -136,11 +136,12 @@
       <div class="kpis">${K.map(([k, n, l]) => `<div class="kpi ${k === FS ? 'on' : ''}" data-k="${k}"><b>${n}</b><span>${l}</span></div>`).join('')}</div>
       ${FS === 'chybi' ? chybi(pre) : `
       <div class="tools"><input class="find" id="q" type="search" placeholder="Hledat kód nebo název…" value="${esc(Q)}"></div>
-      ${rows.length ? `<table class="l"><tr><th>Kód</th><th>Výrobek</th><th>Stav</th><th>Zbývá</th><th></th></tr>
+      ${rows.length ? `<table class="l"><tr><th>Kód</th><th>Výrobek</th><th>Stav</th><th>Zbývá</th><th>Štítek / web</th><th></th></tr>
       ${rows.map(x => `<tr><td><b>${esc(x.kod)}</b>${x.firma ? ' <span title="prodáváme firmám">🏢</span>' : ''}</td>
         <td>${esc(x.nazev)}${x.nazev_eshop && x.nazev_eshop !== x.nazev ? `<div style="font-size:12px;color:var(--hn)">${esc(x.nazev_eshop)}</div>` : ''}${x.sken ? ' <span class="badge st-vraceno">sken</span>' : ''}</td>
         <td><span class="badge st-${x.stav}">${ST[x.stav]}</span>${x.schvaleno ? `<div style="font-size:12px">${esc(x.schvaleno.kdo)}, ${fd(x.schvaleno.kdy)}</div>` : ''}${x.vraceno ? `<div style="font-size:12px">${esc(x.vraceno.duvod)}</div>` : ''}</td>
         <td>${x.nevyreseno ? `<b style="color:${x.chyb ? 'var(--cv)' : 'inherit'}">${x.nevyreseno}</b> pro tebe ${(x.ukoly || []).map(a => ({stitek: '🏷', dodavatel: '📧', kontrola: '🔎'}[a] || '')).join(' ')}` : (x.nalezu ? `✓ vše vyřešeno` : 'bez nálezů')}</td>
+        <td>${x.soulad == null ? '—' : x.soulad ? `<b style="color:${x.soulad_chyb ? 'var(--cv)' : 'inherit'}">${x.soulad}</b> k opravě` : '✓ sedí'}</td>
         <td><a href="?kod=${encodeURIComponent(x.kod)}"><button class="b1">${x.stav === 'schvaleno' ? 'Otevřít' : 'Kontrolovat'}</button></a></td></tr>`).join('')}</table>`
       : '<div class="empty">Zatím tu nic není.</div>'}`}
     </div>`;
@@ -221,6 +222,7 @@
           ${nev.map(finding).join('')}
           ${nl.length - nev.length ? `<details class="box"><summary>Vyřešeno (${nl.length - nev.length}) — ${nl.filter(n => R.vyreseno[n.id]?.kdo === 'Claude (kontrola)').length} z toho Claude sám s odůvodněním</summary>${nl.filter(n => R.vyreseno[n.id]).map(finding).join('')}</details>` : ''}
           ${(R.auto_upravy || []).length ? `<details class="box"><summary>Opravy, které udělal Claude podle originálu (${R.auto_upravy.length})</summary><ul>${R.auto_upravy.map(u => `<li>${esc(u.puvodni) || '<i>(přidáno)</i>'} → <b>${esc(u.nova)}</b><div style="font-size:12px;color:var(--hn)">${esc(u.duvod)}</div></li>`).join('')}</ul></details>` : ''}
+          ${soulad()}
           ${(R.data.vynechano || []).length ? `<details class="box"><summary>Vynecháno z originálu (${R.data.vynechano.length}) — jen dodavatel, kontakty, záhlaví…</summary><ul>${R.data.vynechano.map(v => `<li><b>${esc(v.duvod)}</b>: ${esc(v.text)}</li>`).join('')}</ul></details>` : ''}
           ${(R.upravy || []).length ? `<details class="box"><summary>Ruční úpravy (${R.upravy.length})</summary><ul>${R.upravy.map(u => `<li>${esc(u.puvodni)} → <b>${esc(u.nova)}</b> <i>(${esc(u.kdo)}, ${fd(u.kdy)})</i></li>`).join('')}</ul></details>` : ''}
           <div class="approve noprint">${lock ? `✅ Schváleno: <b>${esc(R.schvaleno.kdo)}</b>, ${fd(R.schvaleno.kdy)}
@@ -250,6 +252,19 @@
     const un = $('#unap'); if (un) un.onclick = () => { if (confirm('Zrušit schválení? Specifikace se nebude posílat zákazníkům, dokud ji znovu neschválíš.')) act('/schvalit', {zrusit: true}); };
     const rt = $('#ret'); if (rt) rt.onclick = () => { const t = prompt('Důvod vrácení (např. „chybí mikrobiologie — vyžádat novou specifikaci od dodavatele“):'); if (t) act('/vratit', {duvod: t}); };
     const ur = $('#unret'); if (ur) ur.onclick = () => act('/vratit', {zrusit: true});
+  }
+  const KDE = {stitek_cz: '🏷 Štítek CZ', stitek_sk: '🏷 Štítek SK', web_cz: '🌐 E-shop CZ', web_sk: '🌐 E-shop SK'};
+  function soulad() {
+    const S = R.soulad;
+    if (!S) return '';
+    const ns = S.nesoulady || [];
+    const nw = ['cz', 'sk'].filter(l => S.web_na_eshopu && !S.web_na_eshopu[l]).map(l => l.toUpperCase());
+    return `<details class="box" ${ns.length ? 'open' : ''}><summary>🏷🌐 Štítek a e-shop podle specifikace — ${ns.length ? ns.length + ' k opravě' : 'vše sedí ✓'}</summary>
+      <div style="font-size:13px;color:var(--hn);margin:4px 0">Porovnáno se specifikací ${fd(S.cas)}${nw.length ? ' · na e-shopu ' + nw.join(' + ') + ' samostatně není' : ''}. Návrhy se zapíšou do štítku / na web až po Honzově OK.</div>
+      ${ns.map(n => `<div class="f ${n.zavaznost === 'chyba' ? 'chyba' : ''}"><div class="k">${KDE[n.kde] || esc(n.kde)} · ${esc(n.pole)} · ${n.zavaznost === 'chyba' ? '<b style="color:var(--cv)">chyba</b>' : 'upozornění'}</div>
+        <div>${esc(n.duvod)}</div>
+        <div class="cmp"><div><b>Teď:</b> ${esc(n.nyni)}</div><div><b>Návrh:</b> ${esc(n.navrh)}</div></div>
+        <div style="font-size:12px;color:var(--hn);margin-top:3px">Specifikace: ${esc(n.spec)}</div></div>`).join('')}</details>`;
   }
   let EP = null;
   function edit(path) {
