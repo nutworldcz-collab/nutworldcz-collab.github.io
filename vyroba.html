@@ -1005,12 +1005,17 @@ function mixUkolHtml(kod,kg,ref,firma){
   window.MIX_META=window.MIX_META||{};
   MIX_META[ref]={zdroj:'polotovar',ref,kod,produkt:`${kod} ${nm}`.trim(),gram:'',ks:Math.ceil(kg),dilna:'balirna',ukon:'Míchání',volny:true,
     firma:firma||'Směsi celkem',text:`Namíchat ${(Math.ceil(kg*2)/2).toLocaleString('cs')} kg ${nm}${firma?' — '+firma:''} (počet = kg)`,onDone:()=>mixUkNacti()};
+  const zb=Math.max(0,Math.ceil(kg)-zad);   // 🙋 kg not yet covered by a task (Honza 2026-12-17: „půjde i úkol Beru si?“)
   return `<span class="mix-uk">${l.length?NWUkoly.chips(l)+(zad?` <span class="smes-comp-kod">zadáno ${zad} kg</span>`:''):''}`+
+    `${zb?` <button type="button" class="vu-btn" data-mixberu="${vzEsc(ref)}" data-zb="${zb}" title="Vzít si míchání ${zb} kg jako svůj úkol (čas běží od převzetí)">🙋 Beru si</button>`:''}`+
     `${NWUkoly.muzeZadat()?` <button type="button" class="vu-btn" data-mixuk="${vzEsc(ref)}">➕ Úkol míchání</button>`:''}`+
     ` <a class="vu-btn" style="text-decoration:none" href="/denik-michani.html?michat=${encodeURIComponent(kod)}&kg=${Math.ceil(kg*2)/2}&zpet=vyroba" title="Namíchat a zapsat šarži v Deníku míchání (zpět šipkou nebo tlačítkem ← Zpět)">🥣 Namíchat a zapsat šarži</a></span>`;
 }
 document.addEventListener('click',e=>{ const b=e.target.closest('[data-mixuk]'); if(!b) return; e.preventDefault(); e.stopPropagation();
   const m=(window.MIX_META||{})[b.dataset.mixuk]; if(m) NWUkoly.zadat(m); },true);
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-mixberu]'); if(!b) return; e.preventDefault(); e.stopPropagation();
+  const ref=b.dataset.mixberu, m=(window.MIX_META||{})[ref], zb=+b.dataset.zb||0; if(!m||!zb) return;
+  NWUkoly.meta[ref]={...m,volny:false,ks:zb,zbyva:zb,text:m.text.replace(/^Namíchat [\d,\s]+ kg/,`Namíchat ${zb.toLocaleString('cs')} kg`)}; NWUkoly.beru(ref); },true);
 async function mixUkNacti(){
   if(!window.NWUkoly||!NWUkoly.on()) return;
   const set=l=>{ const n=(l||[]).filter(t=>String(t.ref||'').startsWith('polotovar:michani:')); const ch=JSON.stringify(n.map(t=>t.id+t.stav+t.ks))!==JSON.stringify(MIX_UK.map(t=>t.id+t.stav+t.ks)); MIX_UK=n; if(ch&&['firmy','vyroba'].includes(activeView)) render(); };
