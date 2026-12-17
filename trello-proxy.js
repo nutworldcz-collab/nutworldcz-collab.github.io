@@ -52,7 +52,8 @@
     const u = new URL(typeof input === 'string' ? input : input.url);
     u.searchParams.delete('key');
     u.searchParams.delete('token');
-    init = Object.assign({}, init || {}, { credentials: 'same-origin' });
+    // cache: 'no-store' — the browser used to keep board data for a day (old Marriott card on PC, 2026-12-17)
+    init = Object.assign({ cache: 'no-store' }, init || {}, { credentials: 'same-origin' });
     if (init.body instanceof FormData) { init.body.delete('key'); init.body.delete('token'); }
     if (init.body instanceof URLSearchParams) { init.body.delete('key'); init.body.delete('token'); }
     return nativeFetch(location.origin + '/api/trello' + u.pathname + u.search, init);
