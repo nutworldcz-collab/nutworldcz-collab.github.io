@@ -469,7 +469,7 @@ function eshopCard(k){
     url:k.url||'',produkty:(k.produkty||[]).map(p=>({...p,slozeni:(p.slozeni||[]).map(c=>({...c}))})),
     personalizace:'',interni:'',volnyText:'',doplneno:false};
 }
-async function loadEshopB2B(){
+async function loadEshopB2BData(){
   if(/github\.io$/.test(location.hostname)) return;
   try{
     const uk=new URLSearchParams(location.search).get('b2b')==='ukazka'?'?ukazka=1':'';
@@ -477,9 +477,9 @@ async function loadEshopB2B(){
     if(!r.ok) return;
     ESHOP_INFO=await r.json();
     ESHOP_CARDS=(ESHOP_INFO.karty||[]).map(eshopCard);
-    if(allLists.length) process();
   }catch(e){}
 }
+async function loadEshopB2B(){ await loadEshopB2BData(); if(allLists.length) process(); }
 let activeLists = new Set(['ALL']);
 let activeView  = 'firmy';
 let progress    = {};
@@ -2333,6 +2333,30 @@ loadNabaleno();
 loadFirmaStatus();
 loadData();
 loadEshopB2B();
+/* Quiet refresh (Honza 2026-12-17: „koukal na výrobu a neměl to aktualizované“): orders used to load only when the
+   page opened, a tablet open all day showed the morning state. Every 2 min and on return to the tab: new orders /
+   changes from the board + B2B e-shop, redrawn only when something changed, scroll position kept. */
+let QUIET_BUSY=false, QUIET_LAST=0;
+async function refreshQuiet(){
+  if(QUIET_BUSY||document.hidden||Date.now()-QUIET_LAST<60000) return;
+  const a=document.activeElement; if(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;   // somebody is typing
+  QUIET_BUSY=true; QUIET_LAST=Date.now();
+  try{
+    const [lists,cards]=await Promise.all([api(`/boards/${BOARD}/lists`),api(`/boards/${BOARD}/cards`,{fields:'name,desc,idList,due,url'})]);
+    const oldE=JSON.stringify(ESHOP_INFO&&ESHOP_INFO.karty);
+    await loadEshopB2BData();
+    const nl=lists.filter(l=>!l.closed);
+    const changed=JSON.stringify([nl,cards])!==JSON.stringify([allLists,allCards])||oldE!==JSON.stringify(ESHOP_INFO&&ESHOP_INFO.karty);
+    if(Array.isArray(cards)&&changed){
+      allLists=nl; allCards=cards; saveCache(allLists,allCards);
+      const y=window.scrollY; process(); window.scrollTo(0,y);
+    }
+    const n=new Date(); document.getElementById('refresh-info').textContent=`${n.getHours()}:${String(n.getMinutes()).padStart(2,'0')}`;
+  }catch(e){} finally{ QUIET_BUSY=false; }
+}
+setInterval(refreshQuiet,120000);
+setTimeout(refreshQuiet,8000);   // a page opened from the 5-min cache gets the live state right away
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refreshQuiet(); });
 </script>
 <script src="vukoly.js"></script>
 <script>NWUkoly.load('vyroba',()=>activeView==='vzorky'?renderVzorky():render()).then(d=>{if(d&&d.smi){(activeView==='vzorky'?renderVzorky():render());mixUkNacti();}});</script>
