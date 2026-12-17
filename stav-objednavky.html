@@ -144,12 +144,38 @@ details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); fon
   const FAZE_TXT = ['je přijatá, ještě se nezačala vyřizovat', 'se vyřizuje — ještě NEODESLÁNA', 'je vyřízená ✔'];
   function faze(o) {
     const k = fazeK(o), sto = k === -1;
+    const F = o.faze_nw;
+    if (F && F.faze && !sto) {
+      const L = NF.filter(f => f !== 'darkovna' || F.darek), cur = L.indexOf(F.faze);
+      const cl = i => i < cur ? 'done' : i === cur ? (F.faze === 'vyrizeno' ? 'fin' : 'cur') : '';
+      const od = F.od ? ` od ${+F.od.slice(8, 10)}. ${+F.od.slice(5, 7)}. ${F.od.slice(11, 16)}` : '';
+      return `<div class="faze">${L.map((f, i) => `<div class="${cl(i)}"><i></i>${i + 1}. ${NF_N[f]}</div>`).join('')}</div>
+        <div class="fazetxt">${NF_I[F.faze]} ${NF_N[F.faze]}${od} — ${NF_T[F.faze]}${F.pozn ? ' (' + esc(F.pozn) + ')' : ''} · Shoptet: ${esc(o.stav_shoptet || '?')}</div>`;
+    }
     const cls = i => sto ? 'sto' : i < k ? 'done' : i === k ? (k === 2 ? 'fin' : 'cur') : '';
     return `<div class="faze">${FAZE.map((n, i) => `<div class="${cls(i)}"><i></i>${i + 1}. ${n}</div>`).join('')}</div>
       <div class="fazetxt">${sto ? '✖ Objednávka je v Shoptetu stornovaná.' : `Shoptet: ${esc(o.stav_shoptet || '?')} · objednávka ${FAZE_TXT[k]}`}</div>`;
   }
-  const fazeChip = o => { const k = fazeK(o); return k === -1 ? '<span class="chip">✖ Storno</span>'
-    : `<span class="chip ${k === 2 ? 'grn' : 'amb'}">${k === 2 ? '✔' : k === 1 ? '⏳' : '📥'} ${FAZE[k]}</span>`; };
+  // 🚦 our phases (Honza 2026-12-17): Přijato → Balírna → Dárkovna (only gifts) → Expedice → Vyřízeno — objednavky_faze.py
+  const NF = ['prijato', 'balirna', 'darkovna', 'expedice', 'vyrizeno'];
+  const NF_N = {prijato: 'Přijato', balirna: 'Balírna', darkovna: 'Dárkovna', expedice: 'Expedice', vyrizeno: 'Vyřízeno'};
+  const NF_I = {prijato: '📥', balirna: '🥜', darkovna: '🎁', expedice: '📦', vyrizeno: '✅'};
+  const NF_T = {prijato: 'zaplacená, zatím na ní nikdo nedělá', balirna: 'balírna vyrábí', darkovna: 'výrobky hotové, dárkovna skládá dárek',
+    expedice: 'vše je na expedičním skladu (K2), čeká na vychystání', vyrizeno: 'vychystaná / odeslaná'};
+  const fazeChip = o => { const k = fazeK(o); if (k === -1) return '<span class="chip">✖ Storno</span>';
+    const f = o.faze_nw && o.faze_nw.faze;
+    if (f) return `<span class="chip ${f === 'vyrizeno' ? 'grn' : f === 'prijato' ? 'brn' : 'amb'}">${NF_I[f]} ${NF_N[f]}</span>`;
+    return `<span class="chip ${k === 2 ? 'grn' : 'amb'}">${k === 2 ? '✔' : k === 1 ? '⏳' : '📥'} ${FAZE[k]}</span>`; };
+  // one item: phase icon + certain / by order of arrival + who works on it
+  function fazeRow(o, x) {
+    const P = o.faze_nw && o.faze_nw.polozky && o.faze_nw.polozky[x.kod];
+    if (!P || !P.faze) return '';
+    const jist = P.faze === 'expedice' ? (P.jiste ? ' <span style="color:var(--ok)">· jisté</span>'
+      : ' <span class="muted" title="Zásoba na expedici nestačí pro všechny otevřené objednávky tohoto výrobku — dostávají ji nejdřív starší objednávky.">· podle pořadí objednávek</span>')
+      : P.faze === 'balirna' || P.faze === 'darkovna' ? ' <span class="muted" title="Balírna vyrábí po druzích za celý den, ne po objednávkách — hotové kusy dostávají nejdřív starší objednávky.">· podle pořadí</span>' : '';
+    const lide = (P.kdo || []).length ? ` · 👷 ${P.kdo.map(esc).join(', ')}` : '';
+    return `<div class="kde">🚦 <b>${NF_I[P.faze]} ${NF_N[P.faze]}</b>${jist}${lide}${P.pozn ? ' · ' + esc(P.pozn) : ''}</div>`;
+  }
   // 📍 where the item physically is right now (Jan 2026-12-07 „plus vidět, kde se co nachází“) — from the warehouse preview
   function kde(x) {
     const sk = x.sacky || [];
@@ -195,7 +221,7 @@ details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); fon
     LAST = o;
     const radky = o.radky.map(x => `<div class="it ${esc(x.stav)}">
       <div class="h"><b>${esc(x.nazev)}</b><span class="ks"><span class="${x.pripraveno >= x.ks ? 'ok' : ''}">${n0(x.pripraveno)}</span> / ${n0(x.ks)} ks</span></div>
-      <div class="r2">${chip(x.stav)}<span class="muted kod">${esc(x.kod)}</span></div><div class="kde">📍 ${kde(x)}</div>${x.odvozeno ? `<div class="muted" style="font-size:12px;margin-top:2px">ⓘ ${esc(x.odvozeno)}</div>` : ''}${(x.pozn || []).map(t => `<div class="muted" style="font-size:12px;margin-top:2px">ⓘ ${esc(t)}</div>`).join('')}
+      <div class="r2">${chip(x.stav)}<span class="muted kod">${esc(x.kod)}</span></div><div class="kde">📍 ${kde(x)}</div>${fazeRow(o, x)}${x.odvozeno ? `<div class="muted" style="font-size:12px;margin-top:2px">ⓘ ${esc(x.odvozeno)}</div>` : ''}${(x.pozn || []).map(t => `<div class="muted" style="font-size:12px;margin-top:2px">ⓘ ${esc(t)}</div>`).join('')}
       ${kdo(x.kdo)}${proc(x)}${prace(o, x)}${detail(x)}${x.nezname && x.nezname.length ? `<div class="err">${x.nezname.map(esc).join('<br>')}</div>` : ''}</div>`).join('');
     $('out').innerHTML = `<div class="box head">
         <div class="hrow"><h2>${o.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${esc(o.cislo)}</h2>${fazeChip(o)}</div>
