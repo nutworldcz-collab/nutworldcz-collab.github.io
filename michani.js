@@ -322,7 +322,10 @@
 
   function render(el) {
     css(); root = el; el.classList.add('nwmi');
-    el.innerHTML = `<h3>📋 Úkoly míchání</h3><div class="r"><button class="b lite" data-mi="zadat" hidden>➕ Zadat úkol</button>
+    // opened from the production plan (Honza 2026-12-17: „šipkou vrátit zpět na stránku výroby, ať v tom není bordel“)
+    const zpet = new URLSearchParams(location.search).get('zpet') === 'vyroba'
+      ? `<a href="/vyroba.html" class="b lite" data-mi="zpet" style="display:inline-block;margin-bottom:10px;text-decoration:none">← Zpět na výrobní plán</a>` : '';
+    el.innerHTML = zpet + `<h3>📋 Úkoly míchání</h3><div class="r"><button class="b lite" data-mi="zadat" hidden>➕ Zadat úkol</button>
       <select data-mi="sm" style="max-width:260px"><option value="">🥣 Míchat bez úkolu — vyber směs</option>${opts()}</select></div>
       <div data-mi="uk"><p class="m">Načítám…</p></div><div data-mi="prace"></div>
       <details data-mi="pd" open><summary><h3 style="display:inline">📋 Kolik které směsi je potřeba</h3></summary>
