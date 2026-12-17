@@ -795,7 +795,7 @@ function process(){
   const vis=new Set(allLists.filter(l=>!isExcl(l.name)).map(l=>l.id));
   parsedCards=allCards.filter(c=>vis.has(c.idList)).map(parseCard).concat(ESHOP_CARDS);
   if(typeof expCards==='function') parsedCards=expCards(parsedCards);   // 🛒 big customers: own mode, their Trello cards hidden here
-  const fl=[...allLists].filter(l=>vis.has(l.id)).concat(location.hostname.endsWith('github.io')?[]:[ESHOP_LIST]);   // always visible, (0) = nothing waiting
+  const fl=[...allLists].filter(l=>vis.has(l.id)).concat(ESHOP_CARDS.length||(ESHOP_INFO&&ESHOP_INFO.spusteno)?[ESHOP_LIST]:[]);   // B2B e-shop back in the order breakdown (Honza 2026-12-17: K2 picks to the oldest order) -> only Honza's ?b2b=ukazka
   buildFilters(typeof expLists==='function'?expLists(fl):fl);
   loadProg();
   render();
