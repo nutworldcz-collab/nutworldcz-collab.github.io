@@ -521,6 +521,14 @@ window.NW_STRANKY = [
   "v": "stitky.html"
  },
  {
+  "soubor": "kvalita-dokumenty.html",
+  "skupina": "produkty",
+  "ikona": "📁",
+  "nazev": "Dokumenty kvality a atesty obalů",
+  "popis": "Atesty obalů ve styku s potravinou (které chybí), certifikáty a rozbory dodavatelů, naše certifikace, BOZP, smlouvy — přečte PDF, hlídá platnost",
+  "hlavni": 1
+ },
+ {
   "soubor": "alergeny-nastenska.html",
   "skupina": "produkty",
   "ikona": "⚠️",
