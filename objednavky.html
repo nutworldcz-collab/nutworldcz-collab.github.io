@@ -1185,7 +1185,9 @@ function polotovarBadge(row, code) {
   b.className = 'sklad-badge pt-badge ' + (x ? 'ok' : 'nic'); b.href = '#';
   b.textContent = txt + (x && x.jednotky.length ? ' · ' + x.jednotky.map(j => j.jednotka).slice(0, 3).join(', ') : '');
   b.title = tit + (x ? x.jednotky.map(j => `${j.jednotka} ${j.mn} ${x.mj} (${j.misto})`).join(' · ') : '');
-  b.onclick = e => { e.preventDefault(); e.stopPropagation(); NWPolotovary.open(opt); };
+  // nothing mixed yet → straight to mixing THIS mix in the Deník (Honza 2026-12-17: „ne obecný link, ale přímo namíchání směsi“)
+  if (opt.smes && !x) { b.href = `/denik-michani.html?michat=${encodeURIComponent(base)}&zpet=objednavky`; b.title = 'Namíchat tuto směs a zapsat šarži v Deníku míchání'; }
+  else b.onclick = e => { e.preventDefault(); e.stopPropagation(); NWPolotovary.open(opt); };
   (row.querySelector('.prod-name') || row).appendChild(b);
 }
 function predatBadge(row, code, qty) {
@@ -2491,6 +2493,7 @@ async function loadData() {
     renderCurrentView('cz');
     renderCurrentView('sk');
     applyDoneState();
+    { const q0 = document.getElementById('search-input').value; if (q0) applySearch(q0); }   // ?q= from Stav objednávky
 
     const gen  = REPORT.generated || '';
     const days = REPORT.days || [];

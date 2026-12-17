@@ -323,8 +323,11 @@
   function render(el) {
     css(); root = el; el.classList.add('nwmi');
     // opened from the production plan (Honza 2026-12-17: „šipkou vrátit zpět na stránku výroby, ať v tom není bordel“)
-    const zpet = new URLSearchParams(location.search).get('zpet') === 'vyroba'
-      ? `<a href="/vyroba.html" class="b lite" data-mi="zpet" style="display:inline-block;margin-bottom:10px;text-decoration:none">← Zpět na výrobní plán</a>` : '';
+    // also from Objednávky / Stav objednávky (Honza 2026-12-17) — only known pages, never a free URL
+    const ZP = { vyroba: ['/vyroba.html', 'výrobní plán'], objednavky: ['/objednavky.html', 'výrobní rozklad e-shopu'], stav: ['/stav-objednavky.html', 'stav objednávky'] };
+    const zq = new URLSearchParams(location.search), zk = ZP[zq.get('zpet')], zo = /^\d{6,12}$/.test(zq.get('obj') || '') ? zq.get('obj') : '';
+    const zpet = zk
+      ? `<a href="${zk[0]}${zo ? '?q=' + zo : ''}" class="b lite" data-mi="zpet" style="display:inline-block;margin-bottom:10px;text-decoration:none">← Zpět na ${zk[1]}</a>` : '';
     el.innerHTML = zpet + `<h3>📋 Úkoly míchání</h3><div class="r"><button class="b lite" data-mi="zadat" hidden>➕ Zadat úkol</button>
       <select data-mi="sm" style="max-width:260px"><option value="">🥣 Míchat bez úkolu — vyber směs</option>${opts()}</select></div>
       <div data-mi="uk"><p class="m">Načítám…</p></div><div data-mi="prace"></div>

@@ -123,7 +123,15 @@ details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); fon
   const kk = k => String(k || '').toUpperCase().replace('SKX', '').replace(/(\d)G$/, '$1');
   function prace(o, x) {
     if (['hotovo', 'vychystano', 'zabaleno', 'uzavreno'].includes(x.stav)) return '';
-    const odkaz = `<a class="vyr" href="/objednavky.html?q=${encodeURIComponent(x.nazev.replace(/\s+\S*\?:.*$/, '').slice(0, 40))}">🏭 Ve výrobě →</a>`;
+    // by product code, not by name (Honza 2026-12-17: the name found a lot of other products)
+    const kod0 = String(x.kod || '').replace(/^SKX/i, '');
+    let odkaz = `<a class="vyr" href="/objednavky.html?q=${encodeURIComponent(kod0 || x.nazev.slice(0, 40))}">🏭 Ve výrobě →</a>`;
+    // a mix (more raw materials in one product) → straight to mixing that mix in the Deník, kg for this item
+    const sur = (x.potreba || []).filter(r => r.druh === 'surovina');
+    if (x.typ !== 'darek' && sur.length > 1) {
+      const kgm = Math.ceil(sur.reduce((a, r) => a + (r.mj === 'kg' ? +r.potreba || 0 : 0), 0) * 10) / 10;
+      odkaz += ` <a class="vyr" href="/denik-michani.html?michat=${encodeURIComponent(kod0.split('/')[0])}${kgm ? '&kg=' + kgm : ''}&zpet=stav&obj=${encodeURIComponent(o.cislo || '')}" title="Namíchat tuto směs a zapsat šarži v Deníku míchání">🥣 Namíchat směs →</a>`;
+    }
     if (!window.NWUkoly || !NWUkoly.on()) return `<div class="pr">${odkaz}</div>`;
     const dk = x.typ === 'darek', ref = dk ? 'eshop:dk:' + x.kod : 'eshop:cs:' + kk(x.kod), gm = x.nazev.match(/(\d+(?:[.,]\d+)?)\s?(g|kg)\b/i);
     NWUkoly.meta[ref] = {zdroj: 'eshop', ref, firma: dk ? 'E-shop dárky' : 'E-shop', produkt: x.nazev, kod: x.kod,
