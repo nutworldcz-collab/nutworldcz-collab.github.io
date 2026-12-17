@@ -791,7 +791,7 @@ function stTisk(r){
   } else {
     h += `<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label style="font-weight:700;color:var(--br)">Počet kusů
       <input type="text" id="st-ks" value="1" inputmode="numeric" style="width:80px;margin-left:6px"></label>
-      <button class="btn" type="button" onclick="stZebra('${r.id}',${S.n},this)">🖨 Vytisknout v dárkovně</button></div>
+      <button class="btn" type="button" onclick="stZebra('${r.id}',${S.n},this)">🖨 Vytisknout na Zebru</button></div>
       <div class="hint">Tiskárna v dárkovně tiskne černě — NutWorldka vyjde v odstínech šedi, nejčistší je kraft styl.</div>`;
   }
   return `<div style="border-top:1.5px solid var(--kraft);margin-top:14px;padding-top:4px">${h}</div>`;
@@ -845,7 +845,7 @@ async function stZebra(id, n, b){
   if (!(ks > 0 && ks <= 500)) { alert('Zadej počet 1–500.'); return; }
   b.disabled = true; b.innerHTML = '<span class="spin"></span>Posílám…';
   try { const r = await api(`/stitky/${id}/zebra`, {navrh: n, kusu: ks, tiskarna: ST_SEL.kam}); b.textContent = `✅ ${r.kusu}× odesláno – ${r.tiskarna}`; }
-  catch(err) { alert(err.message); b.disabled = false; b.textContent = '🖨 Vytisknout v dárkovně'; }
+  catch(err) { alert(err.message); b.disabled = false; b.textContent = '🖨 Vytisknout na Zebru'; }
 }
 async function stNacti(){
   try { const j = await api('/stitky'); if (j.rozmery) { ST.rozmery = j.rozmery; if (ST_LAST && !$('#st-vysledek').classList.contains('hidden')) stUkaz(stNajdi(ST_LAST.id)); } stKresli(j.stitky); }
