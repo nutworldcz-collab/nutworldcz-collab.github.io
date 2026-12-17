@@ -196,6 +196,12 @@
       + ((K.vyrizeno || []).length ? `<details><summary class="s">Označeno „faktura není potřeba“ (${K.vyrizeno.length})</summary>${K.vyrizeno.map(t => `<div class="it"><span class="w">${fd(t.datum)} · ${esc(kdo(t))} <span class="s">${esc((t.ok || {}).pozn || '')}</span></span><span class="c">${kc(-t.kc)} <button class="mini" data-bfzrus="${esc(t.id)}">vrátit</button></span></div>`).join('')}</details>` : '')
       + (D.bez_platby.length ? `<h2 style="margin-top:14px">⏳ Faktury ${mn(M)}, ke kterým nevidím platbu</h2>` + D.bez_platby.map(f => `<div class="it"><span class="w">${esc(f.dodavatel)} <span class="s">· ${esc(f.cislo)} · ${esc(f.popis)}${f.splatnost ? ' · splatnost ' + fd(f.splatnost) : ''}</span></span><span class="c">${kc(f.bez_dph)} <span class="s">bez DPH</span></span></div>`).join('') : '');
 
+    const KP = D.k2_prijemky || {};
+    if (KP.celkem) $('#bezf').innerHTML += `<h2 style="margin-top:14px">📦 Příjemky v K2 · ${mn(M)}: ${KP.celkem} · faktura v poště u ${KP.s_fakturou}</h2>
+      <div class="s">Co se v K2 naskladnilo (číslo faktury z popisu příjemky) proti fakturám z pošty. Bez faktury = dodavatel ji neposlal na nakup@/fakturace@ nebo je v poště pod jiným číslem.</div>`
+      + (KP.bez_faktury || []).map(p => `<div class="it"><span class="w">${fd(p.den)} · ${esc(p.dodavatel)} <span class="s">· příjemka ${esc(p.cislo)} · faktura ${esc(p.faktura || '?')}${p.prijem_u_nas ? '' : ' · u nás bez příjmu'}</span></span><span class="c">${(p.polozky || []).length} pol.</span></div>`).join('')
+      + ((KP.bez_faktury || []).length ? '' : '<div class="s ok">Ke všem příjemkám máme fakturu ✓</div>');
+
     $('#mimo').innerHTML = `<details><summary>Mimo náklady: ${D.mimo.filter(m => m.skupina !== 'nezarazeno').map(m => `${esc(m.nazev)} ${kc(m.banka)}`).join(' · ')}</summary>`
       + D.mimo.filter(m => m.skupina !== 'nezarazeno').map(m => `<h3 style="font:700 14px 'Exo 2';color:#5c381f;margin:10px 0 2px">${esc(m.nazev)}</h3>${m.platby.map(platba).join('') || '<div class="s">nic</div>'}`).join('') + '</details>';
 
