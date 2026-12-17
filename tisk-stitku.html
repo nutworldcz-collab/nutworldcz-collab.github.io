@@ -179,8 +179,8 @@ function vyber(x) {
 
 function kresli() {
   const x = cur, T = tiskarny(), t = T.find(a => a.id === V.tiskarna) || {};
-  const JL = {cz: '🇨🇿 CZ', sk: '🇸🇰 SK', bilingual: '🇨🇿🇸🇰 CZ+SK na jednom'};
-  const jaz = (x.typ === 'archiv' ? Object.keys(x.soubory) : ['cz', 'sk']).map(l => {
+  const JL = {cz: '🇨🇿 CZ', sk: '🇸🇰 SK', bilingual: '🇨🇿🇸🇰 CZ+SK na jednom', czsk: '🇨🇿🇸🇰 CZ/SK'};
+  const jaz = (x.typ === 'archiv' ? Object.keys(x.soubory) : x.typ === 'darek' ? ['cz', 'sk'] : ['cz', 'sk', 'czsk']).map(l => {
     const ok = x.typ === 'archiv' ? !!x.soubory[l] : (l === 'cz' || x.typ !== 'produkt' || x.sk);
     return `<button class="tg${V.jazyky.includes(l) ? ' on' : ''}" ${ok ? '' : 'disabled'} onclick="jazyk('${l}')">${JL[l] || esc(l)}</button>`;
   }).join('');
@@ -340,7 +340,7 @@ async function tiskni() {
     const r = await fetch('/api/sklad/tisk_stitku/tisk', {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
     const j = await r.json().catch(() => ({}));
     if (!r.ok || j.chyba) throw new Error(j.chyba || 'HTTP ' + r.status);
-    msg('✅ ' + j.vysledky.map(v => `${v.jazyk === 'bilingual' ? 'CZ+SK' : v.jazyk.toUpperCase()}: ${v.kusu} ks → ${v.tiskarna || 'Ricoh'}${v.archu ? ` (${v.archu} ${v.archu === 1 ? 'arch' : 'archy'})` : ''}`).join(' · '));
+    msg('✅ ' + j.vysledky.map(v => `${v.jazyk === 'bilingual' || v.jazyk === 'czsk' ? 'CZ+SK' : v.jazyk.toUpperCase()}: ${v.kusu} ks → ${v.tiskarna || 'Ricoh'}${v.archu ? ` (${v.archu} ${v.archu === 1 ? 'arch' : 'archy'})` : ''}`).join(' · '));
   } catch (e) { msg('⚠️ ' + e.message, 1); }
   b.disabled = false; b.textContent = '🖨 Vytisknout';
 }
