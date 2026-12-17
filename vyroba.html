@@ -787,7 +787,7 @@ function parseCard(card){
 function process(){
   const vis=new Set(allLists.filter(l=>!isExcl(l.name)).map(l=>l.id));
   parsedCards=allCards.filter(c=>vis.has(c.idList)).map(parseCard).concat(ESHOP_CARDS);
-  buildFilters([...allLists].filter(l=>vis.has(l.id)).concat(ESHOP_CARDS.length?[ESHOP_LIST]:[]));
+  buildFilters([...allLists].filter(l=>vis.has(l.id)).concat(location.hostname.endsWith('github.io')?[]:[ESHOP_LIST]));   // always visible, (0) = nothing waiting
   loadProg();
   render();
 }
@@ -877,7 +877,9 @@ function updateSummary(cards){
 let tvFilter='all';
 function renderFirmy(cards){
   const mc=document.getElementById('main-content');
-  if(!cards.length){mc.innerHTML='<div class="empty-state">Žádné zakázky k zobrazení.</div>';return;}
+  if(!cards.length){mc.innerHTML=(activeLists.size===1&&activeLists.has(ESHOP_LIST.id))
+    ?'<div class="empty-state">🏢 Žádná B2B objednávka z e-shopu teď nečeká — všechny mají výdejku v K2.<br>Nová se tu objeví sama do pár minut.</div>'
+    :'<div class="empty-state">Žádné zakázky k zobrazení.</div>';return;}
 
   // Seřadit podle termínu výroby (nejurgentnejší nahoře)
   const sorted=[...cards].sort((a,b)=>{
