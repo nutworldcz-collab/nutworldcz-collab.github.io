@@ -396,12 +396,16 @@ body{font-family:'Source Sans 3',Arial,sans-serif;background:#e8ddd4;color:#2a1a
   <a href="/vzorky.html">🧪 Vzorky</a>
   <div class="topbar-right">
     <span class="refresh-info" id="refresh-info">načítám…</span>
-    <button class="btn-refresh" onclick="loadData(true);loadEshopB2B()">↻ Obnovit</button>
+    <button class="btn-refresh" onclick="loadData(true);loadEshopB2B();expLoad().then(()=>{if(allLists.length)process();})">↻ Obnovit</button>
   </div>
 </div>
 
 <div class="container">
 
+  <div id="velci-switch" style="display:none">
+    <button class="view-btn active" data-m="vse" onclick="velciMode(false)">📋 Firemní zakázky + B2B</button>
+    <button class="view-btn" data-m="velci" onclick="velciMode(true)" title="Alza, Vilgain, Albi — objednávky z K2">🛒 Velcí odběratelé — Alza · Vilgain · Albi</button>
+  </div>
   <div class="toolbar">
     <div class="search-wrap">
       <input type="text" id="search" placeholder="Hledat firmu, produkt nebo kód…" oninput="render()"/><script>(()=>{const q=new URLSearchParams(location.search).get('q');if(q)document.getElementById('search').value=q;})();</script>
@@ -412,6 +416,7 @@ body{font-family:'Source Sans 3',Arial,sans-serif;background:#e8ddd4;color:#2a1a
       <button id="btn-stejne" class="view-btn"        onclick="setView('stejne')">🎁 Stejné dárky</button>
       <button id="btn-darkovna" class="view-btn"      onclick="setView('darkovna')" title="Dárky ke kompletaci — balírna odškrtne sáčky, dárkovna dárek zkompletuje">🎀 Dárkovna</button>
       <button id="btn-den"    class="view-btn"        onclick="setView('den')">📅 Plán dne</button>
+      <button id="btn-expedice" class="view-btn" style="display:none" onclick="setView('expedice')" title="Expedice zapisuje skutečně odeslané kusy">🚚 Expedice</button>
       <button id="btn-vzorky" class="view-btn"        onclick="setView('vzorky')">🧪 Vzorky</button>
     </div>
     <button class="view-btn" onclick="NWPolotovary.open()" title="Kolik které směsi namíchat (den / období), namíchat do kbelíku, sáčky do dárků dopředu">🥣 Polotovary</button>
@@ -441,6 +446,7 @@ body{font-family:'Source Sans 3',Arial,sans-serif;background:#e8ddd4;color:#2a1a
 <script src="smesi-data.js"></script>
 <script src="obaly-data.js"></script>
 <script src="vyroba-doplnky.js"></script>
+<script src="vyroba-expedice.js"></script>
 <script>
 const KEY   = 'via-proxy';
 const TOKEN = 'via-proxy';
@@ -636,7 +642,8 @@ function pKey(cardId,pi,ci) { return `${cardId}_p${pi}_c${ci}`; }
 // a production task ✅ done (vukoly.js, Jan 2026-11-28) ticks the item too — in every view
 function vuNeed(cardId,pi){ const c=parsedCards.find(x=>x.id===cardId); return c&&c.produkty[pi]?c.produkty[pi].ks:0; }
 function isDone(cardId,pi,ci) { const k=pKey(cardId,pi,ci); return !!progress[k]||!!(window.NWUkoly&&NWUkoly.refDone(k,null,vuNeed(cardId,pi))); }
-function toggle(cardId,pi,ci) { const k=pKey(cardId,pi,ci); progress[k]=!progress[k]; saveProg(); render(); }
+function toggle(cardId,pi,ci) { const k=pKey(cardId,pi,ci); progress[k]=!progress[k]; saveProg(); render();
+  if(progress[k]&&typeof expSyncColumn==='function') expSyncColumn(parsedCards.find(c=>c.id===cardId)); }
 
 /* ── Gramáž → kg ── */
 function gramToKg(gram) {
@@ -787,7 +794,9 @@ function parseCard(card){
 function process(){
   const vis=new Set(allLists.filter(l=>!isExcl(l.name)).map(l=>l.id));
   parsedCards=allCards.filter(c=>vis.has(c.idList)).map(parseCard).concat(ESHOP_CARDS);
-  buildFilters([...allLists].filter(l=>vis.has(l.id)).concat(location.hostname.endsWith('github.io')?[]:[ESHOP_LIST]));   // always visible, (0) = nothing waiting
+  if(typeof expCards==='function') parsedCards=expCards(parsedCards);   // 🛒 big customers: own mode, their Trello cards hidden here
+  const fl=[...allLists].filter(l=>vis.has(l.id)).concat(location.hostname.endsWith('github.io')?[]:[ESHOP_LIST]);   // always visible, (0) = nothing waiting
+  buildFilters(typeof expLists==='function'?expLists(fl):fl);
   loadProg();
   render();
 }
@@ -819,6 +828,7 @@ function setView(v){
   document.getElementById('btn-stejne').classList.toggle('active',v==='stejne');
   document.getElementById('btn-darkovna').classList.toggle('active',v==='darkovna');
   document.getElementById('btn-den').classList.toggle('active',v==='den');
+  document.getElementById('btn-expedice').classList.toggle('active',v==='expedice');
   document.getElementById('btn-vzorky').classList.toggle('active',v==='vzorky');
   const isVz=v==='vzorky';
   document.getElementById('list-filters').style.display=isVz?'none':'';
@@ -851,8 +861,10 @@ function render(){
   else if(activeView==='stejne') renderStejne(cards);
   else if(activeView==='darkovna') renderDarkovnaF(cards);
   else if(activeView==='den') renderDen(cards);
+  else if(activeView==='expedice') renderExpedice(cards);
   else renderVyroba(cards);
   if(['firmy','vyroba'].includes(activeView)){ const m=mixSouhrnEl(cards), mc=document.getElementById('main-content'); if(m) mc.insertBefore(m,mc.firstChild); }
+  if(activeView==='firmy'&&typeof velciSouhrnEl==='function'){ const v=velciSouhrnEl(cards), mc=document.getElementById('main-content'); if(v) mc.insertBefore(v,mc.firstChild); }
 }
 
 function updateSummary(cards){
@@ -1088,7 +1100,7 @@ function buildFirmaCard(card){
   hdr.className='firma-hdr';
   hdr.innerHTML=`
     <div>
-      <div class="firma-name">${card.eshop?'<span class="eshop-tag" title="Objednávka velkoobchodního zákazníka z e-shopu">🏢 B2B e-shop</span> ':''}${firma}${url?` <a href="${url}" target="_blank" style="font-size:11px;font-weight:400;color:var(--br);text-decoration:none;margin-left:6px" title="${card.eshop?'Objednávka v Shoptetu':'Trello'}">${card.eshop?'🛒':'🃏'}</a>`:''}${card.k2?` <span class="eshop-tag k2" title="Už má výdejku v K2 — ukázka">📦 vychystáno v K2 ${vzEsc(card.k2)}</span>`:''}${doplneno?` <span style="font-size:11px;font-weight:600;color:#8a6200;background:#fff3cd;border-radius:6px;padding:1px 6px;margin-left:6px" title="Údaje doplněny jen ve výrobě, v Trellu nejsou">📝 doplněno</span>`:''}</div>
+      <div class="firma-name">${card.eshop?'<span class="eshop-tag" title="Objednávka velkoobchodního zákazníka z e-shopu">🏢 B2B e-shop</span> ':''}${card.velky?'<span class="eshop-tag" title="Objednávka velkého odběratele z K2">🛒 z K2</span> ':''}${firma}${url?` <a href="${url}" target="_blank" style="font-size:11px;font-weight:400;color:var(--br);text-decoration:none;margin-left:6px" title="${card.eshop?'Objednávka v Shoptetu':'Trello'}">${card.eshop?'🛒':'🃏'}</a>`:''}${card.k2?` <span class="eshop-tag k2" title="Už má výdejku v K2 — ukázka">📦 vychystáno v K2 ${vzEsc(card.k2)}</span>`:''}${doplneno?` <span style="font-size:11px;font-weight:600;color:#8a6200;background:#fff3cd;border-radius:6px;padding:1px 6px;margin-left:6px" title="Údaje doplněny jen ve výrobě, v Trellu nejsou">📝 doplněno</span>`:''}</div>
       <div class="firma-meta">
         ${termin?`<span><strong>${card.eshop?'Odeslat do':'Termín dodání'}:</strong> <span class="meta-val">${termin}</span></span>`:''}
         ${card.eshop?`<span><strong>Doprava:</strong> <span class="meta-val">${vzEsc(card.doprava)||'—'}</span></span><span><strong>Shoptet:</strong> <span class="meta-val">${vzEsc(card.stav)}</span></span>`:''}
@@ -1217,7 +1229,7 @@ function buildFirmaCard(card){
           <div class="comp-info">
             <div class="comp-name">${compName}${compKod?`<span class="comp-kod">kód ${compKod}</span>`:''}</div>
             ${compGram?`<div class="comp-gram">${compGram} × ${prod.ks} ks</div>`:''}
-            ${(()=>{const t=dk?obInnerText((DARKY_DATA[dk]||{}).obal,parseFloat(compGram)||0):obInnerText(s.obal,parseFloat(s.gram)||0);return t?`<div class="comp-obal">🧰 ${t}</div>`:'';})()}
+            ${(()=>{const t=prod.obaly?vzEsc(s.obal||''):dk?obInnerText((DARKY_DATA[dk]||{}).obal,parseFloat(compGram)||0):obInnerText(s.obal,parseFloat(s.gram)||0);return t?`<div class="comp-obal">🧰 ${t}</div>`:'';})()}
             ${(()=>{if(!window.NWUkoly||!NWUkoly.on())return '';const k=pKey(id,pi,ci);   // 📋 assign the item to a worker
               const ob=(dk?obInnerText((DARKY_DATA[dk]||{}).obal,parseFloat(compGram)||0):obInnerText(s.obal,parseFloat(s.gram)||0)).replace(/<[^>]+>/g,'').replace(/\s*\(.*?\)\s*$/,'').trim();
               NWUkoly.meta[k]={zdroj:'vyroba',ref:k,karta:id,firma:firma+' · '+prod.nazev,produkt:compName,kod:compKod||'',obal:ob,gram:compGram||'',ks:prod.ks,dilna:dk?'darkovna':'balirna'};
@@ -1265,6 +1277,7 @@ function buildFirmaCard(card){
     if(!prod.isSluzba){
       block.appendChild(buildCasCalc(`${id}_p${pi}`, prod.ks));
     }
+    if(typeof expFlowHtml==='function'){ const fh=expFlowHtml(card,pi); if(fh){ const w=document.createElement('div'); w.innerHTML=fh; block.appendChild(w.firstChild); } }
 
     darkyWrap.appendChild(block);
   });
@@ -1316,7 +1329,7 @@ function buildFirmaCard(card){
     banner.className='hotovo-banner';
     banner.innerHTML=`
       <div class="hotovo-banner-txt">✅ Výroba hotová — kam přesunout?</div>
-      <div class="hotovo-btns">${card.eshop?'<span style="font-size:13px;color:var(--fg2)">🚚 Předat na expediční sklad (objednávku vyřídí expedice v K2 / Shoptetu)</span>':`
+      <div class="hotovo-btns">${card.eshop||(card.velky&&!card.trelloId)?'<span style="font-size:13px;color:var(--fg2)">🚚 Předat na expediční sklad'+(card.eshop?' (objednávku vyřídí expedice v K2 / Shoptetu)':'')+'</span>':`
         <button class="hotovo-btn darky" onclick="moveCard('${id}','darky',this)">🎁 Dárkovna</button>
         <button class="hotovo-btn verpet" onclick="moveCard('${id}','verpet',this)">🏭 VERPET Náchod</button>
         <button class="hotovo-btn done"   onclick="moveCard('${id}','hotovo',this)">✅ Hotovo → zabalení</button>`}
@@ -1355,6 +1368,7 @@ const LISTS_MOVE={
   hotovo: {id:'637f8c3b82eb5700f4cba921', label:'Hotovo - čeká na zabalení'},
 };
 async function moveCard(cardId, dest, btn){
+  { const vc=parsedCards.find(c=>c.id===cardId); if(vc&&vc.velky) cardId=vc.trelloId; if(!cardId) return; }
   const info=LISTS_MOVE[dest];
   if(!info) return;
   btn.classList.add('loading');
@@ -1527,6 +1541,7 @@ function obInnerText(text,g){
 }
 // packaging template of a whole product (title, or the box written at its items)
 function obProductKey(prod){
+  if(prod&&prod.obaly) return null;   // 🛒 big customers: packaging comes from the K2 BOM, never from our templates
   const g=prod.slozeni.reduce((a,c)=>a+(parseFloat(c.gram)||0),0);
   const own=prod.kod&&NW_OBALY.darky&&NW_OBALY.darky[String(prod.kod).trim().replace(/^SKX/i,'')]; if(own) return own;   // gift's own packaging (Jan 2026-12-07)
   for(const c of prod.slozeni){ const x=obKey(c.obal,parseFloat(c.gram)||0); if(x&&obIsBox(x.key)) return x.key; }   // written at the items = most exact
@@ -1550,6 +1565,7 @@ function obAdd(prod,map){
 
 // work estimate for ONE piece of an order product, Kč (obaly.csv via obaly-data.js); null = cannot tell
 function obPrace(prod){
+  if(prod&&prod.obaly) return null;   // 🛒 big customers: no estimate from our templates
   if(typeof NW_OBALY==='undefined'||!NW_OBALY.prace||prod.isSluzba||!prod.slozeni.length) return null;
   const DD=(typeof DARKY_DATA!=='undefined')?DARKY_DATA:{};
   const dks=prod.slozeni.map(getDarkyKod);
@@ -1925,8 +1941,11 @@ async function dkToggle(cid,pi){   // ✓ = write-off of the whole gift + finish
     }catch(e){ if(!confirm('Odpis ze skladu se nepovedl ('+e.message+').\nOznačit i tak jako zkompletované?')) return; }
   }
   progress[k]=true; saveProg(); render();
+  if(typeof expSyncColumn==='function') expSyncColumn(card);
 }
-function dkKrabicka(prod){   // „do jaké krabičky“ (Jan 2026-11-29): box template of the gift + its parts from obaly-data.js
+function dkKrabicka(prod){
+  if(prod.obaly&&prod.obaly.length) return '<div style="margin:6px 10px;padding:8px 12px;background:#fff8e6;border:1.5px solid #f7ab31;border-radius:10px;font-size:15px">📦 Do (kusovník K2): '+
+    prod.obaly.map(o=>`<b>${vzEsc(o.nazev)}</b> ${o.ks!==1?o.ks+'× ':''}<span style="font-size:12px;color:#7a6250">(${vzEsc(o.kod)} · ${Math.ceil(o.ks*prod.ks)} ks)</span>`).join(' + ')+'</div>';   // „do jaké krabičky“ (Jan 2026-11-29): box template of the gift + its parts from obaly-data.js
   if(typeof NW_OBALY==='undefined'||typeof obProductKey!=='function') return '';
   const bk=obProductKey(prod), S=bk&&NW_OBALY.sablony[bk];
   const gr=prod.slozeni.map(c=>parseFloat(c.gram)||0);
@@ -1948,6 +1967,7 @@ function renderDarkovnaF(cards){
   const items=[];
   cards.forEach(card=>card.produkty.forEach((prod,pi)=>{
     if(prod.isSluzba||!prod.ks||!prod.slozeni.length) return;
+    if(prod.darek===false) return;                                  // 🛒 big customers: K2 BOM says no box/tube/tin
     const jenDoy=prod.slozeni.every(c=>!getDarkyKod(c)&&/doypack/i.test(c.obal||''));
     if(jenDoy) return;                                              // plain doypacks = balírna only
     const hotSacky=prod.slozeni.filter((_,ci)=>isDone(card.id,pi,ci)).length;
@@ -1969,7 +1989,7 @@ function renderDarkovnaF(cards){
     el.innerHTML=`<div class="ihdr"><div class="iname-wrap"><div class="iname">🎁 ${vzEsc(i.prod.nazev)}</div>
         <div class="ikod"><b>${vzEsc(i.card.firma)}</b> · ${i.prod.ks} ks · ${i.card.termin?terminBadge(i.card.termin):'bez termínu'}${i.card.url?` · <a href="${i.card.url}" target="_blank" rel="noopener" style="color:#83502e">karta ↗</a>`:''}</div></div>
         <div style="font-weight:800;color:${i.komplet?'#2d5a1b':i.vse?'#2d5a1b':'#b45309'}">${i.komplet?'🎁 hotovo':i.vse?'✅ komponenty jsou':`⏳ ${i.hotSacky}/${i.prod.slozeni.length}`}</div></div>`+
-      dkKrabicka(i.prod)+
+      (typeof expDkHtml==='function'?expDkHtml(i.card,i.pi):'')+dkKrabicka(i.prod)+
       i.prod.slozeni.map((c,ci)=>{ const d=isDone(i.card.id,i.pi,ci);
         return `<div class="smes-comp-row" style="cursor:default;padding-left:14px${d?'':';opacity:.75'}"><div class="smes-comp-name">${d?'✅':'⏳'} ${vzEsc((c.kod&&typeof PROD_NAMES!=='undefined'&&PROD_NAMES[c.kod])||c.nazev)}${c.kod?`<span class="smes-comp-kod">kód ${vzEsc(c.kod)}</span>`:''}${c.obal?`<div class="comp-obal">🧰 ${vzEsc(c.obal)}</div>`:''}</div>
           <span class="smes-comp-gram">${vzEsc(c.gram||'')}</span><div class="smes-comp-kg">${d?'od balírny':'balírna dělá'}${dkSacekLink(c,ci,i)}</div></div>`; }).join('')+
@@ -2346,6 +2366,7 @@ loadNabaleno();
 loadFirmaStatus();
 loadData();
 loadEshopB2B();
+expLoad().then(()=>{ if(allLists.length) process(); });
 /* Quiet refresh (Honza 2026-12-17: „koukal na výrobu a neměl to aktualizované“): orders used to load only when the
    page opened, a tablet open all day showed the morning state. Every 2 min and on return to the tab: new orders /
    changes from the board + B2B e-shop, redrawn only when something changed, scroll position kept. */
@@ -2356,10 +2377,10 @@ async function refreshQuiet(){
   QUIET_BUSY=true; QUIET_LAST=Date.now();
   try{
     const [lists,cards]=await Promise.all([api(`/boards/${BOARD}/lists`),api(`/boards/${BOARD}/cards`,{fields:'name,desc,idList,due,url'})]);
-    const oldE=JSON.stringify(ESHOP_INFO&&ESHOP_INFO.karty);
-    await loadEshopB2BData();
+    const oldE=JSON.stringify([ESHOP_INFO&&ESHOP_INFO.karty,VELCI_INFO&&VELCI_INFO.karty,EXP.stav]);
+    await loadEshopB2BData(); await expLoad();
     const nl=lists.filter(l=>!l.closed);
-    const changed=JSON.stringify([nl,cards])!==JSON.stringify([allLists,allCards])||oldE!==JSON.stringify(ESHOP_INFO&&ESHOP_INFO.karty);
+    const changed=JSON.stringify([nl,cards])!==JSON.stringify([allLists,allCards])||oldE!==JSON.stringify([ESHOP_INFO&&ESHOP_INFO.karty,VELCI_INFO&&VELCI_INFO.karty,EXP.stav]);
     if(Array.isArray(cards)&&changed){
       allLists=nl; allCards=cards; saveCache(allLists,allCards);
       const y=window.scrollY; process(); window.scrollTo(0,y);
