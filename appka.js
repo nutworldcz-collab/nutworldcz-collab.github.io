@@ -229,7 +229,7 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
     box().innerHTML = css + `<div class="card"><div class="h">Dohledat šarži (LOT)</div>
       <div class="ask"><input id="sz-q" placeholder="např. E13260454D" value="${esc(pre || '')}" enterkeyhint="search" autocomplete="off" autocapitalize="characters"><button id="sz-go">→</button></div>
       <label class="big b-l" style="display:block;text-align:center;cursor:pointer">📷 Vyfotit kód na štítku<input id="sz-f" type="file" accept="image/*" capture="environment" hidden></label>
-      <div class="s">Najde příjem (dodavatel, datum, DMT), míchání, kde byla surovina použitá, a skladové pohyby.</div></div><div id="sz-out"></div>`;
+      <div class="s">Najde příjem (dodavatel, šarže dodavatele, DMT, přiřazená šarže K2), míchání, kde byla surovina použitá, a skladové pohyby. Hledat jde i podle šarže K2.</div></div><div id="sz-out"></div>`;
     const run = async () => {
       const q = $('#sz-q').value.trim(); if (q.length < 3) return;
       $('#sz-out').innerHTML = '<div class="card"><div class="s">Hledám…</div></div>';
@@ -237,7 +237,8 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
         const r = await api('sarze?q=' + encodeURIComponent(q));
         const dmt = s => s ? `<b>DMT ${fmtD(s)}${s.slice(0, 4)}</b>` : '';
         $('#sz-out').innerHTML = (r.prijem.length ? '<h2 class="sek">📥 Příjem</h2>' + r.prijem.map(x => `<div class="card"><div class="h">${esc(x.nazev)} ${x.kod ? '<span class="s">(' + esc(x.kod) + ')</span>' : ''}</div>
-            <div class="s">LOT <b>${esc(x.sarze)}</b> · ${dmt(x.dmt)} · ${esc(x.dodavatel)} · přijato ${fmtD(x.datum)}${x.datum ? x.datum.slice(0, 4) : ''}${x.mnozstvi ? ' · ' + x.mnozstvi + ' ' + (x.mj || 'kg') : ''}</div></div>`).join('') : '')
+            <div class="s">LOT dodavatele <b>${esc(x.sarze || '—')}</b> · ${dmt(x.dmt)} · ${esc(x.dodavatel)} · přijato ${fmtD(x.datum)}${x.datum ? x.datum.slice(0, 4) : ''}${x.mnozstvi ? ' · ' + x.mnozstvi + ' ' + (x.mj || 'kg') : ''}</div>
+            ${x.k2_sarze ? `<div class="s">🅺 šarže K2 <b>${esc(x.k2_sarze)}</b>${x.k2_prijemka ? ' · příjemka ' + esc(x.k2_prijemka) : ''}</div>` : ''}</div>`).join('') : '')
           + (r.michani.length ? '<h2 class="sek">🥣 Míchání (použito v)</h2>' + r.michani.map(x => `<div class="card"><div class="h">${esc(x.nazev)}</div>
             <div class="s">${fmtD(x.datum)}${x.datum ? x.datum.slice(0, 4) : ''} · šarže výrobku <b>${esc(x.sarze_vyrobku || '—')}</b>${x.dmt_vyrobku ? ' · DMT ' + fmtD(x.dmt_vyrobku) + x.dmt_vyrobku.slice(0, 4) : ''}${x.pro_koho ? ' · ' + esc(x.pro_koho) : ''}</div>
             <div class="s">${x.suroviny.map(s => esc(s.nazev) + ' ' + esc(s.sarze || '')).join(' · ')}</div></div>`).join('') : '')
