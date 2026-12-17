@@ -219,19 +219,30 @@ details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); fon
   let LAST = null;
   function drawObj(o) {
     LAST = o;
-    const radky = o.radky.map(x => `<div class="it ${esc(x.stav)}">
+    // our phase wins where it exists (Honza 2026-12-17): made in K2 (odvod) = done even if not on EXP yet;
+    // the old warehouse detail (📍, materials) stays only for items still in balírna / dárkovna
+    const FP = (o.faze_nw && o.faze_nw.polozky) || {};
+    const hot = x => ['expedice', 'vyrizeno'].includes((FP[x.kod] || {}).faze);
+    if (o.faze_nw && !['vychystano', 'zabaleno', 'uzavreno'].includes(o.stav)) {
+      o.radky.forEach(x => { if (hot(x)) { x.pripraveno = x.ks; } });
+      o.hotovo = o.radky.filter(x => x.pripraveno >= x.ks).length;
+      o.ks_hotovo = o.radky.reduce((a, x) => a + Math.min(x.pripraveno, x.ks), 0);
+    }
+    const radky = o.radky.map(x => { const F = FP[x.kod];
+      const cls = F ? ({expedice: 'hotovo', vyrizeno: 'uzavreno', darkovna: 'darkovna', balirna: x.stav === 'hotovo' ? 'balirna' : x.stav})[F.faze] || x.stav : x.stav;
+      return `<div class="it ${esc(cls)}">
       <div class="h"><b>${esc(x.nazev)}</b><span class="ks"><span class="${x.pripraveno >= x.ks ? 'ok' : ''}">${n0(x.pripraveno)}</span> / ${n0(x.ks)} ks</span></div>
-      <div class="r2">${chip(x.stav)}<span class="muted kod">${esc(x.kod)}</span></div><div class="kde">📍 ${kde(x)}</div>${fazeRow(o, x)}${x.odvozeno ? `<div class="muted" style="font-size:12px;margin-top:2px">ⓘ ${esc(x.odvozeno)}</div>` : ''}${(x.pozn || []).map(t => `<div class="muted" style="font-size:12px;margin-top:2px">ⓘ ${esc(t)}</div>`).join('')}
-      ${kdo(x.kdo)}${proc(x)}${prace(o, x)}${detail(x)}${x.nezname && x.nezname.length ? `<div class="err">${x.nezname.map(esc).join('<br>')}</div>` : ''}</div>`).join('');
+      <div class="r2">${F ? '' : chip(x.stav)}<span class="muted kod">${esc(x.kod)}</span></div>${F && F.faze !== 'balirna' && F.faze !== 'darkovna' ? '' : `<div class="kde">📍 ${kde(x)}</div>`}${fazeRow(o, x)}${x.odvozeno ? `<div class="muted" style="font-size:12px;margin-top:2px">ⓘ ${esc(x.odvozeno)}</div>` : ''}${(x.pozn || []).map(t => `<div class="muted" style="font-size:12px;margin-top:2px">ⓘ ${esc(t)}</div>`).join('')}
+      ${kdo(x.kdo)}${proc(x)}${prace(o, x)}${detail(x)}${x.nezname && x.nezname.length ? `<div class="err">${x.nezname.map(esc).join('<br>')}</div>` : ''}</div>`; }).join('');
     $('out').innerHTML = `<div class="box head">
         <div class="hrow"><h2>${o.zeme === 'SK' ? '🇸🇰' : '🇨🇿'} ${esc(o.cislo)}</h2>${fazeChip(o)}</div>
         <div class="muted">${ft(o.vytvoreno)} · ${o.zaplaceno ? 'zaplaceno' : o.dobirka ? 'dobírka' : 'nezaplaceno'} · ${esc(o.doprava)}</div>
         ${faze(o)}
         ${k2box(o.k2)}
-        <div class="tot" style="margin-top:14px"><div><div class="big"><span class="${o.ks_hotovo >= o.ks_celkem ? 'ok' : ''}">${n0(o.ks_hotovo)}</span> / ${n0(o.ks_celkem)} ks</div><div class="muted">vyrobeno kusů</div></div>
+        <div class="tot" style="margin-top:14px"><div><div class="big"><span class="${o.ks_hotovo >= o.ks_celkem ? 'ok' : ''}">${n0(o.ks_hotovo)}</span> / ${n0(o.ks_celkem)} ks</div><div class="muted">vyrobeno kusů${o.faze_nw ? ' (odvedeno v K2 nebo na expedici)' : ''}</div></div>
           <div><div class="big">${o.hotovo} / ${o.celkem}</div><div class="muted">vyrobených položek</div></div></div>
         ${bar(o.ks_hotovo, o.ks_celkem)}
-        ${jeStorno(o) ? '' : `<div class="muted" style="margin-top:8px">Naše výroba <span style="font-size:12px">${o.sklad_k2 ? '(zásoby z K2, stav ' + esc(String(o.sklad_k2).slice(11, 16)) + ')' : '(náhled skladu)'}</span>:</div><div class="st ${esc(o.stav)}" style="margin-top:4px">${esc(o.stav_text)}</div>`}
+        ${jeStorno(o) || o.faze_nw ? '' : `<div class="muted" style="margin-top:8px">Naše výroba <span style="font-size:12px">${o.sklad_k2 ? '(zásoby z K2, stav ' + esc(String(o.sklad_k2).slice(11, 16)) + ')' : '(náhled skladu)'}</span>:</div><div class="st ${esc(o.stav)}" style="margin-top:4px">${esc(o.stav_text)}</div>`}
         ${o.vychystano ? `<div class="muted" style="margin-top:6px">📮 vychystal ${esc(o.vychystano.kdo)} ${ft(o.vychystano.cas)}${o.vychystano.zabaleno ? ` · 📦 zabalil ${esc(o.vychystano.zabaleno.kdo)} ${ft(o.vychystano.zabaleno.cas)}` : ''}</div>` : ''}</div>
       <div class="box"><b>Položky</b> <span class="muted">— nahoře to, co objednávku drží</span>${radky}</div>
       ${o.kroky.length ? `<div class="box"><b>Co dál</b><ol class="kroky">${o.kroky.map(k => `<li>${esc(k)}</li>`).join('')}</ol></div>` : ''}
