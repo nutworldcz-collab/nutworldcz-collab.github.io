@@ -129,7 +129,7 @@ details { margin-top: 5px; } summary { cursor: pointer; color: var(--brown); fon
     // a mix (more raw materials in one product) → straight to mixing that mix in the Deník, kg for this item
     const sur = (x.potreba || []).filter(r => r.druh === 'surovina');
     if (x.typ !== 'darek' && sur.length > 1) {
-      const kgm = Math.ceil(sur.reduce((a, r) => a + (r.mj === 'kg' ? +r.potreba || 0 : 0), 0) * 10) / 10;
+      const kgm = Math.round(sur.reduce((a, r) => a + (r.mj === 'kg' ? +r.potreba || 0 : 0), 0) * 100) / 100;
       odkaz += ` <a class="vyr" href="/denik-michani.html?michat=${encodeURIComponent(kod0.split('/')[0])}${kgm ? '&kg=' + kgm : ''}&zpet=stav&obj=${encodeURIComponent(o.cislo || '')}" title="Namíchat tuto směs a zapsat šarži v Deníku míchání">🥣 Namíchat směs →</a>`;
     }
     if (!window.NWUkoly || !NWUkoly.on()) return `<div class="pr">${odkaz}</div>`;
