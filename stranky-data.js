@@ -883,6 +883,18 @@ window.NW_STRANKY = [
   "hlavni": 1
  },
  {
+  "soubor": "soukrome/zpravy/index.html",
+  "skupina": "jan",
+  "jen": [
+   "Jan Vlček"
+  ],
+  "ikona": "📬",
+  "nazev": "Zprávy z automatů",
+  "popis": "Interní e-maily pro Honzu chodí sem místo do schránky — ranní přehled v 8:40 jednou notifikací, přes den hned",
+  "stitek": "nové",
+  "hlavni": 1
+ },
+ {
   "soubor": "soukrome/k2/index.html",
   "skupina": "jan",
   "jen": [
