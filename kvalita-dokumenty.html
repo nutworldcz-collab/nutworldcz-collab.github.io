@@ -63,6 +63,9 @@
   .oblist label{display:flex;gap:8px;align-items:flex-start;margin:2px 0;color:var(--tm);font-size:14px}
   .sel{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}.sel span{background:var(--kr);border-radius:8px;padding:2px 8px;font-size:12px}
   .hist{font-size:12px;color:var(--hn);margin-top:6px}
+  .items{margin-top:6px;font-size:13px}.items summary{cursor:pointer;color:var(--hn)}
+  .items li{margin:2px 0}.items select{font-size:12px;padding:1px;max-width:220px}
+  .req{font-size:12px;color:var(--hn);display:block;margin-top:2px}
   @media (max-width:800px){.kpis{grid-template-columns:1fr 1fr}.g2,.g3{grid-template-columns:1fr}.hide-m{display:none}}
 </style>
 </head>
@@ -90,10 +93,11 @@
     <label>Předpisy a normy<input id="f-pred" placeholder="1935/2004, 10/2011, 2023/2006…"></label></div>
   <label>Podmínky použití z dokumentu (potraviny, teplota, doba)<textarea id="f-pod" rows="2"></textarea></label>
   <label id="f-ovl"><input type="checkbox" id="f-ov"> Ověřeno: podmínky odpovídají našemu použití (tučné / suché potraviny, pokojová teplota, až 12 měsíců)</label>
+  <label id="f-ppl"><input type="checkbox" id="f-pp"> Dokument je zároveň EU prohlášením o shodě podle PPWR (2025/40) — pokryje i PPWR</label>
   <div id="f-obwrap">
-    <div class="s">Obaly z K2, na které se dokument vztahuje (u atestu povinné):</div>
+    <div class="s">Skupiny obalů, na které se dokument vztahuje (jedna skupina = jeden druh a velikost, všechny potisky):</div>
     <div class="sel" id="f-obsel"></div>
-    <input id="f-obq" type="search" placeholder="Hledat obal — název, kód K2, dodavatel…" style="margin:4px 0">
+    <input id="f-obq" type="search" placeholder="Hledat skupinu — doypack 200, celofán, kód K2, dodavatel…" style="margin:4px 0">
     <div class="oblist" id="f-oblist"></div>
   </div>
   <label style="margin-top:8px">Poznámka<textarea id="f-pz" rows="2"></textarea></label>
@@ -114,8 +118,8 @@
     return j;
   };
   const TABS = [['obaly', '📦 Atesty obalů'], ['dok', '📁 Všechny dokumenty'], ['vyprsi', '⏰ Vyprší / chybí']];
-  const OB_ST = {ok: '✅ Atest platný', neovereno: '🔎 Atest neověřený', brzy: '⏰ Atest brzy vyprší', chybi_datum: '❔ Bez data', prosly: '⛔ Atest prošlý',
-                 chybi: '❌ Chybí atest', nevim: '❔ Ověřit styk', netreba: '— netřeba'};
+  const RQ = {ok: '✅ platný', neovereno: '🔎 neověřený', brzy: '⏰ brzy vyprší', chybi_datum: '❔ bez data', prosly: '⛔ prošlý', chybi: '❌ chybí'};
+  const STYK = {primo: 'přímý styk', neprimo: 'nepřímý (jen PPWR)', ne: 'není obal', '?': 'ověřit'};
   let D = null, TAB = 'obaly', FO = 'kontakt', FD = 'vse', HL = '', CUR = null, SEL = new Set();
   const h0 = decodeURIComponent(location.hash.slice(1));
   if (h0 === 'vyprsi' || h0 === 'dok') TAB = h0; else if (h0) { HL = h0; TAB = 'dok'; }
@@ -128,16 +132,18 @@
     if (HL && D.dokumenty.some(d => d.id === HL)) setTimeout(() => document.getElementById('d-' + HL)?.scrollIntoView({block: 'center'}), 50);
   }
   const DOC = id => D.dokumenty.find(d => d.id === id);
-  const OB = kod => D.obaly.find(o => o.kod === kod);
+  const GR = k => D.obaly.find(g => 'G:' + g.klic === k || g.polozky.some(p => p.kod === k));
+  const grName = k => { const g = GR(k); return g ? g.nazev : k.replace(/^G:/, ''); };
 
   function kpis() {
     const s = D.souhrn;
-    const k = [['obaly', s.obalu_kontakt, 'obalů ve styku s potravinou', ''], ['obaly:ok', s.obalu_ok, 's platným ověřeným atestem', ''],
-               ['obaly:chybi', s.obalu_chybi, 'chybí atest', s.obalu_chybi ? 'alarm' : ''],
+    const k = [['obaly:kontakt', s.skupin_primo, `skupin obalů v přímém styku (${s.polozek_primo} kódů K2)`, ''],
+               ['obaly:chybi', s.atest_chybi, 'chybí atest (přímý styk)', s.atest_chybi ? 'alarm' : ''],
+               ['obaly:ppwr', s.ppwr_chybi, 'chybí prohlášení PPWR (vč. krabiček)', s.ppwr_chybi ? 'warn' : ''],
                ['vyprsi', s.brzy + s.proslych, 'dokumentů vyprší do 60 dní / prošlo', s.proslych ? 'alarm' : (s.brzy ? 'warn' : '')],
                ['dok', s.dokumentu, 'dokumentů v registru', '']];
     $('#kpis').innerHTML = k.map(([t, n, l, c]) => `<div class="kpi ${c}" data-t="${t}"><b>${n}</b><span>${l}</span></div>`).join('');
-    $('#kpis').querySelectorAll('.kpi').forEach(e => e.onclick = () => { const [t, f] = e.dataset.t.split(':'); TAB = t; if (f) FO = f; else if (t === 'obaly') FO = 'kontakt'; draw(); });
+    $('#kpis').querySelectorAll('.kpi').forEach(e => e.onclick = () => { const [t, f] = e.dataset.t.split(':'); TAB = t; if (f) FO = f; draw(); });
   }
 
   function draw() {
@@ -149,32 +155,45 @@
     drawDok();
   }
 
-  // ── packaging
+  // ── packaging groups
   function drawObaly() {
-    const F = [['kontakt', 'Ve styku s potravinou'], ['chybi', '❌ Chybí atest'], ['neovereno', '🔎 Neověřené'], ['ok', '✅ V pořádku'], ['nevim', '❔ Ověřit styk'], ['vse', 'Všechny aktivní obaly']];
+    const F = [['kontakt', 'Přímý styk'], ['neprimo', 'Nepřímý (krabičky…)'], ['chybi', '❌ Chybí atest'], ['ppwr', '♻️ Chybí PPWR'], ['neovereno', '🔎 Neověřené / vyprší'],
+               ['ok', '✅ V pořádku'], ['nevim', '❔ Ověřit'], ['vse', 'Vše']];
     $('#filtry').innerHTML = F.map(([k, l]) => `<span class="chip ${k === FO ? 'on' : ''}" data-k="${k}">${l}</span>`).join('');
     $('#filtry').querySelectorAll('.chip').forEach(c => c.onclick = () => { FO = c.dataset.k; draw(); });
     const q = norm($('#q').value);
-    const rows = D.obaly.filter(o => (FO === 'vse' || (FO === 'kontakt' && o.kontakt === 'ano') || (FO === 'nevim' && o.kontakt === '?')
-        || (['chybi', 'neovereno', 'ok'].includes(FO) && o.kontakt === 'ano' && (o.stav === FO || (FO === 'neovereno' && ['brzy', 'prosly', 'chybi_datum'].includes(o.stav))))))
-      .filter(o => !q || norm(o.kod + ' ' + o.nazev + ' ' + o.dodavatel).includes(q));
+    const pozad = g => g.styk === 'primo' || g.styk === 'neprimo';
+    const rows = D.obaly.filter(g => FO === 'vse' || (FO === 'kontakt' && g.styk === 'primo') || (FO === 'neprimo' && g.styk === 'neprimo')
+        || (FO === 'chybi' && g.atest === 'chybi') || (FO === 'ppwr' && g.ppwr === 'chybi') || (FO === 'nevim' && g.styk === '?')
+        || (FO === 'ok' && pozad(g) && g.stav === 'ok') || (FO === 'neovereno' && pozad(g) && ['neovereno', 'brzy', 'prosly', 'chybi_datum'].includes(g.stav)))
+      .filter(g => !q || norm(g.nazev + ' ' + g.dodavatele.join(' ') + ' ' + g.polozky.map(p => p.kod + ' ' + p.nazev).join(' ')).includes(q));
     if (!rows.length) { $('#list').innerHTML = '<div class="empty">Nic tu není.</div>'; return; }
-    let last = null, html = '<table><tr><th>Obal (K2)</th><th class="hide-m">Skladem / používáme</th><th>Styk s potravinou</th><th>Stav</th><th>Dokumenty</th><th></th></tr>';
-    for (const o of rows) {
-      if (o.dodavatel !== last) { last = o.dodavatel; html += `<tr class="grp"><td colspan="6">${esc(o.dodavatel || 'Bez dodavatele v K2')}</td></tr>`; }
-      const docs = o.dokumenty.map(id => DOC(id)).filter(Boolean);
-      html += `<tr><td><b>${esc(o.nazev)}</b><div class="s">K2 ${esc(o.kod)}${o.pozn ? ' · ' + esc(o.pozn) : ''}</div></td>
-        <td class="hide-m s">${o.skladem ? 'skladem' : '—'}${o.pouzivame ? ' · v obalech dárků' : ''}</td>
-        <td><select data-kod="${esc(o.kod)}" class="kont">${[['ano', 'ano'], ['ne', 'ne'], ['?', 'ověřit']].map(([v, l]) => `<option value="${v}" ${o.kontakt === v ? 'selected' : ''}>${l}</option>`).join('')}</select>${o.kontakt_auto ? '<div class="s">odhad podle názvu</div>' : ''}</td>
-        <td><span class="badge st-${o.stav}">${OB_ST[o.stav] || o.stav}</span></td>
-        <td>${docs.map(d => `<a href="#${d.id}" class="dl" data-id="${d.id}">${esc(d.nazev)}</a> <span class="badge st-${d.stav}">${esc(d.stav_text)}</span>`).join('<br>') || '<span class="s">—</span>'}</td>
-        <td><button class="b2 add" data-kod="${esc(o.kod)}">+ Atest</button></td></tr>`;
+    const opts = D.obaly.map(g => `<option value="${esc(g.klic)}">${esc(g.nazev)}</option>`).join('');
+    let html = '<table><tr><th>Skupina obalů</th><th>Styk s potravinou</th><th>Atest</th><th>PPWR</th><th>Dokumenty</th><th></th></tr>';
+    for (const g of rows) {
+      const docs = g.dokumenty.map(id => DOC(id)).filter(Boolean);
+      html += `<tr><td><b>${esc(g.nazev)}</b>${g.pozn ? '<div class="s">' + esc(g.pozn) + '</div>' : ''}
+        <details class="items"><summary>${g.polozky.length} ${g.polozky.length === 1 ? 'kód' : g.polozky.length < 5 ? 'kódy' : 'kódů'} K2${g.dodavatele.length > 1 ? ' · ⚠️ víc dodavatelů' : ''}</summary><ul>
+        ${g.polozky.map(p => `<li>${esc(p.nazev)} <span class="s">K2 ${esc(p.kod)}${p.skladem ? '' : ' · neskladem'}</span>
+          <select class="mv" data-kod="${esc(p.kod)}" title="Přesunout do jiné skupiny"><option value="">${p.presunuto ? '↩ vrátit do automatické skupiny' : 'přesunout do…'}</option>${opts}</select></li>`).join('')}</ul></details></td>
+        <td><select class="styk" data-g="${esc(g.klic)}">${Object.entries(STYK).map(([v, l]) => `<option value="${v}" ${g.styk === v ? 'selected' : ''}>${l}</option>`).join('')}</select>${g.styk_auto ? '<span class="req">odhad podle názvu</span>' : ''}</td>
+        <td>${g.atest ? `<span class="badge st-${g.atest}">${RQ[g.atest]}</span>` : '<span class="s">—</span>'}</td>
+        <td>${g.ppwr ? `<span class="badge st-${g.ppwr}">${RQ[g.ppwr]}</span>` : '<span class="s">—</span>'}</td>
+        <td>${docs.map(d => `<a href="#${d.id}" class="dl" data-id="${d.id}">${esc(d.nazev)}</a>`).join('<br>') || '<span class="s">—</span>'}</td>
+        <td>${g.styk === 'primo' ? `<button class="b2 add" data-g="${esc(g.klic)}" data-t="atest_obalu">+ Atest</button> ` : ''}${pozad(g) ? `<button class="b2 add" data-g="${esc(g.klic)}" data-t="ppwr">+ PPWR</button>` : ''}</td></tr>`;
     }
-    $('#list').innerHTML = html + '</table><div class="s" style="margin:8px 2px">Seznam = obaly a materiál z K2, které jsou skladem, v našich obalech dárků nebo už mají dokument. Styk s potravinou je odhad podle názvu — oprav ho, pamatuje se.</div>';
-    $('#list').querySelectorAll('.kont').forEach(s => s.onchange = async () => {
-      try { await api('/obal', {kod: s.dataset.kod, kontakt: s.value}); await load(); } catch (e) { alert(e.message); }
+    $('#list').innerHTML = html + `</table><div class="note">Jedna skupina = jeden druh a velikost obalu od jednoho dodavatele — potisky (bez potisku, Vánoce, Velikonoce, Camellus, Alza…) jsou tentýž obal, stačí jeden atest.
+      <b>Přímý styk</b> (doypacky, celofány, kelímky, sklenice, víčka) = atest pro styk s potravinou + EU prohlášení podle PPWR. <b>Nepřímý</b> (krabičky, vložky, tubusy, plechovky — potravina je vždy v sáčku) = jen PPWR.
+      Styk i skupiny jsou odhad podle názvu z K2 — oprav je, pamatují se.</div>`;
+    $('#list').querySelectorAll('.styk').forEach(x => x.onchange = async () => {
+      try { await api('/obal', {skupina: x.dataset.g, styk: x.value}); await load(); } catch (e) { alert(e.message); }
     });
-    $('#list').querySelectorAll('.add').forEach(b => b.onclick = () => { const o = OB(b.dataset.kod); form({typ: 'atest_obalu', dodavatel: o.dodavatel, obaly: [o.kod]}); });
+    $('#list').querySelectorAll('.mv').forEach(x => x.onchange = async () => {
+      if (x.value && !confirm('Přesunout K2 ' + x.dataset.kod + ' do skupiny „' + x.selectedOptions[0].text + '“?')) { x.value = ''; return; }
+      try { await api('/obal', {kod: x.dataset.kod, presun: x.value}); await load(); } catch (e) { alert(e.message); }
+    });
+    $('#list').querySelectorAll('.add').forEach(b => b.onclick = () => { const g = D.obaly.find(x => x.klic === b.dataset.g);
+      form({typ: b.dataset.t, dodavatel: g.dodavatele[0] || '', obaly: ['G:' + g.klic], nazev: (b.dataset.t === 'ppwr' ? 'Prohlášení PPWR — ' : 'Atest — ') + g.nazev.split(' · ')[0]}); });
     $('#list').querySelectorAll('.dl').forEach(a => a.onclick = ev => { ev.preventDefault(); form(DOC(a.dataset.id)); });
   }
 
@@ -196,7 +215,7 @@
     $('#list').innerHTML = extra + rows.map(d => `<div class="card ${d.id === HL ? 'hl' : ''}" id="d-${d.id}">
       <div class="top"><div><span class="t">${esc(d.nazev)}</span> <span class="s">${esc(D.typy[d.typ] || d.typ)}</span></div><span class="badge st-${d.stav}">${esc(d.stav_text)}</span></div>
       <div class="s">${[d.dodavatel, d.cislo && 'č. ' + d.cislo, d.vydano && 'vydáno ' + fd(d.vydano), d.platnost_do ? 'platí do ' + fd(d.platnost_do) : 'bez data platnosti', d.predpisy].filter(Boolean).map(esc).join(' · ')}</div>
-      ${d.obaly?.length ? `<div class="s">Obaly: ${d.obaly.map(k => esc((OB(k)?.nazev || k) + ' (' + k + ')')).join(', ')}</div>` : ''}
+      ${d.obaly?.length ? `<div class="s">Obaly: ${d.obaly.map(k => esc(grName(k))).join(', ')}${d.i_ppwr ? ' · pokrývá i PPWR' : ''}</div>` : ''}
       ${d.podminky ? `<div class="s">Podmínky: ${esc(d.podminky)}</div>` : ''}${d.pozn ? `<div class="s">📝 ${esc(d.pozn)}</div>` : ''}
       <div class="files">${(d.soubory || []).map(f => `<a target="_blank" href="/api/appka/kvalita/soubor?id=${d.id}&f=${encodeURIComponent(f.f)}">📎 ${esc(f.f)}</a>`).join('') || '<span class="s">⚠️ bez souboru</span>'}</div>
       <div class="acts"><button class="b2 ed" data-id="${d.id}">✏️ Upravit</button></div></div>`).join('');
@@ -208,19 +227,19 @@
   // ── form
   function obList() {
     const q = norm($('#f-obq').value);
-    const all = D.obaly.filter(o => !q || norm(o.kod + ' ' + o.nazev + ' ' + o.dodavatel).includes(q)).slice(0, 120);
-    $('#f-oblist').innerHTML = all.map(o => `<label><input type="checkbox" value="${esc(o.kod)}" ${SEL.has(o.kod) ? 'checked' : ''}><span>${esc(o.nazev)} <span class="s">K2 ${esc(o.kod)} · ${esc(o.dodavatel || '—')}${o.kontakt === 'ano' ? '' : ' · bez styku'}</span></span></label>`).join('') || '<div class="s">Nic nenalezeno.</div>';
+    const all = D.obaly.filter(g => g.styk !== 'ne' && (!q || norm(g.nazev + ' ' + g.dodavatele.join(' ') + ' ' + g.polozky.map(p => p.kod + ' ' + p.nazev).join(' ')).includes(q))).slice(0, 120);
+    $('#f-oblist').innerHTML = all.map(g => `<label><input type="checkbox" value="G:${esc(g.klic)}" ${SEL.has('G:' + g.klic) ? 'checked' : ''}><span>${esc(g.nazev)} <span class="s">${g.polozky.length}× K2 · ${STYK[g.styk]}</span></span></label>`).join('') || '<div class="s">Nic nenalezeno.</div>';
     $('#f-oblist').querySelectorAll('input').forEach(c => c.onchange = () => { c.checked ? SEL.add(c.value) : SEL.delete(c.value); obSel(); });
     obSel();
   }
   function obSel() {
-    $('#f-obsel').innerHTML = [...SEL].map(k => `<span>${esc(OB(k)?.nazev || k)} <a href="#" data-k="${esc(k)}">✕</a></span>`).join('') || '<span class="s" style="background:none">nic nevybráno</span>';
+    $('#f-obsel').innerHTML = [...SEL].map(k => `<span>${esc(grName(k))} <a href="#" data-k="${esc(k)}">✕</a></span>`).join('') || '<span class="s" style="background:none">nic nevybráno</span>';
     $('#f-obsel').querySelectorAll('a').forEach(a => a.onclick = ev => { ev.preventDefault(); SEL.delete(a.dataset.k); obList(); });
   }
   function typUI() {
-    const at = $('#f-typ').value === 'atest_obalu';
-    $('#f-ovl').hidden = !at;
-    $('#f-obwrap').style.display = at || SEL.size ? '' : 'none';
+    const t = $('#f-typ').value, at = t === 'atest_obalu';
+    $('#f-ovl').hidden = !at; $('#f-ppl').hidden = !at;
+    $('#f-obwrap').style.display = at || t === 'ppwr' || SEL.size ? '' : 'none';
   }
   function haveFiles() {
     const d = CUR;
@@ -238,7 +257,7 @@
     $('#f-typ').innerHTML = Object.entries(D.typy).map(([k, l]) => `<option value="${k}" ${k === (d.typ || 'atest_obalu') ? 'selected' : ''}>${esc(l)}</option>`).join('');
     $('#f-naz').value = d.nazev || ''; $('#f-dod').value = d.dodavatel || ''; $('#f-cis').value = d.cislo || '';
     $('#f-vyd').value = d.vydano || ''; $('#f-pl').value = d.platnost_do || ''; $('#f-pred').value = d.predpisy || '';
-    $('#f-pod').value = d.podminky || ''; $('#f-ov').checked = !!d.overeno; $('#f-pz').value = d.pozn || '';
+    $('#f-pod').value = d.podminky || ''; $('#f-ov').checked = !!d.overeno; $('#f-pp').checked = !!d.i_ppwr; $('#f-pz').value = d.pozn || '';
     $('#f-files').value = ''; $('#f-rst').textContent = ''; $('#f-obq').value = '';
     SEL = new Set(d.obaly || []);
     $('#f-hist').innerHTML = CUR ? (d.historie || []).slice(-5).reverse().map(h => esc(fd(h.cas) + ' ' + h.cas.slice(11, 16) + ' · ' + h.kdo + ' · ' + h.co)).join('<br>') : '';
@@ -266,6 +285,7 @@
       const j = await api('/precist', {soubory});
       const set = (id, v) => { if (v && !$(id).value) $(id).value = v; };
       if (j.typ) $('#f-typ').value = j.typ;
+      if (j.i_ppwr && j.typ === 'atest_obalu') $('#f-pp').checked = true;
       set('#f-naz', j.nazev); set('#f-dod', j.dodavatel); set('#f-cis', j.cislo); set('#f-vyd', j.vydano); set('#f-pl', j.platnost_do);
       set('#f-pred', j.predpisy); set('#f-pod', j.podminky);
       if (j.poznamka) $('#f-pz').value = ($('#f-pz').value ? $('#f-pz').value + '\n' : '') + '🤖 ' + j.poznamka;
@@ -279,8 +299,8 @@
   $('#f-ok').onclick = async () => {
     const body = {id: CUR?.id || '', typ: $('#f-typ').value, nazev: $('#f-naz').value, dodavatel: $('#f-dod').value, cislo: $('#f-cis').value,
                   vydano: $('#f-vyd').value, platnost_do: $('#f-pl').value, predpisy: $('#f-pred').value, podminky: $('#f-pod').value,
-                  overeno: $('#f-ov').checked, obaly: [...SEL], pozn: $('#f-pz').value};
-    if (body.typ === 'atest_obalu' && !body.obaly.length && !confirm('Atest nemá vybraný žádný obal. Uložit i tak?')) return;
+                  overeno: $('#f-ov').checked, i_ppwr: $('#f-pp').checked, obaly: [...SEL], pozn: $('#f-pz').value};
+    if (['atest_obalu', 'ppwr'].includes(body.typ) && !body.obaly.length && !confirm('Dokument nemá vybranou žádnou skupinu obalů. Uložit i tak?')) return;
     $('#f-ok').disabled = true;
     try {
       const r = await api('/ulozit', body);
