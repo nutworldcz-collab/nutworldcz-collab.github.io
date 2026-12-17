@@ -93,10 +93,31 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
       });
       const touched = Object.keys(v).length > 0;
       $('#kz-nap').hidden = !(bad && touched);
+      return bad;
     };
     box().querySelectorAll('[data-a]').forEach(t => t.onclick = () => { const on = !t.classList.contains('on'); t.classList.toggle('on', on); t.querySelector('b').textContent = on ? '✅' : '⬜'; v[t.dataset.a] = on; check(); });
     box().querySelectorAll('[data-c],[data-t]').forEach(i => i.oninput = () => { v[i.dataset.c || i.dataset.t] = i.value; check(); });
+    // Jan 2026-12-17: errors were small text under the button and got missed → big red banner + scroll
+    const fail = t => {
+      const m = $('#kz-m');
+      m.innerHTML = `<div style="margin-top:10px;padding:10px 12px;border-radius:10px;background:#c0392b;color:#fff;font-weight:700;font-size:15px;line-height:1.35">⚠️ Neuloženo: ${esc(t)}</div>`;
+      m.scrollIntoView({behavior: 'smooth', block: 'center'});
+    };
     $('#kz-go').onclick = async () => {
+      const prazdne = k.pole.filter(p => p.t !== 'ano' && String(v[p.k] ?? '').trim() === '');
+      if (prazdne.length) {
+        prazdne.forEach(p => { const i = box().querySelector(`[data-c="${p.k}"],[data-t="${p.k}"]`); if (i) { i.style.background = '#fde2e0'; i.style.borderColor = '#c0392b'; i.style.borderWidth = '2px'; } });
+        const i0 = box().querySelector(`[data-c="${prazdne[0].k}"],[data-t="${prazdne[0].k}"]`);
+        fail('vyplň ' + prazdne.map(p => p.n).join(', ') + '.');
+        if (i0) { i0.scrollIntoView({behavior: 'smooth', block: 'center'}); i0.focus(); }
+        return;
+      }
+      if (check() && !$('#kz-n').value.trim()) {
+        $('#kz-nap').hidden = false;
+        fail('hodnota je mimo normu — napiš do červeného políčka, co jsi udělal(a) (náprava).');
+        $('#kz-n').style.borderColor = '#c0392b'; $('#kz-n').focus();
+        return;
+      }
       const b = $('#kz-go'); b.disabled = true; b.textContent = 'Zapisuju…';
       k.pole.forEach(p => { if (p.t === 'ano' && v[p.k] === undefined) v[p.k] = false; });
       try {
@@ -104,7 +125,7 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
         box().innerHTML = css + `<div class="card"><div class="h">${r.v_norme ? '✅ Zapsáno' : '⚠️ Zapsáno — mimo normu'}</div><div class="s">${r.v_norme ? 'Díky!' : 'Kvalita a Honza dostali upozornění: ' + esc(r.mimo.join('; '))}</div></div>
           <button class="big b-h" onclick="go('kontroly')">✅ Další kontrola</button><button class="big b-l" onclick="go('domu')">← Domů</button>`;
         prep();
-      } catch (e) { b.disabled = false; b.textContent = 'Zapsat'; say($('#kz-m'), e.message, true); if (/nápravu/.test(e.message)) $('#kz-nap').hidden = false; }
+      } catch (e) { b.disabled = false; b.textContent = 'Zapsat'; fail(e.message || String(e)); if (/nápravu/.test(e.message)) { $('#kz-nap').hidden = false; $('#kz-n').focus(); } }
     };
   }
 
