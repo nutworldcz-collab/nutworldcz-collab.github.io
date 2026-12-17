@@ -158,7 +158,8 @@ function renderEntry(e){
         const label = p.lang === 'cz' ? '📄 PDF CZ' : p.lang === 'sk' ? '📄 PDF SK' : `📄 ${p.lang}`;
         if(url) return `<a href="${url}" download class="pdf-btn">${esc(label)}</a>`
                      + `<button class="pdf-btn preview" onclick="openPreview(${JSON.stringify(url)},${JSON.stringify(label)})">👁️</button>`
-                     + (e.size === '70x50' ? `<button class="pdf-btn" title="Vytisknout na arch Avery 3669 na Ricohu v kanceláři" onclick='naArch(${JSON.stringify(p.file)},${JSON.stringify(label.replace('📄 PDF ', ''))},this)'>🖨 Arch 3669</button>` : '');
+                     + (e.size === '70x50' ? `<button class="pdf-btn" title="Vytisknout na arch Avery 3669 na Ricohu v kanceláři" onclick='naArch(${JSON.stringify(p.file)},${JSON.stringify(label.replace('📄 PDF ', ''))},this)'>🖨 Arch 3669</button>` : '')
+                     + (isServer && ['105x148','74x105','69x75'].includes(e.size) ? `<button class="pdf-btn" title="Vytisknout na Zebru s rolí ${esc(e.size)} (dárkovna / balírna)" onclick='naZebru(${JSON.stringify(p.file)},${JSON.stringify(e.size)},${JSON.stringify(label.replace('📄 PDF ', ''))},this)'>🦓 Zebra</button>` : '');
         return `<span class="pdf-btn na" title="PDF dostupné jen na serveru">${esc(label)}</span>`;
       }).join('')
     : '<span style="font-size:11px;color:var(--muted)">PDF nedostupné</span>';
@@ -231,6 +232,35 @@ async function naArch(file, lang, btn){
     alert(`✅ ${j.kusu} štítků na ${j.archu} ${j.archu === 1 ? 'arch' : 'archy'} → ${j.tiskarna || 'Ricoh'}.\nVlož archy Avery 3669 do podavače (tiskne se, když je notebook ve firmě).`);
   } catch(err) { alert('⚠️ ' + err.message); }
   btn.disabled = false; btn.textContent = t0;
+}
+
+// 🦓 archived label -> Zebra with the same roll, printers grouped by place (nw_sklad /api/sklad/archiv/zebra, Jan 2026-12-17)
+async function naZebru(file, size, lang, btn){
+  const old = btn.parentElement.querySelector('.zebra-vyber');
+  if(old){ old.remove(); return; }
+  let T = [];
+  try { T = (await (await fetch('/api/sklad/zebry?size=' + encodeURIComponent(size))).json()).tiskarny || []; } catch(e) {}
+  if(!T.length){ alert('Na štítek ' + size.replace('x','×') + ' mm teď není žádná Zebra s touhle rolí.'); return; }
+  const mista = [...new Set(T.map(t => t.misto))];
+  const box = document.createElement('div');
+  box.className = 'zebra-vyber';
+  box.style.cssText = 'flex-basis:100%;margin-top:6px;padding:8px 10px;background:#fbf6ef;border:1px solid #e3d3c0;border-radius:10px;font-size:13px';
+  box.innerHTML = `<div style="margin-bottom:6px">Kolik štítků ${esc(lang)}: <input type="number" min="1" max="500" value="1" style="width:70px"></div>`
+    + mista.map(m => `<div style="margin:4px 0"><b style="color:#5c381f">${esc(m || 'Ostatní')}</b> `
+      + T.filter(t => t.misto === m).map(t => `<button class="pdf-btn" data-t="${esc(t.id)}">🦓 ${esc(t.nazev)}</button>`).join(' ') + '</div>').join('');
+  box.querySelectorAll('button[data-t]').forEach(b => b.onclick = async () => {
+    const ks = +box.querySelector('input').value || 1;
+    b.disabled = true; const t0 = b.textContent; b.textContent = '⏳';
+    try {
+      const r = await fetch('/api/sklad/archiv/zebra', {method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({file, tiskarna: b.dataset.t, kusu: ks})});
+      const j = await r.json().catch(() => ({}));
+      if(!r.ok || j.chyba) throw new Error(j.chyba || `HTTP ${r.status}`);
+      alert(`✅ ${j.kusu}× odesláno → ${j.tiskarna}`);
+      box.remove();
+    } catch(err) { alert('⚠️ ' + err.message); b.disabled = false; b.textContent = t0; }
+  });
+  btn.parentElement.appendChild(box);
 }
 
 function copyCode(code){
