@@ -883,6 +883,18 @@ window.NW_STRANKY = [
   "hlavni": 1
  },
  {
+  "soubor": "soukrome/k2/index.html",
+  "skupina": "jan",
+  "jen": [
+   "Jan Vlček"
+  ],
+  "ikona": "🅺",
+  "nazev": "K2 board",
+  "popis": "Vše z K2 na jednom místě: denní report a hlídání K2, přednostní objednávky, nákupky, příjemky a faktury, šarže K2 ↔ dodavatel, výroba a odvody, sklad → Shoptet",
+  "stitek": "nové",
+  "hlavni": 1
+ },
+ {
   "soubor": "finance.html",
   "skupina": "jan",
   "jen": [
