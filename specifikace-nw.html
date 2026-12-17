@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<script src="nw-hledej.js"></script>
+<script>
+  // server only (data behind login in nw_appka → kvalita_spec.py) — the GitHub copy forwards to the tools server (1:1)
+  if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Specifikace Nutworld — kontrola a schválení</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Nutworld specifications made from supplier specs (spec_nw.py) — review side by side + approval (Honza 2026-12-17).
+     Style A2 „Kraft“ (no pink). ?kod=X = review, ?kod=X&tisk=1 = printable spec (A4). */
+  :root{--hn:#83502e;--tm:#5c381f;--kr:#f1e6da;--pa:#fbf6ef;--zl:#f7ab31;--ze:#6fa044;--cv:#b3261e;--li:#ecdfd0}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--pa);color:var(--tm);font:15px/1.45 'Source Sans 3',Arial,sans-serif}
+  header{background:var(--tm);color:#fff;padding:14px 18px 12px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  header h1{margin:0;font:800 21px 'Exo 2',Arial,sans-serif;flex:1}
+  header a{color:#fff;font-weight:700}
+  .wrap{max-width:1200px;margin:0 auto;padding:12px}
+  .kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:4px 0 10px}
+  .kpi{background:#fff;border:1.5px solid var(--li);border-radius:18px;padding:10px 14px;cursor:pointer}
+  .kpi b{display:block;font:800 26px 'Exo 2',Arial}.kpi span{font-size:13px;color:var(--hn)}
+  .kpi.on{outline:3px solid var(--zl)}
+  .tools{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0 10px}
+  .find{flex:1;min-width:200px;border:1.5px solid #c8976a;border-radius:10px;padding:8px 10px;font:inherit;background:#fff;color:var(--tm)}
+  button{font:700 13px 'Source Sans 3',Arial;border-radius:10px;border:0;padding:8px 12px;cursor:pointer}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .b1{background:var(--zl);color:var(--tm)}.b2{background:var(--kr);color:var(--tm)}.b3{background:var(--ze);color:#fff}.b4{background:#fbe9e7;color:var(--cv)}
+  table.l{width:100%;border-collapse:collapse;font-size:14px;background:#fff;border-radius:18px;overflow:hidden}
+  table.l th,table.l td{text-align:left;padding:7px 8px;border-top:1px solid var(--li);vertical-align:top}
+  table.l th{font-size:12px;color:var(--hn);background:var(--kr);border:0}
+  .badge{display:inline-block;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+  .st-schvaleno{background:#e5f2da;color:#36621a}.st-k_schvaleni{background:#fff1d6;color:#8a5a00}
+  .st-ke_kontrole{background:#e8f0fb;color:#1f5a8a}.st-vraceno{background:#fbe9e7;color:var(--cv)}
+  .note{border-left:4px solid var(--zl);background:#fff8ea;border-radius:10px;padding:10px 14px;margin:8px 0;font-size:14px}
+  .empty{background:#fff;border-radius:18px;padding:18px;text-align:center;color:var(--hn)}
+  details.box{background:#fff;border:1.5px solid var(--li);border-radius:18px;padding:10px 14px;margin:10px 0}
+  details.box summary{cursor:pointer;font:700 15px 'Exo 2',Arial}
+  a{color:var(--hn)}
+  /* review */
+  .split{display:grid;grid-template-columns:1fr 1fr;gap:10px;height:calc(100vh - 64px);padding:10px}
+  .pane{background:#fff;border:1.5px solid var(--li);border-radius:18px;overflow:auto;position:relative}
+  .pane iframe{width:100%;height:100%;border:0;border-radius:18px}
+  .pane .in{padding:12px 14px}
+  .f{border:1.5px solid var(--li);border-radius:12px;padding:8px 10px;margin:6px 0;font-size:14px}
+  .f.chyba{border-color:#e8a39d}.f.done{opacity:.6;background:#f7f7f2}
+  .f .k{font-size:12px;color:var(--hn)}
+  .f .cmp{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:4px;font-size:13px}
+  .f .cmp div{background:var(--pa);border-radius:8px;padding:4px 6px;white-space:pre-wrap}
+  .f .acts{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;align-items:center}
+  .ed{cursor:text;border-bottom:1px dashed #c8976a}
+  .ed:hover{background:#fff3d6}
+  .ed.chg{background:#fff1c2;border-bottom:2px solid var(--zl)}
+  .lock .ed{cursor:default;border-bottom:0}.lock .ed:hover{background:none}
+  .approve{border:2px solid var(--ze);border-radius:14px;padding:10px 12px;margin:12px 0;background:#f4f9ef}
+  .approve label{display:block;margin:4px 0}
+  dialog{border:0;border-radius:18px;padding:0;max-width:640px;width:94vw;color-scheme:light;color:var(--tm)}
+  dialog .in{padding:16px}dialog h3{margin:0 0 8px;font:800 18px 'Exo 2',Arial}
+  dialog textarea{width:100%;border:1.5px solid #c8976a;border-radius:10px;padding:7px;font:inherit;color:var(--tm);background:#fff}
+  /* the specification document (review right pane + print) */
+  .doc{font-size:12.5px;line-height:1.4;color:#2b1a0e}
+  .doc .dh{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid var(--hn);padding-bottom:8px;margin-bottom:8px}
+  .doc .logo{font:800 22px 'Exo 2',Arial;letter-spacing:2px;color:var(--tm)}
+  .doc .dt{font:700 15px 'Exo 2',Arial;color:var(--hn)}
+  .doc .kod{font:800 18px 'Exo 2',Arial;color:var(--tm);text-align:right}
+  .doc h2{font:800 18px 'Exo 2',Arial;margin:6px 0 2px;color:var(--tm)}
+  .doc h4{background:var(--hn);color:#fff;font:700 12px 'Exo 2',Arial;letter-spacing:.4px;padding:4px 9px;margin:12px 0 0;border-radius:8px 8px 0 0}
+  .doc table{width:100%;border-collapse:collapse;border:1px solid #d8c3aa}
+  .doc td,.doc th{padding:4px 8px;border-bottom:1px solid #eadbc8;vertical-align:top;text-align:left}
+  .doc th{background:var(--kr);font-size:11px;color:var(--tm)}
+  .doc tr:nth-child(even) td{background:#fbf6ef}
+  .doc td.p{width:38%;color:#6b4a30}
+  .doc .tx{border:1px solid #d8c3aa;padding:6px 9px;white-space:pre-wrap}
+  .doc .yes{font-weight:700;color:var(--tm)}
+  .doc .foot{margin-top:16px;border-top:2px solid var(--hn);padding-top:6px;font-size:11px;color:#6b4a30;display:flex;justify-content:space-between;gap:10px}
+  .doc .draft{border:2px dashed var(--cv);color:var(--cv);text-align:center;font:800 14px 'Exo 2',Arial;padding:6px;margin-bottom:8px;border-radius:10px}
+  body.print{background:#fff}
+  body.print .sheet{max-width:190mm;margin:0 auto;padding:10mm 0}
+  @media print{.noprint{display:none!important}body{background:#fff}@page{size:A4;margin:12mm}.doc h4{break-after:avoid}.doc tr{break-inside:avoid}}
+  @media (max-width:900px){.split{grid-template-columns:1fr;height:auto}.pane{height:70vh}.kpis{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<div id="app">Načítám…</div>
+
+<dialog id="dle"><div class="in">
+  <h3 id="e-t">Upravit</h3>
+  <div class="note" style="margin-top:0">Měň jen podle originálu. Každá úprava se zapisuje (kdo, kdy, co bylo předtím).</div>
+  <textarea id="e-v" rows="6"></textarea>
+  <div style="display:flex;gap:6px;margin-top:8px"><button class="b1" id="e-ok">Uložit úpravu</button><button class="b2" id="e-x">Zrušit</button></div>
+</div></dialog>
+
+<script>
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const $ = s => document.querySelector(s);
+  const fd = s => s && s.length >= 10 ? +s.slice(8, 10) + '. ' + +s.slice(5, 7) + '. ' + s.slice(0, 4) : '';
+  const norm = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '');
+  const api = async (p, body) => {
+    const r = await fetch('/api/appka/kvalita/spec' + p, body ? {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}
+      : {credentials: 'same-origin', cache: 'no-store'});
+    const j = await r.json().catch(() => ({chyba: 'Server neodpověděl.'}));
+    if (!r.ok || j.chyba) throw new Error(j.chyba || 'chyba ' + r.status);
+    return j;
+  };
+  const P = new URLSearchParams(location.search);
+  const KOD = P.get('kod'), TISK = P.get('tisk') === '1';
+  const ST = {ke_kontrole: '🔎 ke kontrole', k_schvaleni: '✍️ k podpisu', schvaleno: '✅ schváleno', vraceno: '↩ vráceno'};
+  const AL = {lepek: 'Obiloviny obsahující lepek', koryssi: 'Korýši', vejce: 'Vejce', ryby: 'Ryby', arasidy: 'Podzemnice olejná (arašídy)',
+    soja: 'Sójové boby (sója)', mleko: 'Mléko (včetně laktózy)', orechy: 'Skořápkové plody', celer: 'Celer', horcice: 'Hořčice',
+    sezam: 'Sezamová semena', siricitany: 'Oxid siřičitý a siřičitany', lupina: 'Vlčí bob (lupina)', mekkysi: 'Měkkýši'};
+  const ZDROJ = {stroj: '🔢 kontrola čísel', 'kontrola AI': '🤖 nezávislá kontrola', 'štítek': '🏷 proti štítku', 'přepis': '📝 nejistota přepisu'};
+
+  // ───────────── list
+  let L = null, FS = 'vse', Q = '';
+  async function list() {
+    try { L = await api(''); } catch (e) { $('#app').innerHTML = '<div class="wrap"><div class="empty">⚠️ ' + esc(e.message) + '</div></div>'; return; }
+    drawList();
+  }
+  function drawList() {
+    const s = L.spec, pre = L.prehled || {};
+    const c = st => s.filter(x => x.stav === st).length;
+    const K = [['vse', s.length, 'specifikací připraveno'], ['ke_kontrole', c('ke_kontrole'), 'ke kontrole'], ['k_schvaleni', c('k_schvaleni'), 'k podpisu'],
+               ['schvaleno', c('schvaleno'), 'schváleno'], ['vraceno', c('vraceno'), 'vráceno'], ['chybi', (pre.chybi_podklad || []).length, 'chybí specifikace dodavatele']];
+    const rows = s.filter(x => (FS === 'vse' || x.stav === FS) && (!Q || norm(x.kod + ' ' + x.nazev + ' ' + x.nazev_eshop).includes(norm(Q))))
+      .sort((a, b) => (b.firma - a.firma) || (b.chyb - a.chyb) || a.kod.localeCompare(b.kod, 'cs', {numeric: true}));
+    $('#app').innerHTML = `<header><h1>📄 Specifikace Nutworld</h1><a href="/kvalita-dokumenty.html">📁 Dokumenty kvality</a></header>
+    <div class="wrap">
+      <div class="note">Specifikace pod naším jménem, přepsané ze specifikací dodavatelů. Každou kontroluje člověk vedle originálu: vyřeš všechny nálezy, porovnej a schval.
+        Zákazníkům jde jen <b>schválená</b>. Co v originálu chybí, v naší specifikaci chybí také — doplní se jen novou specifikací od dodavatele.</div>
+      <div class="kpis">${K.map(([k, n, l]) => `<div class="kpi ${k === FS ? 'on' : ''}" data-k="${k}"><b>${n}</b><span>${l}</span></div>`).join('')}</div>
+      ${FS === 'chybi' ? chybi(pre) : `
+      <div class="tools"><input class="find" id="q" type="search" placeholder="Hledat kód nebo název…" value="${esc(Q)}"></div>
+      ${rows.length ? `<table class="l"><tr><th>Kód</th><th>Výrobek</th><th>Stav</th><th>Nálezy</th><th></th></tr>
+      ${rows.map(x => `<tr><td><b>${esc(x.kod)}</b>${x.firma ? ' <span title="prodáváme firmám">🏢</span>' : ''}</td>
+        <td>${esc(x.nazev)}${x.nazev_eshop && x.nazev_eshop !== x.nazev ? `<div style="font-size:12px;color:var(--hn)">${esc(x.nazev_eshop)}</div>` : ''}${x.sken ? ' <span class="badge st-vraceno">sken</span>' : ''}</td>
+        <td><span class="badge st-${x.stav}">${ST[x.stav]}</span>${x.schvaleno ? `<div style="font-size:12px">${esc(x.schvaleno.kdo)}, ${fd(x.schvaleno.kdy)}</div>` : ''}${x.vraceno ? `<div style="font-size:12px">${esc(x.vraceno.duvod)}</div>` : ''}</td>
+        <td>${x.nevyreseno ? `<b style="color:${x.chyb ? 'var(--cv)' : 'inherit'}">${x.nevyreseno}</b> z ${x.nalezu} k vyřešení` : (x.nalezu ? `vše vyřešeno (${x.nalezu})` : 'bez nálezů')}</td>
+        <td><a href="?kod=${encodeURIComponent(x.kod)}"><button class="b1">${x.stav === 'schvaleno' ? 'Otevřít' : 'Kontrolovat'}</button></a></td></tr>`).join('')}</table>`
+      : '<div class="empty">Zatím tu nic není.</div>'}`}
+    </div>`;
+    document.querySelectorAll('.kpi').forEach(e => e.onclick = () => { FS = e.dataset.k; drawList(); });
+    const q = $('#q'); if (q) q.oninput = () => { Q = q.value; const p = q.selectionStart; drawList(); const n = $('#q'); n.focus(); n.setSelectionRange(p, p); };
+  }
+  function chybi(pre) {
+    const t = (arr, txt) => arr && arr.length ? `<table class="l"><tr><th>Kód</th><th>Výrobek</th><th>Dodavatel (K2)</th></tr>${arr.map(x =>
+      `<tr><td><b>${esc(x.kod)}</b>${x.firma ? ' 🏢' : ''}</td><td>${esc(x.nazev)}</td><td>${esc(x.dodavatel || '—')}</td></tr>`).join('')}</table>` : `<div class="empty">${txt}</div>`;
+    return `<div class="note">U těchto aktivních výrobků není ve složce specifikací žádný dokument od dodavatele → vyžádat a uložit do <b>specifikace/</b> (název souboru začíná kódem, např. <i>89_Kešu…pdf</i>). Pak se naše specifikace udělá sama při dalším běhu.</div>
+      ${t(pre.chybi_podklad, 'Všechny výrobky mají podklad.')}
+      <details class="box"><summary>🥣 Naše směsi (${(pre.smesi || []).length}) — specifikace se složí z receptury a specifikací složek (další krok)</summary>${t(pre.smesi, '—')}</details>`;
+  }
+
+  // ───────────── review / print
+  let R = null;
+  async function review() {
+    try { R = await api('/detail?kod=' + encodeURIComponent(KOD) + (TISK ? '&tisk=1' : '')); }
+    catch (e) { $('#app').innerHTML = '<div class="wrap"><div class="empty">⚠️ ' + esc(e.message) + '</div></div>'; return; }
+    if (TISK) { document.body.classList.add('print'); $('#app').innerHTML = `<div class="noprint" style="text-align:center;padding:10px"><button class="b1" onclick="print()">🖨 Tisk / uložit jako PDF</button></div><div class="sheet">${doc(R, false)}</div>`; document.title = 'Specifikace NW-' + KOD; return; }
+    drawReview();
+  }
+  const edited = path => (R.upravy || []).some(u => JSON.stringify(u.cesta) === JSON.stringify(path));
+  function E(path, val, cls = '') {
+    if (TISK) return esc(val);
+    return `<span class="ed ${edited(path) ? 'chg' : ''} ${cls}" data-p='${esc(JSON.stringify(path))}' title="${edited(path) ? 'upraveno ručně — ' : ''}klikni pro úpravu">${esc(val) || '<i style="opacity:.5">(prázdné)</i>'}</span>`;
+  }
+  function rowsTable(rows, base) {
+    if (!rows || !rows.length) return '';
+    const hasM = rows.some(r => r.metoda), hasN = rows.some(r => r.poznamka);
+    return `<table><tr><th>Parametr</th><th>Hodnota</th>${hasM ? '<th>Metoda</th>' : ''}${hasN ? '<th>Poznámka</th>' : ''}</tr>${rows.map((r, i) =>
+      `<tr><td class="p">${E([...base, i, 'parametr'], r.parametr)}</td><td>${E([...base, i, 'hodnota'], r.hodnota)}</td>${hasM ? `<td>${E([...base, i, 'metoda'], r.metoda)}</td>` : ''}${hasN ? `<td>${E([...base, i, 'poznamka'], r.poznamka)}</td>` : ''}</tr>`).join('')}</table>`;
+  }
+  function doc(R, review) {
+    const d = R.data, ok = R.schvaleno;
+    const al = d.alergeny || [];
+    const yn = (v, path) => E(path, v, v === 'ano' ? 'yes' : '');
+    const id = [['Název výrobku', ['nazev']], ['Druh výrobku', ['druh']], ['Popis', ['popis']], ['Země původu', ['puvod']]].filter(([, p]) => d[p[0]]);
+    return `<div class="doc">
+      ${ok ? '' : '<div class="draft">NÁVRH — NESCHVÁLENO, NEPOSÍLAT ZÁKAZNÍKŮM</div>'}
+      <div class="dh"><div><div class="logo">NUTWORLD</div><div class="dt">Specifikace výrobku</div></div>
+        <div class="kod">NW-${esc(R.kod)}<div style="font:600 11px 'Source Sans 3',Arial;color:#6b4a30">${ok ? 'platí od ' + fd(ok.kdy) : 'návrh'}</div></div></div>
+      <h2>${E(['nazev'], d.nazev)}</h2>
+      <h4>Identifikace výrobku</h4><table>${id.map(([l, p]) => `<tr><td class="p">${l}</td><td>${E(p, d[p[0]])}</td></tr>`).join('')}
+        <tr><td class="p">Kód výrobku</td><td>NW-${esc(R.kod)}</td></tr></table>
+      ${d.slozeni ? `<h4>Složení</h4><div class="tx">${E(['slozeni'], d.slozeni)}</div>` : ''}
+      ${al.length ? `<h4>Alergeny (příloha II nařízení (EU) č. 1169/2011)</h4><table><tr><th>Alergen</th><th>Obsahuje</th><th>Může obsahovat stopy</th>${al.some(a => a.poznamka) ? '<th>Poznámka</th>' : ''}</tr>
+        ${al.map((a, i) => `<tr><td class="p">${esc(AL[a.alergen] || a.alergen)}</td><td>${yn(a.obsahuje, ['alergeny', i, 'obsahuje'])}</td><td>${yn(a.stopy, ['alergeny', i, 'stopy'])}</td>${al.some(x => x.poznamka) ? `<td>${E(['alergeny', i, 'poznamka'], a.poznamka)}</td>` : ''}</tr>`).join('')}</table>` : ''}
+      ${(d.vyziva?.radky || []).length ? `<h4>Výživové údaje${d.vyziva.zaklad ? ' — ' + E(['vyziva', 'zaklad'], d.vyziva.zaklad) : ''}</h4>${rowsTable(d.vyziva.radky, ['vyziva', 'radky'])}` : ''}
+      ${(d.sekce || []).map((s, i) => `<h4>${E(['sekce', i, 'nadpis'], s.nadpis)}</h4>${s.text ? `<div class="tx">${E(['sekce', i, 'text'], s.text)}</div>` : ''}${rowsTable(s.radky, ['sekce', i, 'radky'])}`).join('')}
+      <div class="foot"><div><b>Nut World s.r.o.</b> · Hvězdova 1716/2b, 140 00 Praha 4 · IČO 27517357 · info@nutworld.cz · www.nutworld.cz</div>
+        <div>${ok ? `Schválil(a): ${esc(ok.kdo)}, ${fd(ok.kdy)}` : ''}</div></div>
+    </div>`;
+  }
+  function finding(n) {
+    const v = R.vyreseno[n.id], lock = !!R.schvaleno;
+    return `<div class="f ${n.zavaznost === 'chyba' ? 'chyba' : ''} ${v ? 'done' : ''}">
+      <div class="k">${ZDROJ[n.zdroj] || esc(n.zdroj)} · ${n.zavaznost === 'chyba' ? '<b style="color:var(--cv)">chyba</b>' : 'upozornění'}${n.kde ? ' · ' + esc(n.kde) : ''}</div>
+      <div>${esc(n.popis)}</div>
+      ${n.original || n.nase ? `<div class="cmp"><div><b>Originál:</b> ${esc(n.original)}</div><div><b>Naše:</b> ${esc(n.nase)}</div></div>` : ''}
+      <div class="acts">${v ? `<span>${v.jak === 'ok' ? '✓ v pořádku' : '✎ opraveno'} — ${esc(v.poznamka)} <i>(${esc(v.kdo)}, ${fd(v.kdy)})</i></span>${lock ? '' : ` <button class="b2" data-z="${esc(n.id)}">↩ vrátit</button>`}`
+        : lock ? '' : `<button class="b3" data-ok="${esc(n.id)}">✓ V pořádku</button><button class="b1" data-op="${esc(n.id)}">✎ Opraveno</button>`}</div></div>`;
+  }
+  function drawReview() {
+    const nl = R.nalezy, nev = nl.filter(n => !R.vyreseno[n.id]), lock = !!R.schvaleno, sken = R.zdroj?.sken;
+    const orig = R.zdroj?.original || '';
+    $('#app').innerHTML = `<header class="noprint"><h1>📄 NW-${esc(R.kod)} · ${esc(R.data.nazev)}</h1>
+        <span class="badge st-${R.stav}">${ST[R.stav]}</span><a href="?">← Seznam</a></header>
+      <div class="split">
+        <div class="pane">${orig.endsWith('.txt') ? `<div class="in">Originál je jen text — <a target="_blank" href="/api/appka/kvalita/spec/original?kod=${encodeURIComponent(R.kod)}">otevřít</a></div>`
+          : `<iframe src="/api/appka/kvalita/spec/original?kod=${encodeURIComponent(R.kod)}" ${orig.endsWith('.html') ? 'sandbox' : ''} title="Originál dodavatele"></iframe>`}</div>
+        <div class="pane ${lock ? 'lock' : ''}"><div class="in">
+          <div class="note" style="margin-top:0"><b>Vlevo originál dodavatele, vpravo naše specifikace.</b> Podklad: ${esc(R.zdroj?.soubor)} (${esc(R.zdroj?.dodavatel || 'dodavatel neuveden')}) · přepsáno ${fd(R.vytvoreno)}.
+            ${sken ? '<br>⚠️ <b>Originál je sken</b> — strojová kontrola čísel nejde, projdi celý dokument řádek po řádku.' : ''}
+            ${lock ? '' : '<br>Klikni na kterýkoli text vpravo a oprav ho podle originálu.'}</div>
+          <h3 style="font:800 17px 'Exo 2',Arial;margin:8px 0 2px">Nálezy kontroly ${nev.length ? `— zbývá ${nev.length}` : nl.length ? '— vše vyřešeno ✓' : '— žádné'}</h3>
+          ${nl.map(finding).join('')}
+          ${(R.data.vynechano || []).length ? `<details class="box"><summary>Vynecháno z originálu (${R.data.vynechano.length}) — jen dodavatel, kontakty, záhlaví…</summary><ul>${R.data.vynechano.map(v => `<li><b>${esc(v.duvod)}</b>: ${esc(v.text)}</li>`).join('')}</ul></details>` : ''}
+          ${(R.upravy || []).length ? `<details class="box"><summary>Ruční úpravy (${R.upravy.length})</summary><ul>${R.upravy.map(u => `<li>${esc(u.puvodni)} → <b>${esc(u.nova)}</b> <i>(${esc(u.kdo)}, ${fd(u.kdy)})</i></li>`).join('')}</ul></details>` : ''}
+          <div class="approve noprint">${lock ? `✅ Schváleno: <b>${esc(R.schvaleno.kdo)}</b>, ${fd(R.schvaleno.kdy)}
+              <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><a href="?kod=${encodeURIComponent(R.kod)}&tisk=1" target="_blank"><button class="b1">🖨 Tisk / PDF</button></a><button class="b4" id="unap">Zrušit schválení</button></div>`
+            : `<label><input type="checkbox" id="c1"> Porovnal(a) jsem specifikaci s originálem — nic nechybí a nic není navíc.</label>
+              ${sken ? '<label><input type="checkbox" id="c2"> Originál je sken: prošel/prošla jsem celý dokument.</label>' : ''}
+              <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="b3" id="ap" ${nev.length ? 'disabled title="Nejdřív vyřeš všechny nálezy."' : ''}>✅ Schválit</button>
+              <a href="?kod=${encodeURIComponent(R.kod)}&tisk=1" target="_blank"><button class="b2">👁 Náhled tisku</button></a>
+              ${R.vraceno ? `<button class="b2" id="unret">Zrušit vrácení</button>` : `<button class="b4" id="ret">↩ Vrátit (např. vyžádat novou spec.)</button>`}</div>
+              ${R.vraceno ? `<div style="margin-top:6px">↩ Vráceno: ${esc(R.vraceno.duvod)} (${esc(R.vraceno.kdo)}, ${fd(R.vraceno.kdy)})</div>` : ''}`}</div>
+          ${doc(R, true)}
+        </div></div>
+      </div>`;
+    bind();
+  }
+  async function act(p, body) { try { await api(p, Object.assign({kod: R.kod}, body)); await review(); } catch (e) { alert(e.message); } }
+  function bind() {
+    document.querySelectorAll('[data-ok]').forEach(b => b.onclick = () => { const t = prompt('Proč je to v pořádku? (např. „datum originálu, jen jiný zápis“)'); if (t) act('/vyresit', {id: b.dataset.ok, jak: 'ok', poznamka: t}); });
+    document.querySelectorAll('[data-op]').forEach(b => b.onclick = () => { const t = prompt('Co jsi opravil(a)? (úpravu udělej kliknutím na text vpravo)') ; if (t !== null) act('/vyresit', {id: b.dataset.op, jak: 'opraveno', poznamka: t}); });
+    document.querySelectorAll('[data-z]').forEach(b => b.onclick = () => act('/vyresit', {id: b.dataset.z, jak: 'zpet'}));
+    if (!R.schvaleno) document.querySelectorAll('.ed').forEach(e => e.onclick = () => edit(JSON.parse(e.dataset.p)));
+    const ap = $('#ap'); if (ap) ap.onclick = () => {
+      if (!$('#c1').checked) return alert('Nejdřív potvrď, že jsi specifikaci porovnal(a) s originálem.');
+      if ($('#c2') && !$('#c2').checked) return alert('Originál je sken — potvrď, že jsi prošel/prošla celý dokument.');
+      if (confirm('Schválit specifikaci NW-' + R.kod + '? Od teď ji půjde posílat zákazníkům.')) act('/schvalit', {porovnano: true, cely_sken: !!($('#c2') && $('#c2').checked)});
+    };
+    const un = $('#unap'); if (un) un.onclick = () => { if (confirm('Zrušit schválení? Specifikace se nebude posílat zákazníkům, dokud ji znovu neschválíš.')) act('/schvalit', {zrusit: true}); };
+    const rt = $('#ret'); if (rt) rt.onclick = () => { const t = prompt('Důvod vrácení (např. „chybí mikrobiologie — vyžádat novou specifikaci od dodavatele“):'); if (t) act('/vratit', {duvod: t}); };
+    const ur = $('#unret'); if (ur) ur.onclick = () => act('/vratit', {zrusit: true});
+  }
+  let EP = null;
+  function edit(path) {
+    let v = R.data; for (const c of path) v = v?.[c];
+    EP = path; $('#e-t').textContent = 'Upravit: ' + path.join(' › '); $('#e-v').value = v ?? '';
+    $('#dle').showModal(); $('#e-v').focus();
+  }
+  $('#e-x').onclick = () => $('#dle').close();
+  $('#e-ok').onclick = async () => {
+    let v = $('#e-v').value;
+    if (EP[0] === 'alergeny' && (EP[2] === 'obsahuje' || EP[2] === 'stopy') && !['ano', 'ne', 'neuvedeno'].includes(v.trim())) return alert('U alergenu napiš ano, ne nebo neuvedeno.');
+    $('#dle').close(); await act('/upravit', {cesta: EP, hodnota: v});
+  };
+
+  if (KOD) review(); else list();
+</script>
+<script src="nw-asistent.js" defer></script>
+</body>
+</html>

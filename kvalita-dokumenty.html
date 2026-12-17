@@ -126,7 +126,7 @@
     if (!r.ok || j.chyba) throw new Error(j.chyba || 'chyba ' + r.status);
     return j;
   };
-  const TABS = [['obaly', '📦 Atesty obalů'], ['dok', '📁 Všechny dokumenty'], ['vyprsi', '⏰ Vyprší / chybí']];
+  const TABS = [['obaly', '📦 Atesty obalů'], ['dok', '📁 Všechny dokumenty'], ['vyprsi', '⏰ Vyprší / chybí'], ['spec', '📄 Specifikace NW']];
   const RQ = {ok: '✅ platný', neovereno: '🔎 neověřený', brzy: '⏰ brzy vyprší', chybi_datum: '❔ bez data', prosly: '⛔ prošlý', chybi: '❌ chybí'};
   const STYK = {primo: 'přímý styk', nadoba: 'nádoba ve výrobě (jen atest)', neprimo: 'nepřímý (jen PPWR)', ne: 'není obal', '?': 'ověřit'};
   let D = null, TAB = 'obaly', FO = 'kontakt', FD = 'vse', HL = '', CUR = null, SEL = new Set();
@@ -160,7 +160,7 @@
     if (!D) return;
     kpis();
     $('#tabs').innerHTML = TABS.map(([k, l]) => `<button class="tab ${k === TAB ? 'on' : ''}" data-k="${k}">${l}</button>`).join('');
-    $('#tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { TAB = b.dataset.k; history.replaceState(null, '', '#' + (TAB === 'obaly' ? '' : TAB)); draw(); });
+    $('#tabs').querySelectorAll('.tab').forEach(b => b.onclick = () => { if (b.dataset.k === 'spec') { location.href = '/specifikace-nw.html'; return; } TAB = b.dataset.k; history.replaceState(null, '', '#' + (TAB === 'obaly' ? '' : TAB)); draw(); });
     if (TAB === 'obaly') return drawObaly();
     drawDok();
   }

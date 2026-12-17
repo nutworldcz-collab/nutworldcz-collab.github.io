@@ -529,6 +529,14 @@ window.NW_STRANKY = [
   "hlavni": 1
  },
  {
+  "soubor": "specifikace-nw.html",
+  "skupina": "produkty",
+  "ikona": "📄",
+  "nazev": "Specifikace Nutworld",
+  "popis": "Naše specifikace výrobků ze specifikací dodavatelů — kontrola vedle originálu, nálezy, schválení, tisk/PDF",
+  "v": "kvalita-dokumenty.html"
+ },
+ {
   "soubor": "alergeny-nastenska.html",
   "skupina": "produkty",
   "ikona": "⚠️",
