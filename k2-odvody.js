@@ -49,11 +49,12 @@
       + (L.length > 6 ? `\n… a dalších ${L.length - 6}` : '');
   }
 
-  function dvojity(L) {        // same quantity booked twice within 2 minutes (e.g. 4621XRED 14 ROZ + 14 VYR) -> worth a look
+  function dvojity(L) {        // double scan: same terminal + same warehouse + same qty within 2 min.
+                               // Gifts are booked twice ON PURPOSE (balírna -> VYR, dárkovna -> ROZ; Honza 2026-12-17).
     const s = [...L].sort((a, b) => String(a.cas).localeCompare(String(b.cas)));
     for (let i = 1; i < s.length; i++) {
       const dt = Math.abs(new Date(s[i].cas) - new Date(s[i - 1].cas)) / 60000;
-      if (s[i].ks === s[i - 1].ks && s[i].ks > 1 && dt <= 2) return s[i];
+      if (s[i].ks === s[i - 1].ks && dt <= 2 && s[i].kdo === s[i - 1].kdo && s[i].sklad === s[i - 1].sklad) return s[i];
     }
     return null;
   }
