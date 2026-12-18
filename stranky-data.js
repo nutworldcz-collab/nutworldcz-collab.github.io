@@ -885,6 +885,14 @@ window.NW_STRANKY = [
   "jen": ["Jan Vlček"]
  },
  {
+  "soubor": "k2-odvod.html",
+  "skupina": "sklad",
+  "jen": ["Jan Vlček"],
+  "ikona": "🅺",
+  "nazev": "Odvod do K2 (zkouška)",
+  "popis": "Pípni čárový kód průvodky → výrobek, kolik zbývá, materiál podle kusovníku → odvod pod tvým kódem K2. Zatím zkušebně, do K2 se nic nezapisuje."
+ },
+ {
   "soubor": "chybi.html",
   "skupina": "sklad",
   "jen": [

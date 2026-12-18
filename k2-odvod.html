@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<script src="nw-hledej.js"></script>
+<script>
+  // server only (K2 behind login in nw_appka/k2_odvod.py) — the GitHub copy forwards to the tools server (1:1)
+  if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>🅺 Odvod do K2 — zkouška · Nutworld</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* 🅺 Odvod přes nás (Honza 2026-12-18): Hotovo -> pípnout průvodku -> zkontrolovat -> odvést v K2.
+     ZKUŠEBNÍ REŽIM: server (k2_odvod.py) do K2 nic nezapisuje, jen ukáže „takhle by se to odvedlo“. Styl A2. */
+  :root{--hn:#83502e;--tm:#5c381f;--kr:#f1e6da;--pa:#fbf6ef;--zl:#f7ab31;--ze:#6fa044}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--kr);color:#2a1a0e;font:16px/1.45 'Source Sans 3',Arial,sans-serif;color-scheme:light}
+  header{background:linear-gradient(135deg,#5c381f 0%,#83502e 55%,#a0622a 100%);color:#fff;padding:14px 18px}
+  header h1{margin:0;font:800 22px 'Exo 2',Arial,sans-serif}
+  header .sub{font-size:13px;opacity:.9;margin-top:2px}
+  .wrap{max-width:760px;margin:0 auto;padding:14px}
+  .card{background:var(--pa);border:1.5px solid #e3cfb8;border-radius:18px;padding:16px;margin-bottom:12px}
+  .test{background:#fff3d6;border:2px dashed var(--zl);border-radius:14px;padding:8px 12px;font-weight:700;color:#7a4b00;margin-bottom:12px}
+  h2{font:800 18px 'Exo 2',Arial,sans-serif;color:var(--tm);margin:0 0 8px}
+  .scan{width:100%;font:800 26px 'Exo 2',monospace;padding:14px;border:3px solid var(--zl);border-radius:14px;background:#fff;color:#2a1a0e;text-align:center}
+  .scan:focus{outline:none;border-color:var(--hn);box-shadow:0 0 0 4px rgba(247,171,49,.35)}
+  .btn{display:inline-block;padding:12px 18px;border-radius:12px;font:800 16px 'Exo 2',sans-serif;border:0;cursor:pointer;text-decoration:none}
+  .b-zl{background:var(--zl);color:#3e2c1c}.b-hn{background:var(--hn);color:#fff}.b-kr{background:var(--kr);color:var(--tm)}.b-ze{background:var(--ze);color:#fff}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .muted{color:#8a6a4a;font-size:13px}
+  .big{font:800 22px 'Exo 2',sans-serif;color:var(--tm)}
+  .stat{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .stat div{background:#fff;border:1.5px solid #e3cfb8;border-radius:12px;padding:6px 12px;text-align:center;min-width:90px}
+  .stat b{display:block;font:800 22px 'Exo 2',sans-serif;color:var(--tm)}
+  label.f{display:flex;flex-direction:column;font-weight:700;color:var(--tm);font-size:14px}
+  label.f input{font:800 22px Arial;padding:8px 10px;border:2px solid #c8976a;border-radius:10px;width:130px;background:#fff;color:#2a1a0e}
+  table{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+  td,th{padding:5px 6px;border-bottom:1px solid #efe5da;text-align:left}
+  th{color:var(--hn);font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+  td.n{text-align:right;font-weight:700;white-space:nowrap}
+  .warn{background:#fff3d6;border:2px solid #b45309;border-radius:10px;padding:7px 11px;margin:6px 0;font-weight:700;color:#7a3d00}
+  .err{background:#fff5f5;border:2px solid #b91c1c;border-radius:10px;padding:9px 12px;font-weight:700;color:#7f1d1d}
+  .ok{background:#f3faef;border:2.5px solid var(--ze);border-radius:14px;padding:12px 14px;color:#2d5a1b}
+  .ok pre{white-space:pre-wrap;font:13px/1.4 monospace;color:#2a1a0e;background:#fff;border-radius:8px;padding:8px;margin:8px 0 0}
+  .fr{display:flex;gap:8px;align-items:center;border-bottom:1px solid #efe5da;padding:7px 0;cursor:pointer}
+  .fr:hover{background:#fff}
+  .fr .p{font-family:monospace;font-weight:700;color:var(--hn);white-space:nowrap}
+  .chip{font-size:12px;border-radius:8px;padding:1px 7px;background:var(--kr);color:var(--tm);white-space:nowrap}
+  input.q{padding:8px 10px;border:1.5px solid #c8976a;border-radius:10px;font:15px Arial;background:#fff;color:#2a1a0e;flex:1;min-width:150px}
+  select{padding:8px;border:1.5px solid #c8976a;border-radius:10px;font:15px Arial;background:#fff;color:#2a1a0e}
+</style>
+</head>
+<body>
+<header><h1>🅺 Odvod do K2</h1><div class="sub">Pípni čárový kód z papírové průvodky → zkontroluj → odveď. Odvede se pod tvým kódem z K2.</div></header>
+<div class="wrap">
+  <div class="test">🧪 ZKUŠEBNÍ REŽIM — do K2 se nic nezapíše, uvidíš jen „takhle by se to odvedlo“.</div>
+
+  <div class="card" id="kodcard">
+    <h2>👤 Tvůj kód v K2</h2>
+    <div class="row"><span id="kodinfo" class="muted">načítám…</span>
+      <input id="mujkod" inputmode="numeric" placeholder="např. 1209" style="width:120px;font:800 18px Arial;padding:6px 8px;border:2px solid #c8976a;border-radius:10px">
+      <button class="btn b-kr" id="ulozkod">Uložit</button></div>
+    <div class="muted" style="margin-top:4px">Stačí jednou — stejný kód, kterým se přihlašuješ na terminálu K2.</div>
+  </div>
+
+  <div class="card">
+    <h2>1️⃣ Pípni průvodku</h2>
+    <input id="scan" class="scan" autocomplete="off" autofocus placeholder="▮▮▮ čárový kód průvodky">
+    <div class="muted" style="margin-top:6px">Čtečka sama odešle Enterem. Jde napsat i číslo průvodky, např. VP/2026/17083.</div>
+  </div>
+
+  <div id="vysledek"></div>
+
+  <div class="card">
+    <h2>🧪 Zkusit bez papíru — průvodky z fronty K2</h2>
+    <div class="row"><select id="fmisto"><option value="">Balírna i Dárkovna</option><option>Balírna</option><option>Dárkovna</option></select>
+      <input id="fq" class="q" placeholder="hledat výrobek, kód, průvodku…"></div>
+    <div id="fronta" class="muted" style="margin-top:8px">načítám…</div>
+  </div>
+</div>
+<script>
+const P = new URLSearchParams(location.search);
+const h = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const num = x => (+x || 0).toLocaleString('cs-CZ', {maximumFractionDigits: 3});
+async function api(path, body) {
+  const r = await fetch(path, body ? {method: 'POST', credentials: 'same-origin', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)}
+                                   : {credentials: 'same-origin', cache: 'no-store'});
+  let j = {};
+  try { j = await r.json(); } catch (e) { j = {chyba: 'Server neodpověděl (' + r.status + ').'}; }
+  if (!r.ok && !j.chyba) j.chyba = 'Chyba ' + r.status;
+  return j;
+}
+let MUJKOD = '', CUR = null;
+
+async function nactiKod() {
+  const j = await api('/api/appka/k2odvod/kod');
+  if (j.chyba) { document.getElementById('kodinfo').textContent = j.chyba; return; }
+  MUJKOD = j.kod || '';
+  document.getElementById('kodinfo').innerHTML = MUJKOD ? `✅ <b>${h(j.jmeno)}</b> = kód <b>${h(MUJKOD)}</b>` : `⚠️ <b>${h(j.jmeno)}</b> zatím nemá uložený kód`;
+  document.getElementById('mujkod').value = MUJKOD;
+}
+document.getElementById('ulozkod').onclick = async () => {
+  const j = await api('/api/appka/k2odvod/kod', {kod: document.getElementById('mujkod').value});
+  if (j.chyba) return alert(j.chyba);
+  nactiKod(); document.getElementById('scan').focus();
+};
+
+async function nacti(kod) {
+  const box = document.getElementById('vysledek');
+  box.innerHTML = '<div class="card muted">🔎 Hledám průvodku v K2…</div>';
+  const q = new URLSearchParams({kod});
+  if (P.get('ks')) q.set('ks', P.get('ks'));
+  if (P.get('cas')) q.set('cas', P.get('cas'));
+  const j = await api('/api/appka/k2odvod/nahled?' + q);
+  if (!j.ok) { box.innerHTML = `<div class="card"><div class="err">❌ ${h(j.chyba || 'Nepovedlo se.')}</div></div>`; return; }
+  CUR = j; kresli();
+}
+function kresli(vysledek) {
+  const j = CUR;
+  document.getElementById('vysledek').innerHTML = `<div class="card">
+    <h2>2️⃣ Zkontroluj</h2>
+    <div class="muted">${h(j.misto)} · průvodka <b style="font-family:monospace">${h(j.pruvodka)}</b> · ${h(j.operace)}${j.objednavka ? ' · obj. ' + h(j.objednavka) : ''}</div>
+    <div class="big">${h(j.vyrobek)}</div><div class="muted">${h(j.kod_vyrobku)}${j.popis ? ' — ' + h(j.popis) : ''}</div>
+    <div class="stat"><div>na průvodce<b>${num(j.plan)}</b></div><div>už odvedeno<b>${num(j.hotovo)}</b></div><div style="border-color:var(--zl)">zbývá<b>${num(j.zbyva)}</b></div></div>
+    <div class="row">
+      <label class="f">Hotových ks<input id="ks" type="number" min="0" inputmode="numeric" value="${j.ks}"></label>
+      <label class="f">Zmetky ks<input id="zm" type="number" min="0" inputmode="numeric" value="${j.zmetky || 0}"></label>
+      <label class="f">Čas (min)<input id="cas" type="number" min="0" inputmode="numeric" value="${j.cas_min || ''}" placeholder="z časovače"></label>
+      <label class="f">Šarže<input id="sarze" value="${h(P.get('sarze') || '')}" style="width:170px;font-size:16px" placeholder="nepovinné"></label>
+    </div>
+    ${(j.varovani || []).map(v => `<div class="warn">⚠️ ${h(v)}</div>`).join('')}
+    <h2 style="margin-top:12px">📦 Materiál podle kusovníku K2</h2>
+    ${j.material.length ? `<table><tr><th>Kód</th><th>Materiál</th><th style="text-align:right">na 1 ks</th><th style="text-align:right">celkem</th></tr>
+      ${j.material.map(m => `<tr><td style="font-family:monospace">${h(m.kod)}</td><td>${h(m.nazev)}</td><td class="n">${num(m.na_ks)} ${h(m.jednotka)}</td><td class="n">${num(m.mnozstvi)} ${h(m.jednotka)}</td></tr>`).join('')}</table>`
+      : '<div class="muted">Kusovník nemáme.</div>'}
+    <div class="row" style="margin-top:14px">
+      <button class="btn b-zl" id="odvest" style="font-size:19px;padding:14px 22px">🅺 Odvést (zkušebně)</button>
+      <button class="btn b-kr" id="znovu">↺ Jiná průvodka</button>
+      ${P.get('zpet') ? `<a class="btn b-hn" href="${h(P.get('zpet'))}">← Zpět</a>` : ''}</div>
+    <div id="res" style="margin-top:12px">${vysledek || ''}</div></div>`;
+  document.getElementById('znovu').onclick = () => { CUR = null; document.getElementById('vysledek').innerHTML = ''; const s = document.getElementById('scan'); s.value = ''; s.focus(); };
+  document.getElementById('odvest').onclick = odvest;
+  ['ks', 'zm'].forEach(id => document.getElementById(id).onchange = async () => {
+    const q = new URLSearchParams({kod: CUR.barcode, ks: document.getElementById('ks').value, zmetky: document.getElementById('zm').value, cas: document.getElementById('cas').value || 0});
+    const n = await api('/api/appka/k2odvod/nahled?' + q);
+    if (n.ok) { const s = document.getElementById('sarze').value; CUR = n; kresli(); document.getElementById('sarze').value = s; }
+  });
+}
+async function odvest() {
+  const b = document.getElementById('odvest'); b.disabled = true; b.textContent = '⏳ Odvádím…';
+  const j = await api('/api/appka/k2odvod/odvest', {kod: CUR.barcode, ks: document.getElementById('ks').value,
+    zmetky: document.getElementById('zm').value, cas: document.getElementById('cas').value, sarze: document.getElementById('sarze').value});
+  b.disabled = false; b.textContent = '🅺 Odvést (zkušebně)';
+  const res = document.getElementById('res');
+  if (!j.ok) { res.innerHTML = `<div class="err">❌ ${h(j.chyba || 'Nepovedlo se.')}</div>`; return; }
+  const kp = j.k2_pole || {};
+  res.innerHTML = `<div class="ok"><b style="font:800 18px 'Exo 2'">🧪 Takhle by se to odvedlo — do K2 se NIC nezapsalo</b>
+    <div style="margin-top:6px">Kdo: <b>${h(j.kdo)}</b> pod kódem K2 <b>${h(j.k2_kod || '— chybí —')}</b><br>
+    Průvodka <b>${h(j.pruvodka)}</b> (${h(j.misto)}, ${h(j.operace)}): <b>${num(j.ks)} ks dobrých</b>${j.zmetky ? `, ${num(j.zmetky)} ks zmetků` : ''}, čas ${num(j.cas_min)} min${j.sarze ? ', šarže ' + h(j.sarze) : ''}<br>
+    Po odvodu na průvodce zbude: <b>${num(Math.max(0, j.zbyva - j.ks))} ks</b>${j.zbyva - j.ks <= 0 ? ' → průvodka hotová, zmizí z fronty' : ''}</div>
+    ${(j.varovani || []).map(v => `<div class="warn">⚠️ ${h(v)}</div>`).join('')}
+    <pre>Formulář K2 (Odvedení práce):
+  Čárový kód ........ ${kp.OperationBarcode}
+  Množství dobré .... ${kp.OperationQuantity}
+  Množství zmetky ... ${kp.OperationScrapQuantity}
+  Výrobní čas (min) . ${kp.RunTime}
+${j.material.map(m => `  ${m.kod.padEnd(8)} ${String(num(m.mnozstvi)).padStart(9)} ${m.jednotka}  ${m.nazev}`).join('\n')}</pre></div>`;
+}
+document.getElementById('scan').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value.trim(); if (v) nacti(v); e.target.select(); }
+});
+
+let FT;
+async function fronta() {
+  const q = new URLSearchParams({misto: document.getElementById('fmisto').value, q: document.getElementById('fq').value});
+  const j = await api('/api/appka/k2odvod/fronta?' + q);
+  const el = document.getElementById('fronta');
+  if (j.chyba) { el.textContent = j.chyba; return; }
+  el.innerHTML = (j.polozky || []).map(p => `<div class="fr" data-p="${h(p.pruvodka)}"><span class="p">${h(p.pruvodka)}</span>
+    <span style="flex:1">${h(p.produkt)} <span class="muted">${h(p.kod || '')}</span></span>
+    <span class="chip">${h(p.misto)}</span><span class="chip">zbývá ${num(p.zbyva)}</span>${p.kdo ? `<span class="chip">🔒 ${h(p.kdo)}</span>` : ''}</div>`).join('') || 'Nic nenalezeno.';
+  el.querySelectorAll('.fr').forEach(r => r.onclick = () => { document.getElementById('scan').value = r.dataset.p; nacti(r.dataset.p); scrollTo({top: 0, behavior: 'smooth'}); });
+}
+document.getElementById('fmisto').onchange = fronta;
+document.getElementById('fq').oninput = () => { clearTimeout(FT); FT = setTimeout(fronta, 300); };
+
+nactiKod(); fronta();
+if (P.get('kod')) { document.getElementById('scan').value = P.get('kod'); nacti(P.get('kod')); }
+</script>
+<script src="nw-asistent.js" defer></script>
+</body>
+</html>
