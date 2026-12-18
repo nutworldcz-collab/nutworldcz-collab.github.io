@@ -169,6 +169,7 @@ td.td-del { width: 32px; }
     <div id="foto-on">
       <p class="foto-help">Vyfoť doklad (všechny strany), nebo nahraj sken / PDF (iPhone: Soubory → ⋯ → Skenovat dokumenty). <b>DMT připiš rukou k položce</b>, nebo přidej fotku štítku z pytle.
         Pak klikni <b>Přečíst doklad</b> a zkontroluj, co se načetlo.</p>
+      <div id="z-emailu" hidden style="background:#fbf6ef;border:1.5px solid #f7ab31;border-radius:14px;padding:10px 14px;margin:0 0 12px"></div>
       <div class="foto-akce">
         <label class="btn-foto">📷 Vyfotit / přidat fotku<input type="file" id="foto-inp" class="foto-vstup" accept="image/*" capture="environment" multiple></label>
         <label class="btn-foto">📄 Nahrát sken / PDF<input type="file" id="pdf-inp" class="foto-vstup" accept="application/pdf,image/*" multiple></label>
@@ -736,13 +737,54 @@ td.td-del { width: 32px; }
       if (j.pozor) msgs.push(`⚠️ ${j.pozor}× cena jiná než v K2 — jde do schválení cen`);
       st.className = msgs.some(m => m.startsWith('✗')) ? 'status error' : 'status success';
       st.innerHTML = msgs.join(' &nbsp;|&nbsp; ') + ' &nbsp; <a href="/archiv-prijmu.html" style="color:var(--ok);font-weight:700">📂 Archiv →</a>';
-      fotky.length = 0; kresliNahledy();
+      fotky.length = 0; kresliNahledy(); zEmailu();
     } catch (err) {
       st.className = 'status error';
       st.innerHTML = '✗ ' + esc(err.message).replace(/\n/g, '<br>');
       btn.disabled = false;
     }
   }
+
+  // 📥 documents that came by e-mail (scan, nakup@, fakturace@, Jana) and are not in the archive yet — Honza 2026-12-18
+  async function zEmailu() {
+    try {
+      const r = await fetch('/api/prijem/navrhy', { credentials: 'same-origin' });
+      if (!r.ok) return;
+      const L = await r.json(), box = $('z-emailu');
+      box.hidden = !L.length;
+      box.innerHTML = `<div style="font-weight:800;color:#5c381f;margin-bottom:6px">📥 Z e-mailu čeká na potvrzení (${L.length})</div>
+        <div style="font-size:12.5px;color:#83502e;margin-bottom:8px">Doklad přišel e-mailem, dodávka ještě není v příjmu. Až zboží fyzicky dorazí, otevři, zkontroluj a ulož.</div>` +
+        L.map(n => `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:6px 0;border-top:1px solid #ecdcc8">
+          <div style="flex:1;min-width:200px"><b>${esc(n.dodavatel || 'Dodavatel?')}</b> · ${esc(n.cislo || 'bez čísla')} · ${esc(n.datum || '')} · ${n.polozek} pol.
+            <div style="font-size:11.5px;color:#a07850">📧 ${esc(n.od)} — ${esc(n.predmet)} (${esc(n.prislo.replace('T', ' '))})
+            ${n.fotky.map((f, i) => ` · <a href="/api/prijem/foto/${esc(f)}.pdf" target="_blank" style="color:#83502e">doklad ${i + 1}</a>`).join('')}</div></div>
+          <button class="btn-save" data-otevrit="${esc(n.id)}" style="padding:8px 14px">Otevřít</button>
+          <button class="del-btn" data-zahodit="${esc(n.id)}" title="Není to dodávka — schovat" style="font-size:12px">Není dodávka</button></div>`).join('');
+    } catch (e) { /* box stays hidden */ }
+  }
+  async function otevritNavrh(id) {
+    stav('⏳ Načítám návrh z e-mailu…');
+    try {
+      const r = await fetch('/api/prijem/navrh/' + encodeURIComponent(id), { credentials: 'same-origin' });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.chyba || r.status);
+      navrh = j; kresliNavrh();
+      stav(`📥 Návrh z e-mailu: ${j.polozky.length} položek — zkontroluj žlutá a červená pole a ulož, až zboží fyzicky dorazí.`, 'success');
+      $('navrh').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    } catch (err) { stav('✗ ' + esc(err.message), 'error'); }
+  }
+  $('z-emailu').addEventListener('click', async e => {
+    const o = e.target.closest('[data-otevrit]'), z = e.target.closest('[data-zahodit]');
+    if (o) return otevritNavrh(o.dataset.otevrit);
+    if (z && confirm('Schovat tento doklad? (není to dodávka zboží, nebo už je přijatá jinak)')) {
+      await fetch('/api/prijem/navrh_zahodit', { method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: z.dataset.zahodit }) });
+      zEmailu();
+    }
+  });
+  zEmailu();
+  const qNavrh = new URLSearchParams(location.search).get('navrh');
+  if (qNavrh && /^[0-9a-f]{20}$/.test(qNavrh)) otevritNavrh(qNavrh);
 
   async function trelloKarta(h, rows) {
     const nok = rows.filter(r => r.stav === 'NOK' || r.stav === '?');
