@@ -131,7 +131,7 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
 
   // ── ↩️ complaints ──
   const RST = {nova: '🆕 nová', resi_se: '🔧 řeší se', ceka_zbozi: '📦 čeká na zboží', uznana: '✅ uznaná', zamitnuta: '❌ zamítnutá', vyrizena: '🏁 vyřízená'};
-  const ZDROJ = {email: '✉️ e-mail', telefon: '📞 telefon', osobne: '🧑 osobně', balik: '📦 vrácený balík', chat: '💬 chat'};
+  const ZDROJ = {email: '✉️ e-mail', telefon: '📞 telefon', osobne: '🧑 osobně', balik: '📦 vrácený balík', chat: '💬 chat', web: '🌐 formulář na e-shopu'};
   const lhutaTag = r => r.zbyva_dni == null || ['vyrizena', 'zamitnuta', 'uznana'].includes(r.stav) ? ''
     : `<span class="pill" style="background:${r.zbyva_dni <= 5 ? '#fff5f7' : '#f1e6da'};color:${r.zbyva_dni <= 5 ? '#da1668' : '#5c381f'}">⏰ ${r.zbyva_dni} dní</span>`;
   async function drawReklamace(id) {
