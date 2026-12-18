@@ -233,18 +233,52 @@ function expTarget(card){
   if(ps.some(x=>x.p.slozeni.some((_,ci)=>isDone(card.id,x.pi,ci)))) return 'Připravují se komponenty - Balírna';
   return null;
 }
+const EXP_MAIL={'Připravují se komponenty - Balírna':1,'Kompletuje se dárek - Dárkovna':1,'Hotovo - čeká na zabalení':1};
+const EXP_ASKED=new Set();   // card|target already offered in this page session
 async function expSyncColumn(card){
-  if(!card||card.eshop) return;
+  if(!card||card.eshop||!EXP.smi) return;   // before the launch only Honza (admin)
   const tid=card.trelloId||(card.velky?'':card.id); if(!tid) return;
   const raw=allCards.find(c=>c.id===tid); if(!raw) return;
   const cur=(allLists.find(l=>l.id===raw.idList)||{}).name;
   const tgt=expTarget(card); if(!tgt||!(cur in EXP_RANK)||EXP_RANK[tgt]<=EXP_RANK[cur]) return;
-  const dest=allLists.find(l=>l.name===tgt); if(!dest) return;
-  if(!EXP.spusteno){ expToast(`Po spuštění se karta sama posune do „${tgt}“.`); return; }
+  if(EXP_ASKED.has(tid+'|'+tgt)) return;
+  EXP_ASKED.add(tid+'|'+tgt);
+  expMoveDialog(card,tid,raw,cur,tgt);
+}
+function expMoveDialog(card,tid,raw,cur,tgt){
+  document.getElementById('exp-move')?.remove();
+  const firma=String(card.firma||'').replace(/<[^>]+>/g,'');
+  const opts=Object.keys(EXP_RANK).filter(n=>EXP_RANK[n]>EXP_RANK[cur]&&allLists.some(l=>l.name===n));
+  const why={'Připravují se komponenty - Balírna':'Balírna začala dělat sáčky.',
+    'Kompletuje se dárek - Dárkovna':'Všechny sáčky do dárků jsou hotové — dárkovna může kompletovat.',
+    'Hotovo - čeká na zabalení':'Vše je vyrobené — čeká na zabalení a odeslání.',
+    'Firmy 2026':'Vše je odeslané.'}[tgt]||'';
+  const mail=n=>(!card.velky&&EXP_MAIL[n])?' <span class="exp-mv-mail">✉️ zákazník dostane e-mail</span>':'';
+  const d=document.createElement('div'); d.id='exp-move';
+  d.innerHTML=`<div class="exp-mv-box" role="dialog" aria-modal="true">
+    <div class="exp-mv-h">✅ Hotovo — posunout kartu?</div>
+    <div class="exp-mv-f">${vzEsc(firma)}</div>
+    <div class="exp-mv-t">${vzEsc(why)}<br><span class="sub">Teď je ve sloupci „${vzEsc(cur)}“.</span></div>
+    <button class="exp-mv-go" data-l="${vzEsc(tgt)}">➡️ Posunout do „${vzEsc(tgt)}“${mail(tgt)}</button>
+    ${opts.filter(n=>n!==tgt).length?`<div class="exp-mv-o">nebo jinam: ${opts.filter(n=>n!==tgt).map(n=>`<button class="exp-mv-alt" data-l="${vzEsc(n)}">${vzEsc(n)}${mail(n)}</button>`).join('')}</div>`:''}
+    <button class="exp-mv-no">Teď ne — nechat, kde je</button>
+    ${EXP.spusteno?'':'<div class="sub" style="margin-top:8px">Náhled — okno vidí jen Honza. Posun je skutečný.</div>'}
+  </div>`;
+  document.body.appendChild(d);
+  const close=()=>d.remove();
+  d.addEventListener('click',e=>{ if(e.target===d) close(); });
+  d.querySelector('.exp-mv-no').onclick=close;
+  d.querySelectorAll('[data-l]').forEach(b=>b.onclick=async()=>{
+    d.querySelectorAll('button').forEach(x=>x.disabled=true);
+    await expMoveTo(tid,raw,b.dataset.l); close();
+  });
+}
+async function expMoveTo(tid,raw,name){
+  const dest=allLists.find(l=>l.name===name); if(!dest){ expToast('Sloupec „'+name+'“ nenalezen.'); return; }
   try{
     const r=await fetch(`https://api.trello.com/1/cards/${tid}?key=${KEY}&token=${TOKEN}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({idList:dest.id})});
     if(!r.ok) throw new Error('HTTP '+r.status);
-    raw.idList=dest.id; expToast(`📋 Karta posunuta do „${tgt}“.`);
+    raw.idList=dest.id; expToast(`📋 Karta posunuta do „${name}“.`);
     if(typeof saveCache==='function') saveCache(allLists,allCards);
   }catch(e){ expToast('Kartu se nepodařilo posunout: '+e.message); }
 }
@@ -290,6 +324,16 @@ details>summary.velci-h{cursor:pointer}
 .velci-chips{display:flex;flex-wrap:wrap;gap:4px}
 #velci-switch{display:flex;gap:6px;margin:0 0 10px}
 #velci-switch button{font-size:14px;padding:8px 14px}
+#exp-move{position:fixed;inset:0;background:rgba(60,35,15,.45);display:flex;align-items:center;justify-content:center;z-index:9998;padding:16px}
+.exp-mv-box{background:#fbf6ef;border-radius:18px;padding:20px 22px;max-width:440px;width:100%;box-shadow:0 12px 40px rgba(0,0,0,.25);color:#5c381f;font-family:'Source Sans 3',sans-serif;color-scheme:light}
+.exp-mv-h{font-family:'Exo 2',sans-serif;font-weight:800;font-size:19px}
+.exp-mv-f{font-weight:700;margin:4px 0 8px}
+.exp-mv-t{font-size:14px;margin-bottom:14px}.exp-mv-box .sub{color:#9a8470;font-size:12px}
+.exp-mv-go{display:block;width:100%;border:none;border-radius:12px;padding:12px;background:#f7ab31;color:#3a2000;font-weight:800;font-size:15px;cursor:pointer;font-family:inherit;text-align:left}
+.exp-mv-o{margin:10px 0 0;font-size:12px;color:#9a8470}
+.exp-mv-alt{display:block;width:100%;margin-top:5px;border:1.5px solid #e3d3c0;background:#fff;border-radius:10px;padding:7px 10px;color:#5c381f;font-weight:600;font-size:13px;cursor:pointer;font-family:inherit;text-align:left}
+.exp-mv-no{display:block;width:100%;margin-top:12px;border:none;background:none;color:#83502e;text-decoration:underline;font-size:14px;cursor:pointer;font-family:inherit}
+.exp-mv-mail{display:inline-block;font-size:11px;font-weight:600;background:#f1e6da;color:#5c381f;border-radius:8px;padding:1px 6px;margin-left:4px}
 #exp-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#5c381f;color:#fff;padding:10px 16px;border-radius:14px;font-size:14px;opacity:0;transition:opacity .3s;z-index:9999;pointer-events:none}`;
   document.head.appendChild(css);
   try{ VELCI_MODE=localStorage.getItem('nw_vyroba_velci')==='1'; }catch(e){}
