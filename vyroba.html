@@ -855,13 +855,13 @@ function render(){
   if(activeView==='vzorky'){ syncAndRenderVzorky(); return; }
   let cards = activeView==='vyroba' ? vyrobaCards() : visible();
   // orders marked „📦 Zabaleno“ are finished — only the Firmy view still lists them (in its packed section)
-  if(activeView!=='firmy') cards = cards.filter(c=>!isNabaleno(c.id));
+  if(activeView!=='firmy'&&activeView!=='expedice') cards = cards.filter(c=>!isNabaleno(c.id));   // packed orders still have to be shipped
   updateSummary(cards);
   if(activeView==='firmy') renderFirmy(cards);
   else if(activeView==='stejne') renderStejne(cards);
   else if(activeView==='darkovna') renderDarkovnaF(cards);
   else if(activeView==='den') renderDen(cards);
-  else if(activeView==='expedice') renderExpedice(cards);
+  else if(activeView==='expedice') renderExpedice(cards.concat(typeof expHotovoCards==='function'?expHotovoCards().filter(h=>!cards.some(c=>c.id===h.id)):[]));
   else renderVyroba(cards);
   if(['firmy','vyroba'].includes(activeView)){ const m=mixSouhrnEl(cards), mc=document.getElementById('main-content'); if(m) mc.insertBefore(m,mc.firstChild); }
   if(activeView==='firmy'&&typeof velciSouhrnEl==='function'){ const v=velciSouhrnEl(cards), mc=document.getElementById('main-content'); if(v) mc.insertBefore(v,mc.firstChild); }

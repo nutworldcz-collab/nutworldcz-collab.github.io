@@ -52,6 +52,12 @@ function velciCards(){
       ukazka:!!k.ukazka};
   });
 }
+/* cards already in „Hotovo – čeká na zabalení“ (the plan does not load finished columns) — Expedice still needs them */
+function expHotovoCards(){
+  if(typeof allLists==='undefined') return [];
+  const ids=new Set(allLists.filter(l=>/^hotovo\s*-\s*čeká/i.test(l.name)).map(l=>l.id));
+  return allCards.filter(c=>ids.has(c.idList)).map(parseCard);
+}
 function velciPairedTrello(){ return new Set(VELCI_CARDS.map(c=>c.trelloId).filter(Boolean)); }
 
 /* hook from process(): which cards the plan shows in the current mode */
@@ -94,9 +100,8 @@ function expFlowHtml(card,pi){
     h+=arr;
     if(komplet) h+=st('🎁 Zkompletováno','done');
     else if(e.prevzato) h+=st(`✋ Dárkovna převzala · ${vzEsc(expJm(e.prevzato.kdo))} ${expKdy(e.prevzato.cas)}`,'now');
-    else if(e.darkovna) h+=st(`🎀 Předáno dárkovně · ${vzEsc(expJm(e.darkovna.kdo))} ${expKdy(e.darkovna.cas)}`,'now')+
-      ` <button class="exp-btn gh" onclick="expAkce('${card.id}',${pi},'zrusit_predat')">↩</button>`;
-    else h+=`<button class="exp-btn amb" onclick="expAkce('${card.id}',${pi},'predat')">🎀 Předat dárkovně</button>`;
+    else if(hotB) h+=st('🎀 U dárkovny — sáčky hotové','now');
+    else h+=st('🎀 Dárkovna','');
   }
   if(!card.eshop){
     h+=arr+st(od>=prod.ks?`🚚 Odesláno ${od}/${prod.ks}`:od?`🚚 Odesláno ${od}/${prod.ks}`:'🚚 Expedice',od>=prod.ks?'done':od?'now':'');
@@ -104,7 +109,7 @@ function expFlowHtml(card,pi){
   return h+'</div>';
 }
 async function expAkce(cid,pi,akce,extra){
-  const card=parsedCards.find(c=>c.id===cid)||VELCI_CARDS.find(c=>c.id===cid), prod=card&&card.produkty[pi];
+  const card=parsedCards.find(c=>c.id===cid)||VELCI_CARDS.find(c=>c.id===cid)||expHotovoCards().find(c=>c.id===cid), prod=card&&card.produkty[pi];
   try{ await expPost({akce,karta:cid,pi,nazev:prod?prod.nazev:'',firma:card?String(card.firma).replace(/<[^>]+>/g,''):'',...(extra||{})}); }
   catch(e){ alert('Nepovedlo se: '+e.message); return; }
   const y=window.scrollY; render(); window.scrollTo(0,y);
@@ -117,8 +122,7 @@ function expDkHtml(card,pi){
   const e=expE(card.id,pi), komplet=!!progress[pKey(card.id,pi,'dk')];
   if(komplet) return '';
   if(e.prevzato) return `<div class="exp-dk">✋ Převzala <b>${vzEsc(e.prevzato.kdo)}</b> ${expKdy(e.prevzato.cas)} <button class="exp-btn gh" onclick="expAkce('${card.id}',${pi},'zrusit_prevzit')">↩</button></div>`;
-  return `<div class="exp-dk">${e.darkovna?`🎀 Balírna předala (${vzEsc(expJm(e.darkovna.kdo))} ${expKdy(e.darkovna.cas)}) — `:'Zatím nepředáno balírnou — '}`+
-    `<button class="exp-btn amb" onclick="expAkce('${card.id}',${pi},'prevzit')">✋ Převzít do dárkovny</button></div>`;
+  return `<div class="exp-dk" style="font-size:13px">Pracuješ na tom? <button class="exp-btn gh" onclick="expAkce('${card.id}',${pi},'prevzit')">✋ Převzít</button> <span style="color:#a07850">(nepovinné — ostatní uvidí, že to máš)</span></div>`;
 }
 
 /* ── 🚚 Expedice view ── */
@@ -223,7 +227,9 @@ function expTarget(card){
   if(!ps.length) return null;
   if(ps.every(x=>expOdeslano(card.id,x.pi)>=x.p.ks)) return 'Firmy 2026';
   if(ps.every(x=>expReady(card,x.pi))) return 'Hotovo - čeká na zabalení';
-  if(ps.some(x=>expE(card.id,x.pi).darkovna||expE(card.id,x.pi).prevzato)) return 'Kompletuje se dárek - Dárkovna';
+  const gifts=ps.filter(x=>expIsGift(card,x.p));
+  const bagsDone=x=>x.p.slozeni.length&&x.p.slozeni.every((_,ci)=>isDone(card.id,x.pi,ci));
+  if(gifts.length&&gifts.every(x=>bagsDone(x)||expE(card.id,x.pi).prevzato||progress[pKey(card.id,x.pi,'dk')])) return 'Kompletuje se dárek - Dárkovna';
   if(ps.some(x=>x.p.slozeni.some((_,ci)=>isDone(card.id,x.pi,ci)))) return 'Připravují se komponenty - Balírna';
   return null;
 }
