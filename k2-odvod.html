@@ -234,7 +234,14 @@ document.getElementById('fmisto').onchange = fronta;
 document.getElementById('fq').oninput = () => { clearTimeout(FT); FT = setTimeout(fronta, 300); };
 
 nactiKod(); fronta();
-if (P.get('produkt')) { document.getElementById('produkt').value = P.get('produkt'); hledejPruvodky(); } else document.getElementById('produkt').focus();
+if (P.get('produkt')) {          // coming from our production: the product is known, the worker only scans the crate
+  const pr = document.getElementById('produkt'); pr.value = P.get('produkt'); pr.readOnly = true; pr.style.background = '#f1e6da';
+  document.getElementById('najdi').style.display = 'none';
+  pr.closest('.card').querySelector('.muted').textContent = 'Výrobek z výroby — průvodku v K2 jsme našli sami.';
+  pr.closest('.card').querySelector('h2').textContent = '✅ Výrobek';
+  document.querySelector('.card:has(#fronta)').style.display = 'none';
+  hledejPruvodky();
+} else document.getElementById('produkt').focus();
 </script>
 <script src="nw-asistent.js" defer></script>
 </body>
