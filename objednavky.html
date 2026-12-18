@@ -985,6 +985,41 @@ async function vyrizenoStart() {
 }
 function vyrizToggle() { VYRIZ_ON = !VYRIZ_ON; vyrizPrekresli(); }
 
+/* ── 🏷 Label PDF in an in-page viewer (Honza 2026-12-18): no new window — show, print, back to picking ── */
+function pdfOkno(href, nadpis) {
+  const v = document.createElement('div');
+  v.id = 'pdf-okno';
+  v.style.cssText = 'position:fixed;inset:0;background:rgba(40,20,5,.65);z-index:10050;display:flex;flex-direction:column;padding:10px;gap:8px';
+  const btn = "display:inline-block;padding:12px 18px;border-radius:12px;font:800 16px 'Exo 2',sans-serif;border:0;cursor:pointer;";
+  v.innerHTML = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fbf6ef;border-radius:14px;padding:8px 10px">
+      <b style="font-family:'Exo 2',sans-serif;color:#5c381f;font-size:16px;flex:1;min-width:150px">🏷 ${String(nadpis || 'Legislativní štítky').replace(/[<>&]/g, '')}</b>
+      <button id="pdf-tisk" style="${btn}background:#f7ab31;color:#3e2c1c">🖨 Tisk</button>
+      <button id="pdf-zpet" style="${btn}background:#83502e;color:#fff">← Zpět na vychystávání</button></div>
+    <div id="pdf-stav" style="display:none;background:#f3faef;border:2px solid #6fa044;color:#2d5a1b;border-radius:12px;padding:8px 12px;font-weight:700">✓ Odesláno do tisku — až vyjede, dej „← Zpět na vychystávání“.</div>
+    <iframe id="pdf-frame" src="${href}" style="flex:1;width:100%;border:0;border-radius:12px;background:#fff"></iframe>`;
+  document.body.appendChild(v);
+  const zavri = () => { v.remove(); document.removeEventListener('keydown', esc); };
+  const esc = e => { if (e.key === 'Escape') zavri(); };
+  document.addEventListener('keydown', esc);
+  v.querySelector('#pdf-zpet').onclick = zavri;
+  v.querySelector('#pdf-tisk').onclick = () => {
+    const f = v.querySelector('#pdf-frame');
+    try { f.contentWindow.focus(); f.contentWindow.print(); }
+    catch (e) { window.open(href, '_blank'); }   // fallback: browser without in-frame PDF printing
+    v.querySelector('#pdf-stav').style.display = 'block';
+    const z = v.querySelector('#pdf-zpet'); z.style.background = '#6fa044'; z.textContent = '✓ Hotovo — zpět na vychystávání';
+  };
+}
+// every label link (/api/sklad/stitek_*) opens in the in-page viewer instead of a new window
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[href]');
+  if (!a || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const href = a.getAttribute('href');
+  if (!/^\/api\/sklad\/stitek_[a-z_]+\?/.test(href) || /\/(zebra|arch)\b/.test(href)) return;
+  e.preventDefault(); e.stopPropagation();
+  pdfOkno(href, (a.textContent || '').replace(/\s+/g, ' ').trim() ? 'Legislativní štítky — ' + a.textContent.replace(/\s+/g, ' ').trim().replace(/^🏷\s*/, '') : '');
+}, true);
+
 /* ── 🏷 Label with the production lot + DMT right from the order breakdown (Jan 2026-11-29) ── */
 const LOT_BTN = "display:inline-block;padding:11px 16px;border-radius:10px;font:800 15px 'Exo 2',sans-serif;text-decoration:none;";
 function lotOkno(j, nazev) {
