@@ -597,6 +597,7 @@ async function loadZakazka(id) {
     `<button class="btn sm" onclick="zakaznikOdkaz()">🔗 Odkaz pro zákazníka</button>` +
     `<button class="btn sm" onclick="zakaznikVyber()">🎨 Co ukázat zákazníkovi</button></div>` +
     `<div id="zkodkaz" style="font-size:12.5px;color:var(--muted);margin-top:4px"></div><div id="zkvyber"></div>`;
+  h += `<div class="sec">🚚 Zásilka</div><div id="zkzas" style="font-size:13px;color:var(--muted)">Načítám…</div>`;
   h += `<div class="sec">🧾 Faktura a platba</div><div style="font-size:13px;color:var(--muted)">Napojí se z K2 (faktury) a Fia (platby).</div>`;
   if (z.kalkulace) {
     const k = z.kalkulace, mz = k.trzby_znamo ? k.zisk / k.trzby_znamo * 100 : null;
@@ -611,6 +612,31 @@ async function loadZakazka(id) {
       (k.trzby_znamo < k.trzby ? `<div style="font-size:11.5px;color:var(--muted)">Zisk a marže jen ze spočitatelných položek (${czn(k.trzby_znamo, 0)} Kč tržeb).</div>` : '') + `</div>`;
   }
   box.innerHTML = h; CARD._zkHtml = h;
+  zasilkyNacti();
+}
+// 🚚 tracking numbers (Honza 2026-12-18): PPL/GLS/Pošta/Zásilkovna come from Balíkobot by themselves, Geis/TopTrans here.
+// The customer sees them on their order page with a tracking link.
+const DOPRAVCI_ZK = [['ppl','PPL'],['geis','Geis'],['toptrans','TOPTRANS'],['gls','GLS'],['cp','Česká pošta'],['zasilkovna','Zásilkovna'],['jiny','Jiný']];
+async function zasilkyNacti(list) {
+  const box = $('zkzas'); if (!box) return;
+  try { if (!list) list = (await api('/zakaznik-nahled/' + CARD.id + '/data')).zasilky || []; }
+  catch (e) { box.textContent = e.message; return; }
+  box.innerHTML = (list.length ? list.map(z => `<div class="row" style="gap:8px;align-items:center;margin-bottom:4px"><b style="color:var(--fg)">${esc(z.dopravce)}</b>` +
+      `<code>${esc(z.cislo)}</code>${z.url ? `<a href="${esc(z.url)}" target="_blank" rel="noopener">sledovat</a>` : ''}<span>${esc(z.kdy)}</span>` +
+      `<button class="btn sm" title="Smazat číslo zásilky" onclick="zasilkaSmaz(this,'${esc(z.cislo)}')">✕</button></div>`).join('')
+      : 'Zatím žádná. PPL, GLS, Pošta a Zásilkovna se doplní samy z Balíkobotu (podle e-mailu zákazníka); Geis a TopTrans zapiš sem.') +
+    `<div class="row" style="gap:6px;margin-top:6px;flex-wrap:wrap"><select id="zkzd" class="inp">${DOPRAVCI_ZK.map(([k, n]) => `<option value="${k}">${n}</option>`).join('')}</select>` +
+    `<input id="zkzc" class="inp" placeholder="číslo zásilky" maxlength="40" style="min-width:160px"><button class="btn sm" onclick="zasilkaPridej()">➕ Přidat</button></div>` +
+    `<div style="font-size:11.5px;margin-top:3px">Zákazník uvidí číslo s odkazem na sledování na své stránce zakázky.</div>`;
+}
+async function zasilkaPridej() {
+  const cislo = $('zkzc').value.trim(); if (!cislo) { $('zkzc').focus(); return; }
+  try { const j = await post('/card/' + CARD.id + '/zasilka', {dopravce: $('zkzd').value, cislo}); toast('Číslo zásilky uloženo'); zasilkyNacti(j.zasilky); }
+  catch (e) { toast(e.message); }
+}
+async function zasilkaSmaz(btn, cislo) {
+  if (!btn.dataset.ok) { btn.dataset.ok = 1; btn.textContent = 'Opravdu smazat?'; btn.style.color = '#b91c1c'; setTimeout(() => { delete btn.dataset.ok; btn.textContent = '✕'; btn.style.color = ''; }, 4000); return; }
+  try { const j = await post('/card/' + CARD.id + '/zasilka', {smazat: cislo}); zasilkyNacti(j.zasilky); } catch (e) { toast(e.message); }
 }
 // which attachments (visuals, mock-ups) the customer sees as „Náhled vzhledu“; labels („Štítek…“) always
 async function zakaznikVyber() {
