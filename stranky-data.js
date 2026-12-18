@@ -609,6 +609,16 @@ window.NW_STRANKY = [
   "barva": "brown"
  },
  {
+  "soubor": "hodnoceni.html",
+  "skupina": "marketing",
+  "ikona": "⭐",
+  "nazev": "Hodnocení firemních zakázek",
+  "popis": "Hvězdičky a komentáře firemních zákazníků ze stránky zakázky — průměr, filtr, odkaz na kartu",
+  "stitek": "nové",
+  "barva": "brown",
+  "hlavni": 1
+ },
+ {
   "soubor": "bannery.html",
   "skupina": "marketing",
   "ikona": "🐿️",
