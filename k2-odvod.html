@@ -54,7 +54,7 @@
 </style>
 </head>
 <body>
-<header><h1>🅺 Odvod do K2</h1><div class="sub">Pípni čárový kód z papírové průvodky → zkontroluj → odveď. Odvede se pod tvým kódem z K2.</div></header>
+<header><h1>🅺 Odvod do K2</h1><div class="sub">Co jsi dělal → pípni bednu (DJ / ZJ) → zkontroluj → odveď. Odvede se pod tvým kódem z K2.</div></header>
 <div class="wrap">
   <div class="test">🧪 ZKUŠEBNÍ REŽIM — do K2 se nic nezapíše, uvidíš jen „takhle by se to odvedlo“.</div>
 
@@ -67,15 +67,24 @@
   </div>
 
   <div class="card">
-    <h2>1️⃣ Pípni průvodku</h2>
-    <input id="scan" class="scan" autocomplete="off" autofocus placeholder="▮▮▮ čárový kód průvodky">
-    <div class="muted" style="margin-top:6px">Čtečka sama odešle Enterem. Jde napsat i číslo průvodky, např. VP/2026/17083.</div>
+    <h2>1️⃣ Co jsi dělal</h2>
+    <div class="row"><input id="produkt" class="q" style="font:800 20px 'Exo 2',sans-serif" placeholder="kód výrobku, např. 275/100" autocomplete="off">
+      <button class="btn b-kr" id="najdi">🔎 Najít průvodku</button></div>
+    <div class="muted" style="margin-top:4px">Z výroby se kód vyplní sám (Hotovo → Odvést). Průvodku v K2 najdeme podle výrobku — nejdřív zakázka, pak nejstarší (jako K2).</div>
+    <div id="pruv" style="margin-top:8px"></div>
+  </div>
+
+  <div class="card">
+    <h2>2️⃣ Pípni bednu</h2>
+    <input id="scan" class="scan" autocomplete="off" placeholder="▮▮▮ DJ-… / ZJ-…">
+    <div class="muted" style="margin-top:6px">Bedna, do které jsi výrobky dal — jako na terminálu K2. Čtečka odešle Enterem.</div>
+    <div id="bednainfo" style="margin-top:6px"></div>
   </div>
 
   <div id="vysledek"></div>
 
   <div class="card">
-    <h2>🧪 Zkusit bez papíru — průvodky z fronty K2</h2>
+    <h2>🧪 Na zkoušku — vyber výrobek z fronty K2</h2>
     <div class="row"><select id="fmisto"><option value="">Balírna i Dárkovna</option><option>Balírna</option><option>Dárkovna</option></select>
       <input id="fq" class="q" placeholder="hledat výrobek, kód, průvodku…"></div>
     <div id="fronta" class="muted" style="margin-top:8px">načítám…</div>
@@ -93,7 +102,7 @@ async function api(path, body) {
   if (!r.ok && !j.chyba) j.chyba = 'Chyba ' + r.status;
   return j;
 }
-let MUJKOD = '', CUR = null;
+let MUJKOD = '', CUR = null, PRUV = '', BEDNA = '', PLIST = [];
 
 async function nactiKod() {
   const j = await api('/api/appka/k2odvod/kod');
@@ -108,10 +117,32 @@ document.getElementById('ulozkod').onclick = async () => {
   nactiKod(); document.getElementById('scan').focus();
 };
 
-async function nacti(kod) {
+async function hledejPruvodky(selPruv) {
+  const kod = document.getElementById('produkt').value.trim();
+  const el = document.getElementById('pruv');
+  if (!kod) { el.innerHTML = ''; return; }
+  el.innerHTML = '<span class="muted">🔎 Hledám ve frontě K2…</span>';
+  const j = await api('/api/appka/k2odvod/pruvodky?' + new URLSearchParams({produkt: kod, misto: P.get('misto') || ''}));
+  if (j.chyba) { el.innerHTML = `<div class="err">❌ ${h(j.chyba)}</div>`; return; }
+  PLIST = j.pruvodky || [];
+  if (!PLIST.length) { PRUV = ''; el.innerHTML = `<div class="err">❌ Na výrobek ${h(j.kod)} není v K2 žádná otevřená průvodka — řekni Janě (průvodku musí založit), nebo odveď na terminálu.</div>`; return; }
+  PRUV = selPruv && PLIST.some(p => p.pruvodka === selPruv) ? selPruv : PLIST[0].pruvodka;
+  kresliPruv();
+  if (BEDNA) nacti(); else document.getElementById('scan').focus();
+}
+function kresliPruv() {
+  document.getElementById('pruv').innerHTML = `<div class="muted" style="margin-bottom:4px">${PLIST.length === 1 ? 'Průvodka v K2:' : `${PLIST.length} otevřené průvodky — vybraná je první, jde přepnout:`}</div>` +
+    PLIST.map(p => `<div class="fr" data-p="${h(p.pruvodka)}" style="${p.pruvodka === PRUV ? 'background:#fff;border:2px solid var(--zl);border-radius:10px;padding:7px 8px' : 'padding:7px 8px'}">
+      <span style="font-size:20px">${p.pruvodka === PRUV ? '🔘' : '⚪'}</span><span class="p">${h(p.pruvodka)}</span>
+      <span style="flex:1">${h(p.produkt)}</span>${p.priorita === 'Zakázka' ? '<span class="chip" style="background:#fff3d6">Zakázka</span>' : ''}
+      <span class="chip">${h(p.misto)}</span><span class="chip">zbývá ${num(p.zbyva)}</span>${p.vytvoreno ? `<span class="chip">${h(p.vytvoreno.split('-').reverse().map(x => +x).join('. '))}</span>` : ''}${p.kdo ? `<span class="chip">🔒 ${h(p.kdo)}</span>` : ''}</div>`).join('');
+  document.querySelectorAll('#pruv .fr').forEach(r => r.onclick = () => { PRUV = r.dataset.p; kresliPruv(); if (BEDNA) nacti(); else document.getElementById('scan').focus(); });
+}
+async function nacti() {
   const box = document.getElementById('vysledek');
-  box.innerHTML = '<div class="card muted">🔎 Hledám průvodku v K2…</div>';
-  const q = new URLSearchParams({kod});
+  if (!PRUV) { box.innerHTML = '<div class="card"><div class="warn">⚠️ Nejdřív vyplň, co jsi dělal (krok 1).</div></div>'; return; }
+  box.innerHTML = '<div class="card muted">🔎 Načítám průvodku z K2…</div>';
+  const q = new URLSearchParams({kod: PRUV, bedna: BEDNA});
   if (P.get('ks')) q.set('ks', P.get('ks'));
   if (P.get('cas')) q.set('cas', P.get('cas'));
   const j = await api('/api/appka/k2odvod/nahled?' + q);
@@ -121,9 +152,10 @@ async function nacti(kod) {
 function kresli(vysledek) {
   const j = CUR;
   document.getElementById('vysledek').innerHTML = `<div class="card">
-    <h2>2️⃣ Zkontroluj</h2>
+    <h2>3️⃣ Zkontroluj a odveď</h2>
     <div class="muted">${h(j.misto)} · průvodka <b style="font-family:monospace">${h(j.pruvodka)}</b> · ${h(j.operace)}${j.objednavka ? ' · obj. ' + h(j.objednavka) : ''}</div>
     <div class="big">${h(j.vyrobek)}</div><div class="muted">${h(j.kod_vyrobku)}${j.popis ? ' — ' + h(j.popis) : ''}</div>
+    ${j.bedna ? `<div class="muted" style="margin-top:4px">📦 Bedna <b style="font-family:monospace;font-size:16px;color:var(--tm)">${h(j.bedna.bedna)}</b>${j.bedna.misto ? ' · ' + h(j.bedna.misto) : ''}${j.bedna.ks ? ` · už v ní ${num(j.bedna.ks)} ks` : ''}</div>` : ''}
     <div class="stat"><div>na průvodce<b>${num(j.plan)}</b></div><div>už odvedeno<b>${num(j.hotovo)}</b></div><div style="border-color:var(--zl)">zbývá<b>${num(j.zbyva)}</b></div></div>
     <div class="row">
       <label class="f">Hotových ks<input id="ks" type="number" min="0" inputmode="numeric" value="${j.ks}"></label>
@@ -138,20 +170,20 @@ function kresli(vysledek) {
       : '<div class="muted">Kusovník nemáme.</div>'}
     <div class="row" style="margin-top:14px">
       <button class="btn b-zl" id="odvest" style="font-size:19px;padding:14px 22px">🅺 Odvést (zkušebně)</button>
-      <button class="btn b-kr" id="znovu">↺ Jiná průvodka</button>
+      <button class="btn b-kr" id="znovu">↺ Další výrobek</button>
       ${P.get('zpet') ? `<a class="btn b-hn" href="${h(P.get('zpet'))}">← Zpět</a>` : ''}</div>
     <div id="res" style="margin-top:12px">${vysledek || ''}</div></div>`;
-  document.getElementById('znovu').onclick = () => { CUR = null; document.getElementById('vysledek').innerHTML = ''; const s = document.getElementById('scan'); s.value = ''; s.focus(); };
+  document.getElementById('znovu').onclick = () => { CUR = null; BEDNA = ''; PRUV = ''; PLIST = []; ['vysledek', 'pruv', 'bednainfo'].forEach(i => document.getElementById(i).innerHTML = ''); document.getElementById('scan').value = ''; const p = document.getElementById('produkt'); p.value = ''; p.focus(); };
   document.getElementById('odvest').onclick = odvest;
   ['ks', 'zm'].forEach(id => document.getElementById(id).onchange = async () => {
-    const q = new URLSearchParams({kod: CUR.barcode, ks: document.getElementById('ks').value, zmetky: document.getElementById('zm').value, cas: document.getElementById('cas').value || 0});
+    const q = new URLSearchParams({kod: CUR.barcode, bedna: BEDNA, ks: document.getElementById('ks').value, zmetky: document.getElementById('zm').value, cas: document.getElementById('cas').value || 0});
     const n = await api('/api/appka/k2odvod/nahled?' + q);
     if (n.ok) { const s = document.getElementById('sarze').value; CUR = n; kresli(); document.getElementById('sarze').value = s; }
   });
 }
 async function odvest() {
   const b = document.getElementById('odvest'); b.disabled = true; b.textContent = '⏳ Odvádím…';
-  const j = await api('/api/appka/k2odvod/odvest', {kod: CUR.barcode, ks: document.getElementById('ks').value,
+  const j = await api('/api/appka/k2odvod/odvest', {kod: CUR.barcode, bedna: BEDNA, produkt: document.getElementById('produkt').value, ks: document.getElementById('ks').value,
     zmetky: document.getElementById('zm').value, cas: document.getElementById('cas').value, sarze: document.getElementById('sarze').value});
   b.disabled = false; b.textContent = '🅺 Odvést (zkušebně)';
   const res = document.getElementById('res');
@@ -167,11 +199,25 @@ async function odvest() {
   Množství dobré .... ${kp.OperationQuantity}
   Množství zmetky ... ${kp.OperationScrapQuantity}
   Výrobní čas (min) . ${kp.RunTime}
+  Bedna (MJ) ........ ${kp.HandlingUnit || '— nepípnutá —'}
 ${j.material.map(m => `  ${m.kod.padEnd(8)} ${String(num(m.mnozstvi)).padStart(9)} ${m.jednotka}  ${m.nazev}`).join('\n')}</pre></div>`;
 }
-document.getElementById('scan').addEventListener('keydown', e => {
-  if (e.key === 'Enter') { e.preventDefault(); const v = e.target.value.trim(); if (v) nacti(v); e.target.select(); }
+document.getElementById('scan').addEventListener('keydown', async e => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault(); const v = e.target.value.trim(); e.target.select();
+  if (!v) return;
+  if (/^VP/i.test(v)) { PRUV = v; PLIST = []; document.getElementById('pruv').innerHTML = `<div class="muted">Průvodka pípnutá přímo: <b>${h(v)}</b></div>`; return nacti(); }
+  const j = await api('/api/appka/k2odvod/bedna?' + new URLSearchParams({kod: v}));
+  const el = document.getElementById('bednainfo');
+  const b = j.bedna;
+  if (!b) { BEDNA = ''; el.innerHTML = `<div class="err">❌ „${h(v)}“ není kód bedny — čekám DJ-… nebo ZJ-…</div>`; return; }
+  BEDNA = b.bedna;
+  el.innerHTML = b.neznama ? `<div class="warn">⚠️ Bednu ${h(b.bedna)} K2 nezná.</div>`
+    : `<div class="ok" style="padding:7px 11px">✅ Bedna <b>${h(b.bedna)}</b> · ${h(b.misto || b.sklad || '')} · ${h(b.stav)}${b.ks ? ` · už v ní ${num(b.ks)} ks` : ' · prázdná'}</div>`;
+  nacti();
 });
+document.getElementById('najdi').onclick = () => hledejPruvodky();
+document.getElementById('produkt').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); hledejPruvodky(); } });
 
 let FT;
 async function fronta() {
@@ -179,16 +225,16 @@ async function fronta() {
   const j = await api('/api/appka/k2odvod/fronta?' + q);
   const el = document.getElementById('fronta');
   if (j.chyba) { el.textContent = j.chyba; return; }
-  el.innerHTML = (j.polozky || []).map(p => `<div class="fr" data-p="${h(p.pruvodka)}"><span class="p">${h(p.pruvodka)}</span>
+  el.innerHTML = (j.polozky || []).map(p => `<div class="fr" data-p="${h(p.pruvodka)}" data-k="${h(p.kod || '')}"><span class="p">${h(p.pruvodka)}</span>
     <span style="flex:1">${h(p.produkt)} <span class="muted">${h(p.kod || '')}</span></span>
     <span class="chip">${h(p.misto)}</span><span class="chip">zbývá ${num(p.zbyva)}</span>${p.kdo ? `<span class="chip">🔒 ${h(p.kdo)}</span>` : ''}</div>`).join('') || 'Nic nenalezeno.';
-  el.querySelectorAll('.fr').forEach(r => r.onclick = () => { document.getElementById('scan').value = r.dataset.p; nacti(r.dataset.p); scrollTo({top: 0, behavior: 'smooth'}); });
+  el.querySelectorAll('.fr').forEach(r => r.onclick = () => { document.getElementById('produkt').value = r.dataset.k; hledejPruvodky(r.dataset.p); scrollTo({top: 0, behavior: 'smooth'}); });
 }
 document.getElementById('fmisto').onchange = fronta;
 document.getElementById('fq').oninput = () => { clearTimeout(FT); FT = setTimeout(fronta, 300); };
 
 nactiKod(); fronta();
-if (P.get('kod')) { document.getElementById('scan').value = P.get('kod'); nacti(P.get('kod')); }
+if (P.get('produkt')) { document.getElementById('produkt').value = P.get('produkt'); hledejPruvodky(); } else document.getElementById('produkt').focus();
 </script>
 <script src="nw-asistent.js" defer></script>
 </body>
