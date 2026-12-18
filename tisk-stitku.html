@@ -35,6 +35,11 @@ body{font-family:'Source Sans 3',Arial,sans-serif;background:var(--bg);color:var
 .it.sel{border-color:var(--acc);box-shadow:0 0 0 2px rgba(247,171,49,.35)}
 .it.off{opacity:.6}
 .badge{font-size:11px;font-weight:700;border-radius:6px;padding:2px 7px;white-space:nowrap}
+.cs-ok{background:#e7f0dc;color:#2d5a1b}.cs-male{background:#fdf0d8;color:#7a5200}.cs-ne{background:#f6e3d6;color:#8a3a12}.cs-x{background:#eee8e0;color:#5c381f}
+.czsk{margin:10px 0 0;padding:10px 12px;border-radius:12px;font-size:14px;line-height:1.35;border:1.5px solid}
+.czsk.cs-ok{border-color:#6fa044}.czsk.cs-male{border-color:#f7ab31}.czsk.cs-ne{border-color:#c0703a}.czsk.cs-x{border-color:#c8976a}
+.czsk b{font-family:'Exo 2',sans-serif;font-size:15px}.czsk small{display:block;font-size:12px;opacity:.85;margin-top:2px}
+.tg .cm{font-size:11px;margin-left:4px}
 .b-produkt{background:#e7f0dc;color:#2d5a1b}.b-darek{background:#fdf0d8;color:#7a5200}.b-archiv{background:#efe4f5;color:#5a2d6b}.b-eshop{background:#eee8e0;color:#5c381f}
 .it .kod{font-family:'Exo 2',sans-serif;font-weight:700;color:var(--br);min-width:70px}
 .it .nm{flex:1;line-height:1.25}
@@ -134,6 +139,32 @@ async function load() {
   } catch (e) { $('meta').textContent = '⚠️ ' + e.message; }
 }
 
+const CSB = g => [50, 100, 200, 500].find(b => g <= b) || 1000;          // gram -> size the CZ/SK fit was measured for
+function czsk(x, g) {                     // [stav, pt] — stav ok | male | ne | data | ''
+  if (!x || x.typ !== 'produkt' || !x.czsk || !(parseInt(g) > 0)) return ['', null];
+  return x.czsk[CSB(parseInt(g))] || ['', null];
+}
+const CSI = {ok: '✅', male: '🟡', ne: '🇨🇿', data: '—', '': ''};
+function czskSouhrn(x) {                  // list badge over the product's gram sizes
+  const st = (x.gramy || []).map(g => czsk(x, g)[0]).filter(Boolean);
+  if (!x.sk) return ['cs-x', 'jen CZ · bez SK dat'];
+  if (!st.length) return null;
+  if (st.every(a => a === 'ok')) return ['cs-ok', '✅ CZ/SK'];
+  if (st.every(a => a === 'ok' || a === 'male')) return ['cs-male', '🟡 CZ/SK menší písmo'];
+  if (st.every(a => a === 'ne')) return ['cs-ne', '🇨🇿 jen CZ'];
+  return ['cs-ne', '◐ CZ/SK jen část gramáží'];
+}
+function czskBox(x) {
+  const [st, pt] = czsk(x, V.gram), g = parseInt(V.gram), sz = CSB(g) <= 100 ? '69×75' : '105×148', f = pt ? ` (písmo ${String(pt).replace('.', ',')} pt)` : '';
+  if (!st) return g > 0 ? `<div class="czsk cs-x"><b>CZ/SK štítek: neověřeno</b><small>Pro tuhle gramáž jsem to nezkoušel — podívej se do náhledu.</small></div>` : '';
+  return {
+    ok: `<div class="czsk cs-ok"><b>✅ Má CZ/SK štítek</b> — vejde se v zákonném písmu${f}<small>Jeden štítek ${sz} pro Česko i Slovensko.</small></div>`,
+    male: `<div class="czsk cs-male"><b>🟡 Má CZ/SK štítek — menším písmem</b>${f}<small>Vejde se ${sz}, ale písmo je pod zákonným minimem 6,6 pt. Pro jistotu jde tisknout CZ a SK zvlášť.</small></div>`,
+    ne: `<div class="czsk cs-ne"><b>🇨🇿 Jen CZ štítek</b> — CZ/SK se nevejde<small>Moc dlouhé složení na ${sz}. Tahle gramáž se na SK e-shopu neprodává — tiskni CZ.</small></div>`,
+    data: `<div class="czsk cs-x"><b>Jen CZ štítek</b> — chybí slovenská štítková data<small>Pošli specifikaci na legislativu (legislativa@nutworld.cz).</small></div>`,
+  }[st] || '';
+}
+
 function render() {
   const q = norm($('q').value.trim());
   const w = q.split(/\s+/).filter(Boolean);
@@ -150,7 +181,7 @@ function render() {
       : `${fmtS(x.size)} mm · ${x.ts} · ${Object.keys(x.soubory).map(l => l === 'bilingual' ? 'CZ+SK' : l.toUpperCase()).join(' · ')}`;
     const off = x.typ !== 'archiv' && !x.aktivni ? ' off' : '';
     return `<div class="it${off}${cur && cur.typ === x.typ && cur.kod === x.kod && cur.id === x.id ? ' sel' : ''}" data-i="${i}">
-      <span class="badge ${B[0]}">${B[1]}</span><span class="kod">${esc(x.typ === 'archiv' ? '' : x.kod)}</span>
+      <span class="badge ${B[0]}">${B[1]}</span>${(CS => CS ? `<span class="badge ${CS[0]}" title="Dvojjazyčný štítek CZ/SK">${CS[1]}</span>` : '')(x.typ === 'produkt' ? czskSouhrn(x) : null)}<span class="kod">${esc(x.typ === 'archiv' ? '' : x.kod)}</span>
       <span class="nm">${esc(x.nazev)}<small>${esc(sub)}${off ? ' · není na e-shopu' : ''}</small></span></div>`;
   }).join('') : `<div class="empty">Nic jsem nenašel. Chybí štítek? <a href="/stitky-objednat.html">Objednej nový</a>.</div>`;
   [...$('list').children].forEach(el => el.dataset.i && (el.onclick = () => vyber(res[+el.dataset.i])));
@@ -181,7 +212,7 @@ function kresli() {
   const x = cur, T = tiskarny(), t = T.find(a => a.id === V.tiskarna) || {};
   const JL = {cz: '🇨🇿 CZ', sk: '🇸🇰 SK', bilingual: '🇨🇿🇸🇰 CZ+SK na jednom', czsk: '🇨🇿🇸🇰 CZ/SK'};
   const jaz = (x.typ === 'archiv' ? Object.keys(x.soubory) : x.typ === 'darek' ? ['cz', 'sk'] : ['cz', 'sk', 'czsk']).map(l => {
-    const ok = x.typ === 'archiv' ? !!x.soubory[l] : (l === 'cz' || x.typ !== 'produkt' || x.sk);
+    const ok = x.typ === 'archiv' ? !!x.soubory[l] : (l === 'cz' || x.typ !== 'produkt' || (x.sk && !(l === 'czsk' && czsk(x, V.gram)[0] === 'ne')));
     return `<button class="tg${V.jazyky.includes(l) ? ' on' : ''}" ${ok ? '' : 'disabled'} onclick="jazyk('${l}')">${JL[l] || esc(l)}</button>`;
   }).join('');
   $('panel').innerHTML = `
@@ -194,8 +225,8 @@ function kresli() {
       <p class="hint">Prodává se v originálním balení výrobce? Pak má štítek od něj a nic tisknout netřeba. Balíme ho sami? Pošli specifikaci na legislativu (legislativa@nutworld.cz) — doplní data a štítek tu pak bude.</p>
       ${(x.varianty || []).length ? `<p class="hint">Kódy na e-shopu: ${x.varianty.map(esc).join(' · ')}</p>` : ''}</div>` : ''}
     ${x.typ === 'eshop' ? '' : `
-    ${x.typ === 'produkt' ? `<div class="lbl">Gramáž</div><div class="row">${x.gramy.map(g => `<button class="tg${+V.gram === g && String(V.gram) === String(g) ? ' on' : ''}" onclick="nastav('gram',${g})">${fmtG(g)}</button>`).join('')}${(x.varianty || []).map(v => String(v).split('/')[1] || '').filter(v => /^\d+[A-Z]+$/i.test(v) && !/^\d+G$/i.test(v)).map(v => `<button class="tg${String(V.gram) === v ? ' on' : ''}" title="varianta ${esc(x.kod)}/${esc(v)} — QR přesně tento kód" onclick="nastav('gram','${esc(v)}')">${esc(v.replace(/^(\d+)/, '$1 g '))}</button>`).join('')}
-       <input type="number" min="1" max="30000" placeholder="jiná (g)" value="${x.gramy.includes(+V.gram) || /[A-Z]/i.test(String(V.gram)) ? '' : esc(V.gram)}" onchange="nastav('gram',this.value)"></div>` : ''}
+    ${x.typ === 'produkt' ? `<div class="lbl">Gramáž</div><div class="row">${x.gramy.map(g => `<button class="tg${+V.gram === g && String(V.gram) === String(g) ? ' on' : ''}" onclick="nastav('gram',${g})" title="CZ/SK: ${({ok: 'vejde se', male: 'menším písmem', ne: 'nevejde se — jen CZ', data: 'chybí SK data'})[czsk(x, g)[0]] || 'neověřeno'}">${fmtG(g)}<span class="cm">${CSI[czsk(x, g)[0]] || ''}</span></button>`).join('')}${(x.varianty || []).map(v => String(v).split('/')[1] || '').filter(v => /^\d+[A-Z]+$/i.test(v) && !/^\d+G$/i.test(v)).map(v => `<button class="tg${String(V.gram) === v ? ' on' : ''}" title="varianta ${esc(x.kod)}/${esc(v)} — QR přesně tento kód" onclick="nastav('gram','${esc(v)}')">${esc(v.replace(/^(\d+)/, '$1 g '))}</button>`).join('')}
+       <input type="number" min="1" max="30000" placeholder="jiná (g)" value="${x.gramy.includes(+V.gram) || /[A-Z]/i.test(String(V.gram)) ? '' : esc(V.gram)}" onchange="nastav('gram',this.value)"></div>${czskBox(x)}` : ''}
     ${x.druhy ? `<div class="lbl">Druh v sáčku</div><select onchange="V.druh=this.value;nactiSarze();kresli()" style="width:100%">${x.druhy.map(d => `<option value="${esc(d.kod)}"${d.kod === V.druh ? ' selected' : ''}>${esc(d.kod)} · ${esc(d.nazev)}</option>`).join('')}</select>` : ''}
     <div class="lbl">Jazyk</div><div class="row">${jaz}</div>
     <div class="lbl">Tiskárna</div><div class="pr">${T.map(a => `<button class="tg${a.id === V.tiskarna ? ' on' : ''}" ${a.ok ? '' : 'disabled title="Jiná velikost štítku"'} onclick="nastav('tiskarna','${a.id}')">
@@ -291,7 +322,7 @@ function jazyk(l) {
 }
 function nastav(k, v) {
   V[k] = v;
-  if (k === 'gram') nactiSarze();
+  if (k === 'gram') { nactiSarze(); if (czsk(cur, v)[0] === 'ne' && V.jazyky.includes('czsk')) V.jazyky = V.jazyky.filter(a => a !== 'czsk').length ? V.jazyky.filter(a => a !== 'czsk') : ['cz']; }
   if (k === 'tiskarna') { localStorage.setItem('nw_tisk_tiskarna', v); if (D.tiskarny.find(t => t.id === v)?.typ === 'pdf') V.jazyky = V.jazyky.slice(0, 1); }
   kresli();
 }
