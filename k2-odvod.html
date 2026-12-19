@@ -125,6 +125,7 @@ async function hledejPruvodky(selPruv) {
   const j = await api('/api/appka/k2odvod/pruvodky?' + new URLSearchParams({produkt: kod, misto: P.get('misto') || ''}));
   if (j.chyba) { el.innerHTML = `<div class="err">❌ ${h(j.chyba)}</div>`; return; }
   PLIST = j.pruvodky || [];
+  if (!PLIST.length && j.pozn) { PRUV = ''; el.innerHTML = `<div class="warn">ℹ️ ${h(j.pozn)}</div>`; return; }
   if (!PLIST.length) { PRUV = ''; el.innerHTML = `<div class="err">❌ Na výrobek ${h(j.kod)} není v K2 žádná otevřená průvodka — řekni Janě (průvodku musí založit), nebo odveď na terminálu.</div>`; return; }
   PRUV = selPruv && PLIST.some(p => p.pruvodka === selPruv) ? selPruv : PLIST[0].pruvodka;
   kresliPruv();
