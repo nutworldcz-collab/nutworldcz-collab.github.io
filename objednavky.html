@@ -985,6 +985,39 @@ async function vyrizenoStart() {
 }
 function vyrizToggle() { VYRIZ_ON = !VYRIZ_ON; vyrizPrekresli(); }
 
+/* ── 🙋 Beru si -> 🏷 labels BEFORE filling (Honza 2026-12-19: „štítky se lepí před plněním“). The production is written
+   now (lot + DMT, raw materials written off) and marked „předem“ for this task; ✅ Hotovo then reuses the same doklad. ── */
+document.addEventListener('nw-ukol-beru', e => {
+  const {ref, ks, ukon} = e.detail || {};
+  if (!ref || !SKLAD_ON || /Míchání/.test(ukon || '')) return;
+  const row = [...document.querySelectorAll('.product-row[data-vref]')].find(r => vuRef(r.dataset.shop || 'cz', r.dataset.vref) === ref);
+  if (!row) return;
+  const code = row.dataset.code, key = row.dataset.vref || code;
+  const nm = ((row.querySelector('.prod-name') || row).firstChild || {}).textContent.trim();
+  if (row.querySelector('.gift-badge')) return sacekOkno(key);      // bag for a gift: bag label (composition + „1/8 z kód“)
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;background:rgba(40,20,5,.5);z-index:9998;display:flex;align-items:center;justify-content:center;padding:12px';
+  box.innerHTML = `<div style="background:#fbf6ef;color:#2a1a0e;color-scheme:light;border-radius:18px;padding:18px 20px;max-width:460px;width:94%;font-family:'Source Sans 3',Arial">
+    <div style="font:800 20px 'Exo 2',sans-serif;color:#5c381f">🏷 Nejdřív štítky</div>
+    <div style="margin:4px 0 10px;color:#83502e">${nm.replace(/[<>&]/g, '')} · <b>${ks} ks</b></div>
+    <div style="font-size:14px;margin-bottom:12px">Štítky se lepí <b>před plněním</b>. Zapíšu výrobu (šarže + datum trvanlivosti) a hned je vytiskneš. Při ✅ Hotovo se použije <b>stejná šarže</b> — nic se nezapíše dvakrát.</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="bs-ok" style="${LOT_BTN}background:#f7ab31;color:#3e2c1c;border:0;cursor:pointer;flex:1">🏷 Tisknout štítky (${ks} ks)</button>
+      <button id="bs-x" style="${LOT_BTN}background:#f1e6da;color:#5c381f;border:0;cursor:pointer">Teď ne</button></div>
+    <div id="bs-err" style="color:#b91c1c;font-weight:700;margin-top:8px"></div></div>`;
+  document.body.appendChild(box);
+  box.onclick = async ev => {
+    if (ev.target === box || ev.target.id === 'bs-x') return box.remove();
+    if (ev.target.id !== 'bs-ok') return;
+    ev.target.disabled = true; ev.target.textContent = '⏳ Zapisuji šarži…';
+    try {
+      const r = await skPost('/api/sklad/vyroba', {kod: key, ks: +ks, ulozit: true, predem: ref});
+      box.remove(); SKLAD_HOT = null;
+      lotOkno({doklad: r.doklad.cislo, sarze: r.sarze_vyrobku, dmt: r.dmt, ks, upozorneni: [...(r.chybi || []), ...(r.upozorneni || [])]}, nm);
+    } catch (err) { ev.target.disabled = false; ev.target.textContent = `🏷 Tisknout štítky (${ks} ks)`; box.querySelector('#bs-err').textContent = err.message; }
+  };
+});
+
 /* ── 🏷 Label PDF in an in-page viewer (Honza 2026-12-18): no new window — show, print, back to picking ── */
 function pdfOkno(href, nadpis) {
   const v = document.createElement('div');
@@ -1865,7 +1898,17 @@ async function hotovoOkno(row, W, jiz = 0) {
   // 1) every tick = production of exactly the newly ticked pieces (audit 2026-12-01: no reuse of „today's production“ —
   //    it mixed CZ/SK, bag/retail and partial re-ticks). Gift bag: lot only, raw materials are written off by the dárkovna.
   let autoDoklad = '', autoChyba = '';
-  if (qty > 0) {
+  const mojeRef = vuRef(row.dataset.shop || 'cz', key);
+  if (qty > 0 && !isBag && p.nalezeno && p.predem && p.predem === mojeRef && !p.predem_pouzito) {
+    // labels were printed at „Beru si“: the production is already written — reuse it, never a second write-off
+    try { await skPost('/api/sklad/vyroba/predem_pouzit', {doklad: p.doklad});
+      const doklady = [p.doklad], navic = qty - (+p.ks || 0);
+      if (navic > 0) {               // made more than planned at „Beru si“: write only the difference (same day, new lot)
+        const r2 = await skPost('/api/sklad/vyroba', {kod: key, ks: navic, ulozit: true}); doklady.push(r2.doklad.cislo); }
+      else if (navic < 0) setTimeout(() => alert(`Při „Beru si“ se zapsalo ${p.ks} ks, hotovo je ${qty} ks — rozdíl ${-navic} ks řekni vedoucí (oprava odpisu).`), 400);
+      autoDoklad = p.doklad; await saveAkce(W, {doklady}); dnes = true; SKLAD_HOT = null; }
+    catch (err) { autoChyba = err.message; }
+  } else if (qty > 0) {
     try { const r = await skPost('/api/sklad/vyroba', isBag ? {kod: key, ks: qty, jen_sarze: true} : {kod: key, ks: qty, ulozit: true});
       autoDoklad = r.doklad.cislo; await saveAkce(W, {doklady: [autoDoklad]});
       p = {nalezeno: true, doklad: r.doklad.cislo, sarze: r.sarze_vyrobku, dmt: r.dmt, cas: new Date().toISOString()}; dnes = true; SKLAD_HOT = null; }

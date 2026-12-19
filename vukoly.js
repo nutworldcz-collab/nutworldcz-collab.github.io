@@ -244,7 +244,8 @@
     ov.querySelector('.zp').onclick = () => ov.remove();
     ov.querySelector('.ok').onclick = async () => {
       const [dilna, ukon] = f('ukon').value.split('|');
-      try { await api(API, { ...o, zdroj: o.zdroj || 'eshop', ukon, dilna, ks: +f('ks').value, osoba: S.data.ja, start: true }); ov.remove(); await refresh(); }
+      try { await api(API, { ...o, zdroj: o.zdroj || 'eshop', ukon, dilna, ks: +f('ks').value, osoba: S.data.ja, start: true }); ov.remove(); await refresh();
+        document.dispatchEvent(new CustomEvent('nw-ukol-beru', { detail: { ref: o.ref, ks: +f('ks').value, ukon, dilna } })); }   // page may offer labels (2026-12-19)
       catch (e) { const er = ov.querySelector('.err'); er.hidden = false; er.textContent = e.message; }
     };
   }
