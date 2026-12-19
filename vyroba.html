@@ -447,6 +447,7 @@ body{font-family:'Source Sans 3',Arial,sans-serif;background:#e8ddd4;color:#2a1a
 <script src="obaly-data.js"></script>
 <script src="vyroba-doplnky.js"></script>
 <script src="vyroba-expedice.js"></script>
+<script src="vyroba-historie.js"></script>
 <script>
 const KEY   = 'via-proxy';
 const TOKEN = 'via-proxy';
@@ -1117,6 +1118,7 @@ function buildFirmaCard(card){
     <div class="firma-hdr-right" style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">
       ${totalKg?`<div><div class="firma-total-kg">${fmtKg(totalKg)}</div><div class="firma-total-lbl">celkem surovin</div></div>`:''}
       <div style="display:flex;gap:5px;align-items:center">
+        <button class="print-btn" onclick="event.stopPropagation();vyrobaHistorie('${id}')" title="Kdo co kdy odškrtl">📜 Historie</button>
         <button class="print-btn" onclick="event.stopPropagation();printCard(this.closest('.firma-card'))">🖨 Tisk</button>
         <button class="hotovo-btn nabaleno" style="font-size:11px;padding:4px 9px;border-radius:6px" onclick="event.stopPropagation();markNabaleno('${id}')" title="Schovat jako zabaleno">📦 Zabaleno</button>
       </div>
