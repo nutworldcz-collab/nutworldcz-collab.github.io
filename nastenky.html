@@ -532,7 +532,7 @@ function renderCard() {
         : `<span class="due ${dueCls(c)}" style="border-radius:6px;padding:2px 8px">${fmtDate(c.termin)}${c.termin_hotovo ? ' ✓ splněno' : ''}</span>`}</div>` : ''}
 
     <div class="sec">Popis ${ed ? `<button class="btn sm" onclick="editDesc()">Upravit</button>` : ''}</div>
-    <div id="descbox"><div class="desc ${c.popis ? '' : 'empty'}">${c.popis ? md(c.popis) : 'Bez popisu'}</div></div>
+    <div id="descbox">${c.ceny_skryte ? '<div style="font-size:12px;color:#7a5200;background:#fff2cd;border:1px solid #f7ab31;border-radius:8px;padding:4px 8px;margin-bottom:6px">🔒 Ceny jsou skryté — vidí je jen obchodník zakázky, Honza a Jana.</div>' : ''}<div class="desc ${c.popis ? '' : 'empty'}">${c.popis ? md(c.popis) : 'Bez popisu'}</div></div>
     <div id="fmbox">${c._fmHtml || ''}</div>
     ${/##\s*🛒/.test(c.popis || '') ? `<div class="zk" id="zkbox">${c._zkHtml || '<h4>📦 Zakázka</h4><p style="color:var(--muted);font-size:13px">Počítám rozpis zakázky…</p>'}</div>` : ''}
 
@@ -761,6 +761,7 @@ function addChecklist() {
     async () => { CARD.checklisty.push({nazev: $('ncl').value.trim() || 'Úkoly', polozky: []}); await saveChecklists(); openCard(CARD.id); });
 }
 function editDesc() {
+  if (CARD.ceny_skryte) { toast('Popis s cenami upravuje jen obchodník zakázky, Honza nebo Jana — napiš komentář.'); return; }
   $('descbox').innerHTML = `<textarea class="inp" id="desc" rows="8" style="width:100%">${esc(CARD.popis)}</textarea>
     <div class="row" style="margin-top:6px"><button class="btn pri sm" onclick="saveField('popis', $('desc').value)">Uložit</button><button class="btn sm" onclick="renderCard()">Zrušit</button></div>`;
   $('desc').focus();
