@@ -133,6 +133,12 @@ a{color:var(--br)}
 .x2{border:0;background:transparent;color:var(--red);cursor:pointer;font-size:16px;padding:0 4px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--bd);color:#fff;padding:9px 16px;border-radius:10px;z-index:99;font-weight:600}
 @media (max-width:600px){.top input{width:100%;order:9}.col{width:86vw}.md{padding:16px 14px 20px}}
+.dsec{border:1px solid #eadccb;border-radius:12px;margin:6px 0;background:#fffdf9}
+.dsec>summary{cursor:pointer;padding:8px 12px;font-weight:700;color:#5c381f;list-style:none;display:flex;align-items:center;gap:6px}
+.dsec>summary::-webkit-details-marker{display:none}
+.dsec>summary::before{content:'▸';color:#83502e;transition:transform .15s}
+.dsec[open]>summary::before{transform:rotate(90deg)}
+.dsec-b{padding:0 12px 10px}.dsec-top{margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -189,6 +195,29 @@ function md(t) {  // small, safe markdown (Trello descriptions): escape first, t
   h = h.replace(/(<li>.*<\/li>\n?)+/g, m => `<ul>${m.replace(/\n/g, '')}</ul>`);
   return h.replace(/\n/g, '<br>');
 }
+
+/* card description split into collapsible sections by its ## headings (Honza 2026-12-20: clearer card).
+   Open/closed per heading is a personal preference -> localStorage. */
+const DSEC_OPEN = /zak[aá]zk|produkt|person|intern|pozn|obsah/i;   // open by default; contact + price summary start closed
+function dsecState() { try { return JSON.parse(localStorage.getItem('nw_dsec') || '{}'); } catch { return {}; } }
+function dsecSave(k, open) { const s = dsecState(); s[k] = open ? 1 : 0; try { localStorage.setItem('nw_dsec', JSON.stringify(s)); } catch {} }
+function dsecKey(h) { return h.replace(/[^\p{L}\p{N} ]/gu, '').trim().toLowerCase().slice(0, 40); }
+function mdSections(t) {
+  if (!t || !/^#{1,3}\s/m.test(t)) return md(t);
+  const st = dsecState(), parts = [], lines = t.split('\n');
+  let cur = {h: '', body: []};
+  for (const l of lines) {
+    if (/^#{1,3}\s/.test(l)) { parts.push(cur); cur = {h: l.replace(/^#+\s*/, ''), body: []}; } else cur.body.push(l);
+  }
+  parts.push(cur);
+  return parts.map(p => {
+    const body = p.body.join('\n').replace(/^\n+|\n+$/g, '');
+    if (!p.h) return body.trim() ? `<div class="dsec-top">${md(body)}</div>` : '';
+    const k = dsecKey(p.h), open = k in st ? !!st[k] : DSEC_OPEN.test(p.h);
+    return `<details class="dsec" ${open ? 'open' : ''} ontoggle="dsecSave('${esc(k)}', this.open)"><summary>${md(p.h)}</summary><div class="dsec-b">${md(body) || '<span style="color:var(--muted)">—</span>'}</div></details>`;
+  }).join('');
+}
+function dsecAll(open) { document.querySelectorAll('#descbox details.dsec').forEach(d => { d.open = open; }); }
 
 /* ---------------- routing: #b=<board>  #k=<card> */
 function go(h) { location.hash = h; }
@@ -531,8 +560,8 @@ function renderCard() {
         <label><input type="checkbox" ${c.termin_hotovo ? 'checked' : ''} onchange="saveField('termin_hotovo', this.checked)"> splněno</label>`
         : `<span class="due ${dueCls(c)}" style="border-radius:6px;padding:2px 8px">${fmtDate(c.termin)}${c.termin_hotovo ? ' ✓ splněno' : ''}</span>`}</div>` : ''}
 
-    <div class="sec">Popis ${ed ? `<button class="btn sm" onclick="editDesc()">Upravit</button>` : ''}</div>
-    <div id="descbox">${c.ceny_skryte ? '<div style="font-size:12px;color:#7a5200;background:#fff2cd;border:1px solid #f7ab31;border-radius:8px;padding:4px 8px;margin-bottom:6px">🔒 Ceny jsou skryté — vidí je jen obchodník zakázky, Honza a Jana.</div>' : ''}<div class="desc ${c.popis ? '' : 'empty'}">${c.popis ? md(c.popis) : 'Bez popisu'}</div></div>
+    <div class="sec">Popis ${ed ? `<button class="btn sm" onclick="editDesc()">Upravit</button>` : ''}${/^#{1,3}\s/m.test(c.popis || '') ? ` <button class="btn sm" onclick="dsecAll(true)">Rozbalit vše</button> <button class="btn sm" onclick="dsecAll(false)">Sbalit vše</button>` : ''}</div>
+    <div id="descbox">${c.ceny_skryte ? '<div style="font-size:12px;color:#7a5200;background:#fff2cd;border:1px solid #f7ab31;border-radius:8px;padding:4px 8px;margin-bottom:6px">🔒 Ceny jsou skryté — vidí je jen obchodník zakázky, Honza a Jana.</div>' : ''}<div class="desc ${c.popis ? '' : 'empty'}">${c.popis ? mdSections(c.popis) : 'Bez popisu'}</div></div>
     <div id="fmbox">${c._fmHtml || ''}</div>
     ${/##\s*🛒/.test(c.popis || '') ? `<div class="zk" id="zkbox">${c._zkHtml || '<h4>📦 Zakázka</h4><p style="color:var(--muted);font-size:13px">Počítám rozpis zakázky…</p>'}</div>` : ''}
 
