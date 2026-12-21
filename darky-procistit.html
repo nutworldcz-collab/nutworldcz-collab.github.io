@@ -177,7 +177,7 @@ function vis(p) {
 
 function row(p) {
   const a = akce(p), pv = p.provedeno && !p.provedeno.vraceno;
-  const meta = [`${p.ks} ks/rok`, `${p.objednavek} objedn.`, p.zeme, p.sablona ? 'obal: ' + p.sablona : '', p.vytvoreno ? 'založeno ' + p.vytvoreno : ''].filter(Boolean).join(' · ');
+  const meta = [p.nula ? '❗ za celý rok 0 prodaných' : `${p.ks} ks/rok` + (p.ks_cz != null ? ` (🇨🇿 ${p.ks_cz} · 🇸🇰 ${p.ks_sk})` : ''), `${p.objednavek} objedn.`, p.ks_cz != null ? '' : p.zeme, p.sablona ? 'obal: ' + p.sablona : '', p.vytvoreno ? 'založeno ' + p.vytvoreno : ''].filter(Boolean).join(' · ');
   const tags = [...(p.sezona || []).map(x => `<span class="tag">${esc(x)}</span>`), p.druh !== 'darek' ? `<span class="tag">${esc(DRUH[p.druh])}</span>` : '',
     (p.firmy || []).length ? '<span class="tag on">🏢 firmy</span>' : ''].join('') + vis(p);
   return `<div class="row" data-kod="${esc(p.kod)}">
