@@ -1889,8 +1889,9 @@ async function hotovoOkno(row, W, jiz = 0) {
   const h = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
   const isBag = !!row.querySelector('.gift-badge');
   const skq = NOVE.filter(p => /@SK$|^SKX/i.test(p.key)).reduce((a, p) => a + p.made, 0), czq = Math.max(0, qty - skq);
+  const mojeRef = vuRef(row.dataset.shop || 'cz', key);
   let [p, D] = await Promise.all([
-    fetch('/api/sklad/posledni_vyroba?kod=' + encodeURIComponent(key), {credentials: 'same-origin'}).then(r => r.json()).catch(() => ({})),
+    fetch('/api/sklad/posledni_vyroba?kod=' + encodeURIComponent(key) + '&predem=' + encodeURIComponent(mojeRef), {credentials: 'same-origin'}).then(r => r.json()).catch(() => ({})),
     isBag && key.includes('/') ? fetch('/api/sklad/darky_se_sackem?key=' + encodeURIComponent(key), {credentials: 'same-origin'}).then(r => r.json()).then(j => j.darky || []).catch(() => []) : [],
   ]);
   let dnes = false, hotovo = qty, PREDANO = false;
@@ -1898,15 +1899,16 @@ async function hotovoOkno(row, W, jiz = 0) {
   // 1) every tick = production of exactly the newly ticked pieces (audit 2026-12-01: no reuse of „today's production“ —
   //    it mixed CZ/SK, bag/retail and partial re-ticks). Gift bag: lot only, raw materials are written off by the dárkovna.
   let autoDoklad = '', autoChyba = '';
-  const mojeRef = vuRef(row.dataset.shop || 'cz', key);
-  if (qty > 0 && !isBag && p.nalezeno && p.predem && p.predem === mojeRef && !p.predem_pouzito) {
-    // labels were printed at „Beru si“: the production is already written — reuse it, never a second write-off
-    try { await skPost('/api/sklad/vyroba/predem_pouzit', {doklad: p.doklad});
-      const doklady = [p.doklad], navic = qty - (+p.ks || 0);
-      if (navic > 0) {               // made more than planned at „Beru si“: write only the difference (same day, new lot)
-        const r2 = await skPost('/api/sklad/vyroba', {kod: key, ks: navic, ulozit: true}); doklady.push(r2.doklad.cislo); }
-      else if (navic < 0) setTimeout(() => alert(`Při „Beru si“ se zapsalo ${p.ks} ks, hotovo je ${qty} ks — rozdíl ${-navic} ks řekni vedoucí (oprava odpisu).`), 400);
-      autoDoklad = p.doklad; await saveAkce(W, {doklady}); dnes = true; SKLAD_HOT = null; }
+  // labels were printed at „Beru si“: that production (same lot as on the labels) is drawn per piece — never a second write-off
+  const PID = (W && W.id) || 'h' + Date.now();
+  let predemDoklad = '', predemZbyva = 0, navicDoklad = '';
+  if (qty > 0 && !isBag && p.nalezeno && p.predem === mojeRef && (+p.predem_zbyva || 0) > 0) {
+    predemDoklad = p.doklad; predemZbyva = +p.predem_zbyva;
+    try { const take = Math.min(qty, predemZbyva);
+      await skPost('/api/sklad/vyroba/predem_pouzit', {doklad: predemDoklad, prace: PID, ks: take});
+      if (qty > take) {               // made more than written at „Beru si“: only the difference is a new production
+        const r2 = await skPost('/api/sklad/vyroba', {kod: key, ks: qty - take, ulozit: true}); navicDoklad = r2.doklad.cislo; }
+      autoDoklad = predemDoklad; await saveAkce(W, {doklady: [predemDoklad, navicDoklad].filter(Boolean)}); dnes = true; SKLAD_HOT = null; }
     catch (err) { autoChyba = err.message; }
   } else if (qty > 0) {
     try { const r = await skPost('/api/sklad/vyroba', isBag ? {kod: key, ks: qty, jen_sarze: true} : {kod: key, ks: qty, ulozit: true});
@@ -2020,12 +2022,21 @@ async function hotovoOkno(row, W, jiz = 0) {
         W.made = n;
         box.querySelectorAll('.ho-ks').forEach(inp => { inp.value = jeden ? n : ''; inp.placeholder = jeden ? n : '?'; });
         const pb = box.querySelector('#ho-predat'); if (pb && jeden) pb.textContent = `📤 Předat ${n} ks do dárkovny + 🖨 štítek`;
+        if (predemDoklad) {                       // „Beru si“ production: only change our share, the lot on the labels stays
+          const take = Math.min(n, predemZbyva);
+          await skPost('/api/sklad/vyroba/predem_pouzit', {doklad: predemDoklad, prace: PID, ks: take});
+          if (navicDoklad) { await skPost('/api/sklad/vyroba/storno', {doklad: navicDoklad}); navicDoklad = ''; }
+          if (n > take) { const r2 = await skPost('/api/sklad/vyroba', {kod: key, ks: n - take, ulozit: true});
+            navicDoklad = r2.doklad.cislo; await saveAkce(W, {doklady: [navicDoklad]}); }
+          if (!n) p = {};
+        } else {
         if (autoDoklad) { await skPost('/api/sklad/vyroba/storno', {doklad: autoDoklad}); autoDoklad = ''; }
         if (n > 0) {
           const r = await skPost('/api/sklad/vyroba', isBag ? {kod: key, ks: n, jen_sarze: true} : {kod: key, ks: n, ulozit: true});
           autoDoklad = r.doklad.cislo; await saveAkce(W, {doklady: [autoDoklad]});
           p = {nalezeno: true, doklad: r.doklad.cislo, sarze: r.sarze_vyrobku, dmt: r.dmt, cas: new Date().toISOString()};
         } else p = {};
+        }
         hotovo = n; box.querySelector('#ho-n').textContent = n; box.querySelector('#ho-lot').innerHTML = lotHtml();
         const b = box.querySelector('#ho-bedna'); if (b) b.textContent = `🧺 Do bedny na expediční sklad (${n} ks)`;
         e.target.textContent = '✅ Opraveno'; SKLAD_HOT = null; syncDone();
