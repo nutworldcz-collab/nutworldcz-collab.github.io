@@ -199,19 +199,19 @@ function modal(html) { document.getElementById('box').innerHTML = html; document
 function closeModal() { document.getElementById('modal').hidden = true; }
 
 async function preview() {
-  const kody = D.polozky.filter(p => akce(p) === 'vypnout' && !(p.provedeno && !p.provedeno.vraceno)).map(p => p.kod).slice(0, 60);
+  const kody = D.polozky.filter(p => akce(p) === 'vypnout' && !(p.provedeno && !p.provedeno.vraceno)).map(p => p.kod).slice(0, 200);
   modal('<h2>Náhled…</h2>');
   let r;
   try { r = await api('/provest', {kody}); } catch (e) { modal(`<h2>Chyba</h2><p class="msg err">${esc(e.message)}</p><div class="btns"><button class="a" data-close>Zavřít</button></div>`); return; }
   const real = r.kroky.filter(k => k.uroven !== 'nic');
   const nm = k => (D.polozky.find(p => p.kod === k) || {}).nazev || '';
   modal(`<h2>🚫 Vypnout v Shoptetu — náhled</h2>
-    <p>${r['dárků']} dárků${kody.length >= 60 ? ' (dávka max 60, zbytek v další)' : ''}. Co se stane:</p>
-    <ul>${r.kroky.map(k => `<li><b>${esc(k.kod)}</b> ${esc(k.shop.toUpperCase())} — ${esc(k.popis)} <span style="color:#8c6045">${esc(nm(k.kod).slice(0, 60))}</span></li>`).join('')}</ul>
+    <p><b>${r['mění_se'] ?? real.length}</b> dárků se na e-shopu schová${r['dárků'] > (r['mění_se'] ?? 0) ? ` (dalších ${r['dárků'] - (r['mění_se'] ?? 0)} už skrytých se jen zapíše)` : ''}. Co se stane:</p>
+    <ul>${[...real, ...r.kroky.filter(k => k.uroven === 'nic')].map(k => `<li><b>${esc(k.kod)}</b> ${esc(k.shop.toUpperCase())} — ${esc(k.popis)} <span style="color:#8c6045">${esc(nm(k.kod).slice(0, 60))}</span></li>`).join('')}</ul>
     <div class="warnbox">⚠️ Běží produkce — změna je na e-shopu hned (CZ i SK). Původní stav se uloží, u každého jde ↩ Vrátit.
-      Vypnuté dárky se 23. 12. po DÁRKY STOP znovu neotevřou.</div>
+</div>
     <div class="btns"><button class="a" data-close>Zrušit</button>
-      ${real.length || r.kroky.length ? `<button class="a warn" id="doRun" data-kody='${esc(JSON.stringify(kody))}'>Ano, provést (${r['dárků']})</button>` : ''}</div>
+      ${real.length || r.kroky.length ? `<button class="a warn" id="doRun" data-kody='${esc(JSON.stringify(kody))}'>Ano, provést (${r['mění_se'] ?? r['dárků']})</button>` : ''}</div>
     <div class="msg" id="runMsg" hidden></div>`);
 }
 
