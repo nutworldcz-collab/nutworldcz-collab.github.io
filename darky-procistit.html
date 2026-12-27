@@ -70,6 +70,21 @@ html,body{overflow-x:hidden}
 .box .warnbox{background:#fff2cd;border:1.5px solid var(--amber);border-radius:10px;padding:8px 10px;font-size:13.5px;margin:8px 0}
 .box .btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
 .msg{font-size:13.5px;font-weight:600;margin-top:6px}.msg.err{color:var(--pink)}.msg.ok{color:var(--ok)}
+.views{display:flex;gap:6px;margin:4px 0 12px}
+.views .chip{font-size:15px;padding:7px 16px}
+.krow{display:grid;grid-template-columns:72px minmax(200px,1.5fr) minmax(170px,1fr) auto;gap:12px;padding:10px 12px;border-top:1px dashed #eadccd;align-items:start}
+.krow:first-child{border-top:0}
+.krow img{width:72px;height:72px;object-fit:cover;border-radius:10px;background:var(--soft)}
+.krow .noimg{width:72px;height:72px;border-radius:10px;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:28px}
+.krow .nm b{display:block;font-weight:700}
+.krow .ob{font-size:12.5px;color:var(--muted);margin-top:3px}
+.num{font-size:13.5px}.num b{font:800 20px 'Exo 2';color:var(--dark)}
+.num .weak{color:var(--pink)}
+.spark{display:flex;gap:2px;align-items:flex-end;height:26px;margin-top:4px}
+.spark i{display:block;width:7px;background:var(--amber);border-radius:2px 2px 0 0;min-height:1px}
+.spark i.z{background:#eadccd}
+.rank{font:800 13px 'Exo 2';color:var(--muted)}
+@media (max-width:760px){.krow{grid-template-columns:60px minmax(0,1fr)}.krow img,.krow .noimg{width:60px;height:60px}.krow .num,.krow .kd{grid-column:2}}
 @media (max-width:760px){.row{grid-template-columns:minmax(0,1fr)}.dec{justify-content:flex-start}.done{text-align:left}}
 </style>
 </head>
@@ -81,6 +96,14 @@ html,body{overflow-x:hidden}
 </header>
 <main>
   <div data-nw-asistent></div>
+  <div class="views" id="views"></div>
+  <div id="katView" hidden>
+    <div class="chips" id="fKat" style="margin-bottom:10px"></div>
+    <div class="tiles" id="katTiles"></div>
+    <div class="bar"><div class="chips" id="fKs"></div><input class="q" id="kq" type="search" placeholder="Hledat v kategorii…"></div>
+    <div id="katList"></div>
+  </div>
+  <div id="slabeView">
   <div class="tiles" id="tiles"></div>
   <div class="bar">
     <div class="chips" id="fRec"></div>
@@ -92,6 +115,7 @@ html,body{overflow-x:hidden}
     <button class="a main" id="allRec">✨ Použít doporučení pro všechny nerozhodnuté</button>
   </div>
   <div id="list"><div class="empty">Načítám…</div></div>
+  </div>
 </main>
 
 <div class="dock" id="dock" hidden><div class="in">
@@ -106,6 +130,9 @@ const API = '/api/nastenky/procistit';
 const AK = {nechat: '✅ Nechat', objednavka: '🛠 Jen na objednávku', vypnout: '🚫 Vypnout'};
 const DRUH = {darek: '🎁 Dárky', namixuj: '🥣 Namixuj', zbozi: '📦 Zboží'};
 let D = {polozky: [], souhrn: {}}, F = {rec: '', stav: 'nerozhodnute', druh: '', q: ''};
+let V = new URLSearchParams(location.search).get('pohled') === 'kategorie' ? 'kat' : 'slabe';
+let FK = {kat: new URLSearchParams(location.search).get('kat') || '', ks: '', q: '', skryte: false};
+const W = () => D.polozky.filter(p => p.slabe !== false);          // weak gifts (original list)
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
 
 async function api(path, body) {
@@ -130,7 +157,7 @@ const akce = p => (p.rozhodnuti || {}).akce || '';
 
 function filtered() {
   const q = F.q.trim().toLowerCase();
-  return D.polozky.filter(p => (!F.rec || p.doporuceni === F.rec) && (!F.stav || stav(p) === F.stav) && (!F.druh || p.druh === F.druh)
+  return W().filter(p => (!F.rec || p.doporuceni === F.rec) && (!F.stav || stav(p) === F.stav) && (!F.druh || p.druh === F.druh)
     && (!q || p.kod.toLowerCase().includes(q) || p.nazev.toLowerCase().includes(q) || (p.skupina.nazev || '').toLowerCase().includes(q)));
 }
 
@@ -140,7 +167,11 @@ function chips(id, key, opts) {
 }
 
 function draw() {
-  const s = D.souhrn, P = D.polozky, cnt = fn => P.filter(fn).length;
+  drawViews();
+  const s = D.souhrn, P = W(), cnt = fn => P.filter(fn).length;
+  document.getElementById('slabeView').hidden = V !== 'slabe';
+  document.getElementById('katView').hidden = V !== 'kat';
+  if (V === 'kat') drawKat();
   document.getElementById('tiles').innerHTML = `
     <div class="tile"><b>${s.celkem}</b><span>dárků · ${s.ks} ks za rok dohromady<br>${esc(D.obdobi || '')}</span></div>
     <div class="tile k"><b>${s.doporuceni.nechat}</b><span>doporučuji nechat</span></div>
@@ -160,7 +191,7 @@ function draw() {
   document.getElementById('list').innerHTML = L.length ? [...G.values()].map(group).join('') : '<div class="empty">🎉 Nic tu není (zkus jiný filtr).</div>';
 
   const k = s.k_provedeni;
-  const vis = P.filter(p => akce(p) === 'vypnout' && stav(p) !== 'provedene' && Object.values(p.viditelne || {}).some(Boolean)).length;
+  const vis = D.polozky.filter(p => akce(p) === 'vypnout' && stav(p) !== 'provedene' && Object.values(p.viditelne || {}).some(Boolean)).length;
   document.getElementById('dock').hidden = !k;
   document.getElementById('dockTxt').innerHTML = vis
     ? `<b>${vis}</b> dárků se po „Provést“ schová na e-shopu (CZ i SK)` + (k > vis ? ` · dalších ${k - vis} už skrytých se jen zapíše.` : '.')
@@ -234,7 +265,7 @@ async function runReal(btn) {
 }
 
 function confirmAll() {
-  const n = D.polozky.filter(p => !p.rozhodnuti).length;
+  const n = W().filter(p => !p.rozhodnuti).length;
   modal(`<h2>Použít doporučení pro všech ${n} nerozhodnutých?</h2>
     <p>Každý nerozhodnutý dárek dostane rozhodnutí podle doporučení. V Shoptetu se tím nic nemění — vypnutí se provádí zvlášť (nejdřív náhled).
       Rozhodnutí jde u každého změnit.</p>
@@ -243,7 +274,7 @@ function confirmAll() {
 
 async function applyAll() {
   const by = {};
-  D.polozky.filter(p => !p.rozhodnuti).forEach(p => (by[p.doporuceni] = by[p.doporuceni] || []).push(p.kod));
+  W().filter(p => !p.rozhodnuti).forEach(p => (by[p.doporuceni] = by[p.doporuceni] || []).push(p.kod));
   closeModal();
   try { for (const [a, kody] of Object.entries(by)) await api('/rozhodnuti', {kody, akce: a}); } catch (e) { alert('Nepovedlo se: ' + e.message); }
   load();
@@ -259,7 +290,11 @@ document.addEventListener('click', async e => {
   const f = t.closest('[data-f]');
   if (f) { F[f.dataset.f] = f.dataset.v; draw(); return; }
   const a = t.closest('[data-a]');
-  if (a) { const kod = a.closest('.row').dataset.kod; return decide([kod], a.classList.contains('on') ? '' : a.dataset.a); }
+  const kv = t.closest('[data-view]');
+  if (kv) { V = kv.dataset.view; history.replaceState(null, '', V === 'kat' ? '?pohled=kategorie' + (FK.kat ? '&kat=' + encodeURIComponent(FK.kat) : '') : location.pathname); draw(); return; }
+  const kf = t.closest('[data-fk]');
+  if (kf) { FK[kf.dataset.fk] = kf.dataset.fk === 'skryte' ? !FK.skryte : kf.dataset.v; if (kf.dataset.fk === 'kat') history.replaceState(null, '', '?pohled=kategorie&kat=' + encodeURIComponent(FK.kat)); draw(); return; }
+  if (a) { const kod = a.closest('[data-kod]').dataset.kod; return decide([kod], a.classList.contains('on') ? '' : a.dataset.a); }
   const g = t.closest('[data-g]');
   if (g) { const id = g.closest('[data-grp]').dataset.grp; return decide(D.polozky.filter(p => p.skupina.id === id && !(p.provedeno && !p.provedeno.vraceno)).map(p => p.kod), g.dataset.g); }
   const c = t.closest('[data-clear]');
@@ -277,6 +312,72 @@ document.addEventListener('click', async e => {
   }
 });
 document.getElementById('q').addEventListener('input', e => { F.q = e.target.value; draw(); });
+document.getElementById('kq').addEventListener('input', e => { FK.q = e.target.value; drawKat(); });
+// ───────── 📂 by occasion category (Honza 2026-12-27: what the gift is + yearly sales, category by category)
+const kc = n => Math.round(n || 0).toLocaleString('cs-CZ');
+const SUB = {slabe: document.getElementById('sub').innerHTML,
+  kat: `Dárky po kategoriích z „Tipy na dárky podle příležitosti“ + Vánoce: co v dárku je, cena a prodej za 12 měsíců (🇨🇿 / 🇸🇰, tržba, měsíce). Seřazeno od nejprodávanějšího. Rozhodnutí platí stejně jako u slabých dárků — v Shoptetu se nic nezmění, dokud neklikneš „Provést“.`};
+function drawViews() {
+  document.getElementById('sub').innerHTML = SUB[V];
+  const nk = D.polozky.filter(p => (p.kategorie || []).length).length;
+  document.getElementById('views').innerHTML =
+    `<button class="chip ${V === 'slabe' ? 'on' : ''}" data-view="slabe">🧹 Slabé dárky <b>${W().length}</b></button>` +
+    `<button class="chip ${V === 'kat' ? 'on' : ''}" data-view="kat">📂 Podle příležitosti <b>${nk}</b></button>`;
+}
+const live = p => !(p.provedeno && !p.provedeno.vraceno) && Object.values(p.viditelne || {}).some(Boolean);
+function months() {           // the 12 months of the sales period, oldest first
+  const out = [], [y, m] = (D.do || '').split('-').map(Number);
+  if (!y) return out;
+  for (let i = 11; i >= 0; i--) { const d = new Date(y, m - 1 - i, 1); out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`); }
+  return out;
+}
+const MS = ['led', 'úno', 'bře', 'dub', 'kvě', 'čer', 'čvc', 'srp', 'zář', 'říj', 'lis', 'pro'];
+function spark(p) {
+  const M = months(), v = M.map(m => (p.mesice_ks || {})[m] || 0), mx = Math.max(...v, 1);
+  return `<div class="spark" title="${M.map((m, i) => MS[+m.slice(5) - 1] + ' ' + Math.round(v[i])).join(' · ')}">${v.map(x => `<i class="${x ? '' : 'z'}" style="height:${Math.max(2, Math.round(x / mx * 26))}px"></i>`).join('')}</div>`;
+}
+function drawKat() {
+  const cats = D.kategorie || [], inK = k => D.polozky.filter(p => (p.kategorie || []).includes(k) && (FK.skryte || live(p)));
+  if (!FK.kat && cats.length) FK.kat = cats[0].nazev;
+  document.getElementById('fKat').innerHTML = cats.map(c => { const L = inK(c.nazev);
+    return `<button class="chip ${FK.kat === c.nazev ? 'on' : ''}" data-fk="kat" data-v="${esc(c.nazev)}">${c.uroven ? '↳ ' : ''}${esc(c.nazev)}<b>${L.length}</b></button>`; }).join('');
+  const all = inK(FK.kat), q = FK.q.trim().toLowerCase();
+  const sum = f => all.reduce((a, p) => a + (f(p) || 0), 0), weak = all.filter(p => p.ks < (D.limit_ks || 12));
+  const cat = cats.find(c => c.nazev === FK.kat) || {};
+  document.getElementById('katTiles').innerHTML = `
+    <div class="tile"><b>${all.length}</b><span>dárků v kategorii${FK.skryte ? '' : ' (na e-shopu)'}${cat.url ? `<br><a href="${esc(cat.url)}" target="_blank" rel="noopener" style="color:var(--brown)">otevřít na e-shopu ↗</a>` : ''}</span></div>
+    <div class="tile"><b>${kc(sum(p => p.ks))}</b><span>ks za rok · 🇨🇿 ${kc(sum(p => p.ks_cz))} · 🇸🇰 ${kc(sum(p => p.ks_sk))}</span></div>
+    <div class="tile"><b>${kc(sum(p => p.trzba))} Kč</b><span>tržba za rok (CZ + SK)</span></div>
+    <div class="tile v"><b>${weak.length}</b><span>prodáno méně než ${D.limit_ks || 12}× za rok</span></div>
+    <div class="tile"><b>${all.length ? kc(sum(p => p.ks) / all.length) : 0}</b><span>ks za rok na dárek (průměr)</span></div>`;
+  const KS = [['', 'Všechny'], ['top', '⭐ 200+ ks'], ['mid', '50–199'], ['low', '12–49'], ['weak', '❗ pod 12']];
+  const band = p => p.ks >= 200 ? 'top' : p.ks >= 50 ? 'mid' : p.ks >= 12 ? 'low' : 'weak';
+  document.getElementById('fKs').innerHTML = KS.map(([v, l]) => `<button class="chip ${FK.ks === v ? 'on' : ''}" data-fk="ks" data-v="${v}">${l}<b>${v ? all.filter(p => band(p) === v).length : all.length}</b></button>`).join('') +
+    `<button class="chip ${FK.skryte ? 'on' : ''}" data-fk="skryte" data-v="1">👁 i skryté / vypnuté</button>`;
+  const L = all.filter(p => (!FK.ks || band(p) === FK.ks) && (!q || p.kod.toLowerCase().includes(q) || p.nazev.toLowerCase().includes(q) || (p.obsah || []).join(' ').toLowerCase().includes(q)))
+    .sort((a, b) => b.ks - a.ks || a.nazev.localeCompare(b.nazev, 'cs'));
+  const tot = sum(p => p.ks) || 1, rank = new Map([...all].sort((a, b) => b.ks - a.ks).map((p, i) => [p.kod, i + 1]));
+  document.getElementById('katList').innerHTML = L.length ? `<div class="grp">${L.map(p => krow(p, rank.get(p.kod), tot)).join('')}</div>` : '<div class="empty">Nic tu není.</div>';
+}
+function krow(p, rk, tot) {
+  const a = akce(p), pv = p.provedeno && !p.provedeno.vraceno;
+  const cena = [p.cena_cz ? `${kc(p.cena_cz)} Kč` : '', p.cena_sk ? `${String(p.cena_sk).replace('.', ',')} €` : ''].filter(Boolean).join(' · ');
+  const ob = (p.obsah || []).length ? '📦 ' + p.obsah.join(' · ') : (p.sablona ? 'obal: ' + p.sablona : '');
+  const other = (p.kategorie || []).filter(k => k !== FK.kat);
+  return `<div class="krow" data-kod="${esc(p.kod)}">
+    ${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : '<div class="noimg">🎁</div>'}
+    <div class="nm"><span class="rank">#${rk}</span> <b>${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:inherit">${esc(p.nazev)}</a>` : esc(p.nazev)}</b>
+      <code style="font:12.5px ui-monospace,Menlo,monospace;color:var(--brown)">${esc(p.kod)}</code>${cena ? ` · <b style="display:inline">${esc(cena)}</b>` : ''}
+      <div class="ob">${esc(ob)}</div>
+      <div>${(p.sezona || []).map(x => `<span class="tag">${esc(x)}</span>`).join('')}${(p.firmy || []).length ? '<span class="tag on">🏢 firmy</span>' : ''}${vis(p)}${other.length ? `<span class="tag" title="${esc(other.join(', '))}">+ ${other.length} další kat.</span>` : ''}</div></div>
+    <div class="num"><b class="${p.ks < (D.limit_ks || 12) ? 'weak' : ''}">${p.nula ? 0 : kc(p.ks)}</b> ks/rok · ${Math.round(p.ks / tot * 100)} % kategorie
+      <div>🇨🇿 ${kc(p.ks_cz)} · 🇸🇰 ${kc(p.ks_sk)} · ${kc(p.trzba)} Kč</div>${spark(p)}</div>
+    <div class="kd">${p.jen_info ? '<div class="done" style="color:#8c6045">🥜 běžný produkt v kategorii<br>(tady se nevypíná)</div>' : `<div class="dec">${pv ? '' : Object.entries(AK).map(([k, l]) => `<button class="${k} ${a === k ? 'on' : ''}" data-a="${k}">${esc(l)}</button>`).join('')}</div>
+      ${pv ? `<div class="done">🚫 Vypnuto ${esc((p.provedeno.kdy || '').slice(0, 10))}<a data-undo="${esc(p.kod)}">↩ Vrátit</a></div>`
+           : a ? `<div class="done" style="color:#8c6045">rozhodl(a) ${esc((p.rozhodnuti.kdy || '').slice(0, 10))} · <a data-clear="${esc(p.kod)}">zrušit</a></div>` : ''}`}</div>
+  </div>`;
+}
+
 load();
 </script>
 <script src="nw-asistent.js" defer></script>
