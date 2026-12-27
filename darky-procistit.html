@@ -255,7 +255,12 @@ async function runReal(btn) {
   document.querySelectorAll('#box button').forEach(b => b.disabled = true);
   m.hidden = false; m.className = 'msg'; m.textContent = 'Provádím v Shoptetu… (může trvat minutu)';
   try {
-    const r = await api('/provest', {kody, ostre: true});
+    const r = {ok: true, provedeno: 0, chyby: []};
+    for (let i = 0; i < kody.length; i += 60) {                 // server allows max 60 real changes per call
+      m.textContent = `Provádím v Shoptetu… dávka ${i / 60 + 1} z ${Math.ceil(kody.length / 60)} (může trvat minutu)`;
+      const x = await api('/provest', {kody: kody.slice(i, i + 60), ostre: true});
+      r.ok = r.ok && x.ok; r.provedeno += x.provedeno; r.chyby.push(...x.chyby);
+    }
     m.className = r.ok ? 'msg ok' : 'msg err';
     m.innerHTML = `✓ Provedeno ${r.provedeno} dárků.` + (r.chyby.length ? `<br>Nepovedlo se:<br>${r.chyby.map(esc).join('<br>')}` : '');
   } catch (e) { m.className = 'msg err'; m.textContent = 'Nepovedlo se: ' + e.message; }
