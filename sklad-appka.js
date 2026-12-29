@@ -337,7 +337,7 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
       box().innerHTML = css + `<div class="card"><div class="h">1. Pípni pytle / bedny</div>
         <div class="s">Kolik chceš — kamera se po každém pytli otevře znovu, ukonči tlačítkem Zavřít.</div>
         <div class="row2" style="margin-top:6px"><button class="big b-h" id="ul-cam">📷 Pípnout pytel</button></div>
-        <div class="row2"><input type="text" id="ul-q" placeholder="nebo napiš P000123" autocomplete="off" enterkeyhint="done"></div>
+        <div class="row2"><input type="text" id="ul-q" placeholder="pípni čtečkou nebo napiš P000123" autocomplete="off" enterkeyhint="done"></div>
         <div id="ul-list">${UL.length ? UL.map(j => `<div class="it" style="cursor:default;display:flex;justify-content:space-between;gap:8px"><span><b>${esc(j)}</b> <span class="s" data-inf="${esc(j)}">${esc(info[j] || '…')}</span></span><button class="big b-l" data-del="${esc(j)}" style="flex:0 0 44px;padding:4px">✕</button></div>`).join('') : '<div class="s" style="margin-top:6px">Zatím nic.</div>'}</div></div>
         <div class="card"><div class="h">2. Pípni místo (regál)</div>
         <div class="row2" style="margin-top:6px"><button class="big b-z" id="ul-mcam" ${UL.length ? '' : 'disabled'}>📷 Pípnout regál</button></div>
@@ -392,11 +392,17 @@ if (!window.nwHledej) { const f = v => (v == null ? '' : typeof v === 'object' ?
     // 📷 Načíst QR — everyone: our label on a sack / crate -> what it is, lot, DMT, place (Jan 2026-12-03)
     const drawQr = () => { title('📷 Načíst QR'); box().innerHTML = css + `<div class="card"><div class="h">Načti náš štítek na pytli / bedně</div>
       <div class="row2" style="margin-top:6px"><button class="big b-h" id="qr-go">📷 Spustit kameru</button></div>
-      <div class="row2"><input type="text" id="qr-q" placeholder="nebo napiš P000123" autocomplete="off" enterkeyhint="go"></div></div>`;
+      <div class="row2"><input type="text" id="qr-q" placeholder="pípni čtečkou nebo napiš P000123" autocomplete="off" enterkeyhint="go"></div></div>`;
       const otevri = j => { location.hash = '#/pytel/' + j; };
       $('#qr-go').onclick = () => camScan(otevri);
-      $('#qr-q').onkeydown = e => { const m = e.key === 'Enter' && e.target.value.toUpperCase().match(/[BP]\d{6}/); if (m) { e.preventDefault(); otevri(m[0]); } };
-      camScan(otevri); };
+      $('#qr-q').onkeydown = e => {
+        if (e.key !== 'Enter') return;
+        const v = e.target.value.trim(), m = v.toUpperCase().match(/[BP]\d{6}/); if (!v) return;
+        e.preventDefault();
+        if (m) otevri(m[0]); else if (window.NW_SCAN_ROUTE) window.NW_SCAN_ROUTE(v);   // other codes (lot, EAN, link) like „pípni kdekoli“
+      };
+      // PC / scanner without touch (Honza 2026-12-29: camera popped up on the workshop PC) -> field ready for the USB scanner
+      if (matchMedia('(pointer: coarse)').matches) camScan(otevri); else $('#qr-q').focus(); };
     const routes = {inventura: drawInventura, dochazi: drawDochazi, odpis: drawOdpis, pytel: drawPytel, stavobj: drawStav, ulozit: drawUlozit, qr: drawQr};
     if (window.APPKA.add) window.APPKA.add({routes,
       more: it => it('qr', '📷', 'Načíst QR', 'štítek na pytli / bedně → co to je, šarže, DMT, kde leží') +
