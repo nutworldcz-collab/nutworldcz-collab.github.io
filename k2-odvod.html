@@ -92,6 +92,9 @@
 </div>
 <script>
 const P = new URLSearchParams(location.search);
+// opened as a window inside production (objednavky.html ✅ Hotovo → 🅺 Odvést, Honza 2026-12-29): back = close the window
+const OKNO = P.get('okno') === '1' && window.parent !== window;
+function zavritOkno(vysl) { try { window.parent.postMessage({typ: 'k2odvod', zavrit: true, vysledek: vysl || null}, location.origin); } catch (_) {} }
 const h = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 const num = x => (+x || 0).toLocaleString('cs-CZ', {maximumFractionDigits: 3});
 async function api(path, body) {
@@ -172,7 +175,7 @@ function kresli(vysledek) {
     <div class="row" style="margin-top:14px">
       <button class="btn b-zl" id="odvest" style="font-size:19px;padding:14px 22px">🅺 Odvést (zkušebně)</button>
       <button class="btn b-kr" id="znovu">↺ Další výrobek</button>
-      ${P.get('zpet') ? `<a class="btn b-hn" href="${h(P.get('zpet'))}">← Zpět</a>` : ''}</div>
+      ${OKNO ? `<button class="btn b-hn" type="button" onclick="zavritOkno()">← Zpět na vychystávání</button>` : P.get('zpet') ? `<a class="btn b-hn" href="${h(P.get('zpet'))}">← Zpět</a>` : ''}</div>
     <div id="res" style="margin-top:12px">${vysledek || ''}</div></div>`;
   document.getElementById('znovu').onclick = () => { CUR = null; BEDNA = ''; PRUV = ''; PLIST = []; ['vysledek', 'pruv', 'bednainfo'].forEach(i => document.getElementById(i).innerHTML = ''); document.getElementById('scan').value = ''; const p = document.getElementById('produkt'); p.value = ''; p.focus(); };
   document.getElementById('odvest').onclick = odvest;
@@ -190,6 +193,7 @@ async function odvest() {
   const res = document.getElementById('res');
   if (!j.ok) { res.innerHTML = `<div class="err">❌ ${h(j.chyba || 'Nepovedlo se.')}</div>`; return; }
   const kp = j.k2_pole || {};
+  if (OKNO) try { window.parent.postMessage({typ: 'k2odvod', vysledek: {pruvodka: j.pruvodka, ks: j.ks, bedna: BEDNA, zkusebni: !j.zapsano}}, location.origin); } catch (_) {}
   res.innerHTML = `<div class="ok"><b style="font:800 18px 'Exo 2'">🧪 Takhle by se to odvedlo — do K2 se NIC nezapsalo</b>
     <div style="margin-top:6px">Kdo: <b>${h(j.kdo)}</b> pod kódem K2 <b>${h(j.k2_kod || '— chybí —')}</b><br>
     Průvodka <b>${h(j.pruvodka)}</b> (${h(j.misto)}, ${h(j.operace)}): <b>${num(j.ks)} ks dobrých</b>${j.zmetky ? `, ${num(j.zmetky)} ks zmetků` : ''}, čas ${num(j.cas_min)} min${j.sarze ? ', šarže ' + h(j.sarze) : ''}<br>
@@ -242,6 +246,8 @@ if (P.get('produkt')) {          // coming from our production: the product is k
   pr.closest('.card').querySelector('h2').textContent = '✅ Výrobek';
   document.querySelector('.card:has(#fronta)').style.display = 'none';
   hledejPruvodky();
+  if (OKNO) { document.querySelectorAll('header, .banner-top').forEach(x => x.style.display = 'none');
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') zavritOkno(); }); }
 } else document.getElementById('produkt').focus();
 </script>
 <script src="nw-asistent.js" defer></script>

@@ -1880,6 +1880,40 @@ function tiskInfo(j, n) {
     <a href="/predavka-tisk.html?id=${encodeURIComponent(j.id)}" target="_blank" style="color:#f7ab31;margin-left:8px">velký lístek A4</a>`;
   document.body.appendChild(t); setTimeout(() => t.remove(), 9000);
 }
+/* ── 🅺 Odvést do K2 right after ✅ Hotovo (Honza 2026-12-29): product, pieces, time from the task timer and lot are known —
+   the worker only scans the crate (DJ / ZJ). Test mode on the server: nothing is written to K2 until Honza's go. ── */
+let K2_SMI = null;
+function k2Smi() { return K2_SMI || (K2_SMI = fetch('/api/appka/k2odvod/kod', {credentials: 'same-origin'}).then(r => r.ok).catch(() => false)); }
+function k2Minuty(ref) {               // my latest finished task on this row = the timer
+  if (!window.NWUkoly || !NWUkoly.on()) return 0;
+  const t = (NWUkoly.byRef(ref, TODAY) || []).filter(u => u.moje && ['hotovo', 'ke_kontrole'].includes(u.stav)).pop();
+  return t ? Math.round(+t.minuty || 0) : 0;
+}
+async function k2Tlacitko(el, o) {
+  if (!el || !SKLAD_ON || !(await k2Smi())) return;
+  el.innerHTML = `<button type="button" style="${LOT_BTN}background:#5c381f;color:#fff;border:0;cursor:pointer;width:100%;margin:4px 0 8px;font-size:17px;padding:12px">🅺 Odvést do K2 — pípni bednu</button>`;
+  el.firstChild.onclick = () => k2Okno(o, el);
+}
+function k2Okno(o, el) {
+  const q = new URLSearchParams({okno: '1', produkt: o.kod, ks: String(o.ks() || ''), cas: String(k2Minuty(o.ref) || ''), sarze: o.sarze()});
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:0;background:rgba(40,20,5,.55);z-index:10000;display:flex;align-items:center;justify-content:center;padding:10px';
+  box.innerHTML = `<div style="background:#fbf6ef;border-radius:18px;width:min(760px,100%);height:min(92vh,980px);display:flex;flex-direction:column;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:8px;padding:8px 12px;background:#5c381f;color:#fff;font:800 16px 'Exo 2',sans-serif">🅺 Odvod do K2
+      <button type="button" data-x style="margin-left:auto;background:#f1e6da;color:#5c381f;border:0;border-radius:10px;padding:6px 12px;font-weight:700;cursor:pointer">← Zpět na vychystávání</button></div>
+    <iframe src="/k2-odvod.html?${q}" style="flex:1;border:0;width:100%;background:#fbf6ef"></iframe></div>`;
+  const zavri = () => { box.remove(); window.removeEventListener('message', msg); };
+  const msg = e => {
+    if (e.origin !== location.origin || !e.data || e.data.typ !== 'k2odvod') return;
+    const v = e.data.vysledek;
+    if (v && el) el.innerHTML = `<div style="border:2px solid #2d5a1b;background:#f3faef;border-radius:12px;padding:8px 12px;margin:4px 0 8px;font-weight:700;color:#2d5a1b">🅺 ${v.zkusebni ? 'Zkušebně odvedeno' : 'Odvedeno v K2'}: ${+v.ks || 0} ks · průvodka ${String(v.pruvodka || '').replace(/[<>&]/g, '')}${v.bedna ? ' · bedna ' + String(v.bedna).replace(/[<>&]/g, '') : ''}${v.zkusebni ? ' <span style="font-weight:400;color:#83502e">(do K2 se zatím nic nezapsalo)</span>' : ''}</div>`;
+    if (e.data.zavrit) zavri();
+  };
+  window.addEventListener('message', msg);
+  box.onclick = e => { if (e.target === box || e.target.hasAttribute('data-x')) zavri(); };
+  document.body.appendChild(box);
+}
+
 async function hotovoOkno(row, W, jiz = 0) {
   const NOVE = W.nove;
   if (!SKLAD_ON) return;
@@ -1958,6 +1992,7 @@ async function hotovoOkno(row, W, jiz = 0) {
     ${jiz ? `<div style="background:#fff3d6;border:2px solid #b45309;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:700;color:#7a3d00">⚠️ ${jiz} z ${qtyRow} ks už bylo odškrtnuté dřív — teď se počítá jen ${qty} ks. U dárků vyplň, kolik sáčků teď předáváš.</div>` : ''}
     ${skq ? `<div style="background:#0b4ea2;color:#fff;border-radius:10px;padding:8px 12px;margin:8px 0;font-weight:700">🇸🇰 Pozor: ${skq >= qty ? 'celé' : skq + ' z ' + qty + ' ks'} na slovenský e-shop → SK štítek${skq < qty ? ` (${czq} ks CZ)` : ''}</div>` : ''}
     ${lot}
+    <div id="ho-k2"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       ${p.nalezeno && !isBag ? (czq ? `<a target="_blank" href="/api/sklad/stitek_vyrobku?doklad=${encodeURIComponent(p.doklad)}" style="${LOT_BTN}background:#2d5a1b;color:#fff">🏷 ${czq}× CZ</a>` : '')
         + (skq ? `<a target="_blank" href="/api/sklad/stitek_vyrobku?doklad=${encodeURIComponent(p.doklad)}&jazyk=sk" style="${LOT_BTN}background:#0b4ea2;color:#fff">🏷 ${skq}× SK 🇸🇰</a>` : '') : ''}
@@ -1967,6 +2002,7 @@ async function hotovoOkno(row, W, jiz = 0) {
     <div style="display:flex;gap:8px;margin-top:12px"><button id="ho-zpet" style="${LOT_BTN}background:#fff;color:#b91c1c;border:1.5px solid #f3c4c4;cursor:pointer">↩ Není hotovo</button>
       <button id="ho-x" style="${LOT_BTN}background:#f1e6da;color:#5c381f;border:0;margin-left:auto;cursor:pointer">Zavřít</button></div></div>`;
   document.body.appendChild(box);
+  if (!isBag && qty > 0) k2Tlacitko(box.querySelector('#ho-k2'), {kod: key, ref: mojeRef, ks: () => hotovo, sarze: () => (p.nalezeno && p.sarze) || ''});
   box.onclick = async e => {
     if (e.target === box || e.target.id === 'ho-x') return box.remove();
     if (e.target.id === 'ho-zpet') {          // untick exactly what this tap ticked (snapshot), reversing what was recorded
