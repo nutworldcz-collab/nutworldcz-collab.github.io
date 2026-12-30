@@ -176,7 +176,7 @@
       const zb = pol.map(x => `<li>${esc(x.nazev)} <b>${num(x.mn)} ${esc(x.mj || '')}</b>${x.prijato ? ` <span class="s">· přijato ${num(x.prijato)}</span>` : ''}</li>`);
       const em = (p.emaily || []).slice(-3).reverse().map(e => `<div class="s">${e.smer === 'odchozi' ? '📤' : '📥'} ${fd(e.datum)} ${esc(e.co || e.predmet || '')} ${(e.prilohy || []).map(pril).join('')}${e.odkaz ? ` <a href="${esc(e.odkaz)}" target="_blank" rel="noopener">✉️</a>` : ''}</div>`).join('');
       return `<div class="nk-card dz-${g}"><div class="nk-ch"><div><b>${esc(p.dodavatel || '?')}</b><div class="s">${p.cislo ? 'č. ' + esc(p.cislo) + ' · ' : ''}objednáno ${fd(p.datum_objednani) || '?'} · <span class="badge st-${p.stav}">${esc(D.stavy[p.stav] || p.stav)}</span></div></div>
-        <div class="nk-sum dz-kdy">${p.ocekavano ? fd(p.ocekavano) : '—'}<div class="s">${t}</div></div></div>
+        <div class="nk-sum dz-kdy">${p.ocekavano ? fd(p.ocekavano) + (p.ocekavano_odhad ? ' <span class="s" title="Dodavatel termín nepotvrdil — odhad podle obvyklé lhůty">odhad</span>' : '') : '—'}<div class="s">${t}</div></div></div>
         ${zb.length ? `<ul class="dz-pol">${zb.slice(0, 10).join('')}${zb.length > 10 ? `<li class="s">… a dalších ${zb.length - 10}</li>` : ''}</ul>` : '<div class="s" style="margin:6px 0">📧 položky jsou v e-mailu (níže) — automat je zatím nevypsal</div>'}
         ${p.celkem ? `<div class="s">Celkem ${kc(p.celkem)} bez DPH</div>` : ''}${em}
         <div class="acts"><button class="b2" data-det="${p.id}">Detail</button><button class="b3" data-st="dorucena" data-id="${p.id}">📦 Dorazilo</button></div></div>`;
@@ -276,7 +276,7 @@
     if (p.stav === 'zrusena') a.push(`<button class="b2" data-st="planovana" data-id="${p.id}">↩ Obnovit</button>`);
     return `<div class="po${p.id === HL ? ' hl' : ''}" id="po-${p.id}"><div class="top"><span class="id">${esc(p.id)}</span><span class="badge st-${p.stav}">${esc(D.stavy[p.stav] || p.stav)}</span>
         ${p.po_terminu ? `<span class="badge st-planovana">⏰ po termínu</span>` : ''}${p.zdroj === 'email' ? '<span class="badge st-castecne">📧 z e-mailu</span>' : p.zdroj === 'chybi' ? '<span class="badge st-castecne">❗ z Chybí</span>' : ''}
-        <span class="s" style="margin-left:auto">${p.datum_objednani ? 'objednáno ' + fd(p.datum_objednani) : 'zatím neobjednáno'}${p.ocekavano ? ' · dodání <b>' + fd(p.ocekavano) + '</b>' : ''}${p.cislo ? ' · č. ' + esc(p.cislo) : ''}</span></div>
+        <span class="s" style="margin-left:auto">${p.datum_objednani ? 'objednáno ' + fd(p.datum_objednani) : 'zatím neobjednáno'}${p.ocekavano ? ' · dodání <b>' + fd(p.ocekavano) + '</b>' + (p.ocekavano_odhad ? ' (odhad)' : '') : ''}${p.cislo ? ' · č. ' + esc(p.cislo) : ''}</span></div>
       <table><tr><th>Zboží</th><th class="n">Množství</th><th class="n">Cena / j.</th><th class="n">Celkem</th><th class="n">Přijato</th></tr>${rows}</table>
       <div class="s">Celkem <b>${kc(p.celkem)}</b> bez DPH${k.objednavek || k.zakazek ? ` · pokryje ${k.objednavek ? '🛒 ' + k.objednavek + ' objednávek' : ''}${k.objednavek && k.zakazek ? ' a ' : ''}${k.zakazek ? '🏢 ' + k.zakazek + ' zakázek' : ''}, které teď čekají` : ''}
         ${p.pozn ? '<br>📝 ' + esc(p.pozn) : ''}${posta(p)}<br>${esc((p.historie || []).slice(-2).map(h => `${h.kdo} ${fd(h.cas)} ${String(h.cas || '').slice(11, 16)}: ${h.co}`).join(' · '))}</div>
@@ -323,7 +323,7 @@
     CUR = p || {};
     $('#f-t').textContent = CUR.id ? `✏️ ${CUR.id}` : CUR.zdroj === 'email' ? '📧 Objednávka z e-mailu — zkontroluj a ulož' : '+ Nová objednávka';
     $('#f-dod').value = CUR.dodavatel || ''; $('#f-cis').value = CUR.cislo || '';
-    $('#f-do').value = CUR.datum_objednani || ''; $('#f-oc').value = CUR.ocekavano || ''; $('#f-pz').value = CUR.pozn || '';
+    $('#f-do').value = CUR.datum_objednani || ''; $('#f-oc').value = CUR.ocekavano_odhad ? '' : (CUR.ocekavano || ''); $('#f-pz').value = CUR.pozn || '';
     $('#f-st').innerHTML = Object.entries(D.stavy).map(([k, n]) => `<option value="${k}"${(CUR.stav || 'planovana') === k ? ' selected' : ''}>${n}</option>`).join('');
     $('#f-mail').hidden = !CUR.email_text; $('#f-mailt').textContent = CUR.email_text || '';
     ROWS = JSON.parse(JSON.stringify(CUR.polozky || [{mj: 'kg'}]));
