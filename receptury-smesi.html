@@ -2,697 +2,96 @@
 <html lang="cs">
 <head>
 <meta charset="UTF-8"/>
+<script>if (/github\.io$/.test(location.hostname)) location.replace('https://nastroje.nutworld.cz' + location.pathname + location.search + location.hash);</script>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>Receptury směsí</title>
-<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@600;700;800&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet"/>
+<!-- Honza 2026-12-30: recipes from the server (smesi.csv + firm mixes, same as Míchání); purchase prices only Honza + vedení.
+     The old page kept recipes + purchase prices inside the public file and edits only in one browser. -->
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{font-family:'Source Sans 3',Arial,sans-serif;background:#e8ddd4;min-height:100vh;padding:24px 16px}
-.header{max-width:960px;margin:0 auto 24px;display:flex;align-items:center;gap:14px}
-.back{font-size:13px;color:#83502e;text-decoration:none;font-weight:600;padding:7px 14px;background:#fff;border-radius:8px;border:1px solid #d4c0a8}
-.back:hover{background:#f1e6da}
-h1{font-family:'Exo 2',sans-serif;font-size:22px;font-weight:800;color:#5c381f}
-.subtitle{font-size:12px;color:#a07850;letter-spacing:2px;text-transform:uppercase;margin-top:2px}
-
-/* Tabs */
-.tabs{max-width:960px;margin:0 auto 20px;display:flex;gap:8px;flex-wrap:wrap}
-.tab{padding:9px 22px;border-radius:10px;border:2px solid #d4c0a8;background:#fff;font-family:'Exo 2',sans-serif;font-size:13px;font-weight:700;color:#83502e;cursor:pointer;transition:.15s}
-.tab:hover{background:#f1e6da}
-.tab.active{background:linear-gradient(135deg,#5c381f,#83502e);color:#fff;border-color:transparent}
-.tab-add{background:#f7f0e8;border-style:dashed;color:#b8966a}
-.tab-add:hover{background:#f1e6da;border-color:#83502e}
-
-/* Content */
-.content{max-width:960px;margin:0 auto}
-.channel{display:none}
-.channel.active{display:block}
-
-/* Toolbar */
-.toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px}
-.channel-label{font-family:'Exo 2',sans-serif;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#a07850}
-.btn-add{padding:8px 18px;border-radius:8px;background:linear-gradient(135deg,#2d5a1b,#6fa044);color:#fff;border:none;font-family:'Exo 2',sans-serif;font-size:13px;font-weight:700;cursor:pointer}
-.btn-add:hover{opacity:.9}
-.btn-print{padding:8px 18px;border-radius:8px;background:#fff;color:#83502e;border:1.5px solid #d4c0a8;font-family:'Exo 2',sans-serif;font-size:13px;font-weight:700;cursor:pointer}
-
-/* Recipe card */
-.recipe-card{background:#fff;border-radius:14px;border:2px solid #d4c0a8;margin-bottom:16px;overflow:hidden}
-.recipe-header{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;background:linear-gradient(135deg,#5c381f,#83502e);cursor:pointer}
-.recipe-title{font-family:'Exo 2',sans-serif;font-size:15px;font-weight:800;color:#fff}
-.recipe-meta{font-size:12px;color:rgba(255,255,255,.75);margin-top:2px}
-.recipe-nc{font-family:'Exo 2',sans-serif;font-size:18px;font-weight:800;color:#f7ab31}
-.recipe-nc-label{font-size:10px;color:rgba(255,255,255,.6);text-align:right}
-.recipe-body{padding:16px 18px}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th{font-family:'Exo 2',sans-serif;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#a07850;padding:6px 10px;text-align:left;border-bottom:2px solid #f1e6da}
-th.num{text-align:right}
-td{padding:7px 10px;border-bottom:1px solid #f5ede4;vertical-align:middle}
-td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:#5c381f}
-td.pct{text-align:right;color:#a07850;font-size:12px}
-tr.total{background:#f9f4ee}
-tr.total td{font-weight:700;color:#5c381f;border-top:2px solid #d4c0a8;border-bottom:none}
-tr.mixing td{color:#83502e;font-style:italic;font-size:12px}
-tr.total-final td{background:#5c381f;color:#fff;font-family:'Exo 2',sans-serif;font-weight:800;border-radius:0}
-tr.total-final td.num{color:#f7ab31}
-.kod-badge{display:inline-block;background:#f1e6da;border-radius:4px;padding:1px 6px;font-size:11px;font-family:monospace;color:#83502e;margin-left:4px}
-.empty-state{text-align:center;padding:48px 20px;color:#a07850}
-.empty-icon{font-size:48px;margin-bottom:12px}
-.edit-btns{display:flex;gap:6px;margin-left:12px}
-.btn-sm{padding:3px 10px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;border:1.5px solid}
-.btn-edit{background:#f1e6da;color:#83502e;border-color:#d4c0a8}
-.btn-del{background:#fff0f5;color:#c0184e;border-color:#f4a0c0}
-.btn-move{background:#f0f8ff;color:#1565c0;border-color:#90caf9}
-.btn-print-one{background:#f7f0e0;color:#83502e;border-color:#d4a84b}
-
-.search-bar{max-width:960px;margin:0 auto 12px;display:flex;align-items:center;gap:8px}
-.search-bar input{flex:1;padding:11px 16px;border-radius:10px;border:2px solid #d4c0a8;font-size:15px;font-family:'Source Sans 3',sans-serif;background:#fff;color:#3a2010;outline:none;transition:.15s}
-.search-bar input:focus{border-color:#83502e;box-shadow:0 0 0 3px rgba(131,80,46,.15)}
-.search-bar input::placeholder{color:#b8966a}
-.search-clear{padding:9px 14px;border-radius:8px;border:1.5px solid #d4c0a8;background:#fff;color:#83502e;font-size:14px;font-weight:700;cursor:pointer}
-.search-clear:hover{background:#f1e6da}
-.search-results-label{max-width:960px;margin:0 auto 10px;font-size:12px;color:#a07850;letter-spacing:1px}
-
-.recipe-card.search-hidden{display:none}
-.search-empty{text-align:center;padding:40px 20px;color:#a07850;font-size:14px}
-
-@media print{
-  .header .back,.tabs,.toolbar,.edit-btns,.search-bar{display:none!important}
-  .recipe-card{break-inside:avoid;border:1px solid #ccc}
-  body{background:#fff;padding:0}
-}
+body{font-family:'Source Sans 3',Arial,sans-serif;background:#fbf6ef;color:#3e2c1c;min-height:100vh;padding:22px 14px}
+.w{max-width:980px;margin:0 auto}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.back{font-size:13px;color:#83502e;text-decoration:none;font-weight:600;padding:7px 14px;background:#fff;border-radius:18px;border:1px solid #e4d3c0}
+h1{font-family:'Exo 2',sans-serif;color:#5c381f;font-size:24px}
+.sub{color:#83502e;font-size:13px;margin-bottom:12px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
+input[type=search],input[type=number]{border:1.5px solid #e4d3c0;border-radius:18px;padding:9px 14px;font:inherit;background:#fff}
+input[type=search]{flex:1;min-width:220px}
+input[type=number]{width:110px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.chip{border:1.5px solid #e4d3c0;background:#fff;border-radius:18px;padding:5px 12px;font-size:13px;cursor:pointer;color:#5c381f}
+.chip.on{background:#83502e;border-color:#83502e;color:#fff}
+.card{background:#fff;border:1px solid #eadccb;border-radius:18px;padding:14px 16px;margin-bottom:12px}
+.h{font-family:'Exo 2',sans-serif;font-weight:700;color:#5c381f;font-size:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.k{font-family:'Source Sans 3';font-size:12px;color:#a08060;font-weight:600}
+.tag{font-size:11px;background:#f1e6da;color:#83502e;border-radius:10px;padding:1px 8px;font-family:'Source Sans 3';font-weight:600}
+table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
+th{text-align:left;font-size:11px;text-transform:uppercase;letter-spacing:.5px;color:#a08060;font-weight:600;padding:4px 6px;border-bottom:1px solid #f1e6da}
+td{padding:5px 6px;border-bottom:1px solid #f6efe6}
+td.r,th.r{text-align:right;white-space:nowrap}
+tr.sum td{font-weight:700;color:#5c381f;border-bottom:0}
+.nc{color:#83502e}
+.msg{padding:30px;text-align:center;color:#83502e}
 </style>
-</head>
-<body>
-
-<div class="header">
-  <a class="back" href="/">← Zpět</a>
-  <div>
-    <h1>🧮 Receptury směsí</h1>
-    <div class="subtitle">Přesné poměry složení na 1 kg a 20 kg</div>
-  </div>
-  <button class="btn-print" onclick="window.print()" style="margin-left:auto">🖨 Tisk</button>
-</div>
-
-<div class="search-bar" id="search-bar">
-  <input type="search" id="search-input" placeholder="🔍  Hledat recepturu..." oninput="filterRecipes(this.value)" autocomplete="off"/>
-  <button class="search-clear" id="search-clear" onclick="clearSearch()" hidden>✕</button>
-</div>
-
-<div class="tabs" id="tabs-row">
-  <button class="tab active" onclick="switchTab('alza',this)">🛒 Alza</button>
-  <button class="tab" onclick="switchTab('vilgain',this)">💪 Vilgain</button>
-  <button class="tab" onclick="switchTab('nutworld',this)">🌰 Nutworld</button>
-</div>
-
-<div class="content">
-
-  <!-- ALZA -->
-  <div class="channel active" id="ch-alza">
-    <div class="toolbar">
-      <span class="channel-label">Receptury pro Alza.cz</span>
-      <button class="btn-add" onclick="openAddDialog('alza')">+ Přidat recepturu</button>
-    </div>
-    <div id="recipes-alza"></div>
-  </div>
-
-  <!-- VILGAIN -->
-  <div class="channel" id="ch-vilgain">
-    <div class="toolbar">
-      <span class="channel-label">Receptury pro Vilgain</span>
-      <button class="btn-add" onclick="openAddDialog('vilgain')">+ Přidat recepturu</button>
-    </div>
-    <div id="recipes-vilgain"></div>
-  </div>
-
-  <!-- NUTWORLD -->
-  <div class="channel" id="ch-nutworld">
-    <div class="toolbar">
-      <span class="channel-label">Receptury Nutworld e-shop</span>
-      <button class="btn-add" onclick="openAddDialog('nutworld')">+ Přidat recepturu</button>
-    </div>
-    <div id="recipes-nutworld"></div>
-  </div>
-
-</div>
-
-<!-- DIALOG -->
-<div id="dialog" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:999;overflow-y:auto">
-  <div style="background:#fff;border-radius:16px;max-width:600px;margin:40px auto;padding:28px 24px">
-    <h2 style="font-family:'Exo 2',sans-serif;color:#5c381f;margin-bottom:20px" id="dialog-title">Nová receptura</h2>
-    <div style="display:flex;flex-direction:column;gap:14px">
-      <div>
-        <label style="font-size:12px;color:#a07850;display:block;margin-bottom:4px">Název receptury</label>
-        <input id="f-name" style="width:100%;padding:9px 12px;border-radius:8px;border:1.5px solid #d4c0a8;font-size:14px" placeholder="např. Slaný mix vánoční"/>
-      </div>
-      <div>
-        <label style="font-size:12px;color:#a07850;display:block;margin-bottom:4px">Položky (každá na nový řádek: Název;kód;procenta)</label>
-        <textarea id="f-items" rows="7" style="width:100%;padding:9px 12px;border-radius:8px;border:1.5px solid #d4c0a8;font-size:13px;font-family:monospace;resize:vertical" placeholder="Kešu natural ww320;116;30&#10;Mandle loupané solené;101;20&#10;..."></textarea>
-        <div style="font-size:11px;color:#a07850;margin-top:4px">Formát: Název;kód;% — procenta musí dát dohromady 100</div>
-      </div>
-      <div style="display:flex;gap:10px">
-        <div style="flex:1">
-          <label style="font-size:12px;color:#a07850;display:block;margin-bottom:4px">NC Kč/kg (blended)</label>
-          <input id="f-nc" type="number" style="width:100%;padding:9px 12px;border-radius:8px;border:1.5px solid #d4c0a8;font-size:14px" placeholder="209.40"/>
-        </div>
-        <div style="flex:1">
-          <label style="font-size:12px;color:#a07850;display:block;margin-bottom:4px">+ Míchání Kč/kg</label>
-          <input id="f-mix" type="number" value="20" style="width:100%;padding:9px 12px;border-radius:8px;border:1.5px solid #d4c0a8;font-size:14px"/>
-        </div>
-      </div>
-      <div>
-        <label style="font-size:12px;color:#a07850;display:block;margin-bottom:4px">Poznámka</label>
-        <input id="f-note" style="width:100%;padding:9px 12px;border-radius:8px;border:1.5px solid #d4c0a8;font-size:13px" placeholder="volitelně"/>
-      </div>
-    </div>
-    <div style="display:flex;gap:10px;margin-top:20px">
-      <button onclick="saveRecipe()" style="flex:1;padding:11px;border-radius:8px;background:linear-gradient(135deg,#5c381f,#83502e);color:#fff;border:none;font-family:'Exo 2',sans-serif;font-size:14px;font-weight:700;cursor:pointer">Uložit</button>
-      <button onclick="closeDialog()" style="padding:11px 20px;border-radius:8px;background:#f1e6da;color:#83502e;border:none;font-weight:600;cursor:pointer">Zrušit</button>
-    </div>
-  </div>
-</div>
-
 <script src="nw-hledej.js"></script>
-<script>
-const STORE_KEY = 'nw_receptury_v2';
-let data = {alza:[], vilgain:[], nutworld:[]};
-let activeTab = 'alza';
-let editIdx = null;
-
-const DEFAULT_DATA = {
-  alza: [
-    {
-      name: 'Směs ořechů a ovoce (B01)',
-      items: [
-        {nazev:'Ananas sušený kostky', kod:'2744', pct:20},
-        {nazev:'Rozinky sultánky', kod:'227', pct:20},
-        {nazev:'Mandle loupané JUMBO', kod:'83', pct:15},
-        {nazev:'Mandle natural JUMBO', kod:'2486', pct:15},
-        {nazev:'Kešu natural ww320', kod:'110', pct:15},
-        {nazev:'Papája kostky kondenzované', kod:'2747', pct:15}
-      ],
-      nc: 143.00, mix: 10,
-      note: 'Kód B01 · kbelík 20 kg · NC suroviny 143 Kč/kg.'
-    },
-    {
-      name: 'Směs ořechů natural (B02)',
-      items: [
-        {nazev:'Mandle natural JUMBO', kod:'2486', pct:30},
-        {nazev:'Kešu natural ww320 Afrika', kod:'110', pct:30},
-        {nazev:'Mandle loupané JUMBO', kod:'83', pct:28},
-        {nazev:'Pekanové ořechy', kod:'140', pct:12}
-      ],
-      nc: 220.81, mix: 10,
-      note: 'Kód B02 · kbelík 20 kg · NC suroviny 220,81 Kč/kg.'
-    }
-  ],
-  vilgain: [
-    {
-      name: 'Vilgain Nut Mix Natural (PV47461)',
-      items: [
-        {nazev:'Mandle natural JUMBO', kod:'2486', pct:35},
-        {nazev:'Kešu natural ww320 Afrika', kod:'110', pct:35},
-        {nazev:'Mandle loupané JUMBO', kod:'83', pct:20},
-        {nazev:'Pekanové ořechy', kod:'140', pct:10}
-      ],
-      nc: 215.93, mix: 10,
-      note: 'PV47461 · kbelík 20 kg · 250 g/500 g/1 000 g.'
-    },
-    {
-      name: 'Seed Topper Mix (PV47387)',
-      items: [
-        {nazev:'Slunečnicová jádra loupaná', kod:'266', pct:30},
-        {nazev:'Dýňové semínko', kod:'242', pct:30},
-        {nazev:'Mandle natural JUMBO', kod:'2486', pct:20},
-        {nazev:'Kešu natural ww320 Afrika', kod:'110', pct:20}
-      ],
-      nc: 116.77, mix: 10,
-      note: 'PV47387 · kbelík 20 kg · 500 g balení.'
-    },
-    {
-      name: 'Směs semínek do salátu (PV47449)',
-      items: [
-        {nazev:'Slunečnicová jádra loupaná', kod:'266', pct:20},
-        {nazev:'Sezam loupaný', kod:'263', pct:20},
-        {nazev:'Lněné semínko hnědé', kod:'251', pct:18},
-        {nazev:'Lněné semínko zlaté', kod:'254', pct:18},
-        {nazev:'Dýňové semínko', kod:'242', pct:14},
-        {nazev:'Chia semínka', kod:'8541', pct:10}
-      ],
-      nc: 49.14, mix: 10,
-      note: 'PV47449 · kbelík 20 kg · 500 g balení.'
-    },
-    {
-      name: 'Crunchy Seed Topper Natural (PV47450)',
-      items: [
-        {nazev:'Slunečnicová jádra loupaná', kod:'266', pct:30},
-        {nazev:'Sezam loupaný', kod:'263', pct:30},
-        {nazev:'Dýňové semínko', kod:'242', pct:30},
-        {nazev:'Piniová jádra', kod:'149', pct:10}
-      ],
-      nc: 141.75, mix: 10,
-      note: 'PV47450 · zatím nebyl objednán · 500 g balení.'
-    }
-  ],
-  nutworld: [
-    {
-      name: 'Mandle v čokoládách MIX (3 druhy)',
-      items: [
-        {nazev:'Mandle v bílé čokoládě', kod:'107', pct:30},
-        {nazev:'Mandle v hořké čokoládě', kod:'1955', pct:30},
-        {nazev:'Mandle v mléčné čokoládě', kod:'4038', pct:40}
-      ],
-      nc: 209.40, mix: 20,
-      note: 'Základ 1 kg. +20 Kč/kg rezerva na míchání.'
-    },
-    {
-      name: 'Mix Brown (3 druhy)',
-      items: [
-        {nazev:'Mandle tiramisu', kod:'1964', pct:40},
-        {nazev:'Mandle mléčná čokoláda', kod:'4038', pct:40},
-        {nazev:'Mandle slaný karamel', kod:'1952', pct:20}
-      ],
-      nc: 211.75, mix: 20,
-      note: 'Základ 3 kg (1,2 + 1,2 + 0,6). +20 Kč/kg rezerva na míchání.'
-    },
-    {
-      name: 'Slaný mix vánoční (5 druhů)',
-      items: [
-        {nazev:'Kešu pražené solené', kod:'116', pct:15},
-        {nazev:'Mandle loupané pražené solené', kod:'101', pct:17.5},
-        {nazev:'Mandle uzené', kod:'89', pct:17.5},
-        {nazev:'Arašídy pražené solené', kod:'56', pct:20},
-        {nazev:'Arašídy v těstíčku sýr-kečup', kod:'3735', pct:30}
-      ],
-      nc: 166.65, mix: 20,
-      note: 'Základ 180g (1 produkt). +20 Kč/kg míchání.'
-    },
-    {
-      name: 'Směs ořechů DELUXE (kód 155)',
-      items: [
-        {nazev:'Mandle natural jumbo', kod:'2486', pct:30},
-        {nazev:'Kešu natural ww320', kod:'110', pct:30},
-        {nazev:'Pistácie loupané RAW', kod:'137', pct:8},
-        {nazev:'Para ořechy', kod:'143', pct:12},
-        {nazev:'Lísková jádra natural', kod:'125', pct:20}
-      ],
-      nc: 257.41, mix: 20,
-      note: 'Základ přesně 1 kg. +20 Kč/kg míchání.'
-    },
-    {
-      name: 'Směs jader (kód 158)',
-      items: [
-        {nazev:'Kešu natural ww320', kod:'110', pct:30},
-        {nazev:'Mandle natural jumbo', kod:'2486', pct:30},
-        {nazev:'Para ořechy', kod:'143', pct:20},
-        {nazev:'Lísková jádra natural', kod:'125', pct:20}
-      ],
-      nc: 240.13, mix: 20,
-      note: 'Základ přesně 1 kg. +20 Kč/kg míchání. Doypack 1kg.'
-    },
-    {
-      name: 'Banánové chipsy tříbarevné (kód 5481)',
-      items: [
-        {nazev:'Banán chips v bílé čokoládě', kod:'2789', pct:33},
-        {nazev:'Banán chips v hořké čokoládě', kod:'2759', pct:33},
-        {nazev:'Banán chips v mléčné čokoládě', kod:'5475', pct:34}
-      ],
-      nc: 160.98, mix: 20,
-      note: 'Kód 5481 · 3 druhy banánových chipsů v čokoládě.'
-    },
-    {
-      name: 'Kešu tří barev (kód 4446)',
-      items: [
-        {nazev:'Kešu pražené v mléčné čokoládě', kod:'119', pct:33},
-        {nazev:'Kešu pražené v hořké čokoládě', kod:'4035', pct:33},
-        {nazev:'Kešu v bílé čokoládě', kod:'1340', pct:34}
-      ],
-      nc: 234.88, mix: 20,
-      note: 'Kód 4446 · 3 druhy kešu v čokoládě.'
-    },
-    {
-      name: 'Lískové ořechy tříbarevné (kód 2504)',
-      items: [
-        {nazev:'Lískovce pražené v hořké čokoládě', kod:'3106', pct:33},
-        {nazev:'Lískovce pražené v mléčné čokoládě', kod:'1475', pct:33},
-        {nazev:'Lískovce jádra pražená v bílé čokoládě', kod:'3107', pct:34}
-      ],
-      nc: 225.13, mix: 20,
-      note: 'Kód 2504 · 3 druhy lískovcových ořechů v čokoládě.'
-    },
-    {
-      name: 'Mandle tří barev (kód 1985)',
-      items: [
-        {nazev:'Mandle pražené v mléčné čokoládě', kod:'4038', pct:33},
-        {nazev:'Mandle pražené v hořké čokoládě', kod:'1955', pct:33},
-        {nazev:'Mandle jádra pražená v bílé čokoládě', kod:'107', pct:34}
-      ],
-      nc: 209.37, mix: 20,
-      note: 'Kód 1985 · 3 druhy mandlí v čokoládě.'
-    },
-    {
-      name: 'Arašídy tří barev (kód 5484)',
-      items: [
-        {nazev:'Arašídy v mléčné čokoládě', kod:'27562', pct:40},
-        {nazev:'Arašídy v hořké čokoládě', kod:'2756', pct:40},
-        {nazev:'Arašídy v bílé čokoládě', kod:'10264', pct:20}
-      ],
-      nc: 135.00, mix: 20,
-      note: 'Kód 5484 · 3 druhy arašídů v čokoládě.'
-    },
-    {
-      name: 'MIX Mandle & Meruňky (kód 2738)',
-      items: [
-        {nazev:'Mandle jádra pražená v bílé čokoládě', kod:'107', pct:33},
-        {nazev:'Meruňky v jahodovém jogurtu', kod:'2018', pct:33},
-        {nazev:'Mandle slaný karamel', kod:'1952', pct:34}
-      ],
-      nc: 227.33, mix: 20,
-      note: 'Kód 2738 · mandle + meruňky + slaný karamel.'
-    },
-    {
-      name: 'Arašídy Wasabi MIX (kód 10585)',
-      items: [
-        {nazev:'Arašídy ve Wasabi', kod:'354', pct:50},
-        {nazev:'Arašídy Wasabi červené', kod:'10579', pct:50}
-      ],
-      nc: 119.50, mix: 20,
-      note: 'Kód 10585 · zelené + červené Wasabi arašídy.'
-    },
-    {
-      name: 'Slaný párty MIX (kód 161)',
-      items: [
-        {nazev:'Kešu pražené solené', kod:'116', pct:33},
-        {nazev:'Mandle loupané pražené solené', kod:'101', pct:33},
-        {nazev:'Mandle uzené', kod:'89', pct:34}
-      ],
-      nc: 219.96, mix: 20,
-      note: 'Kód 161 · 3 druhy slaných ořechů.'
-    },
-    {
-      name: 'Slaný mix ALL IN ONE (kód 1028)',
-      items: [
-        {nazev:'Arašídy loupané pražené solené', kod:'56', pct:20},
-        {nazev:'Arašídy ve Wasabi', kod:'354', pct:20},
-        {nazev:'Pistácie pražené solené ve skořápce', kod:'134', pct:15},
-        {nazev:'Kešu jádra pražená solená', kod:'116', pct:15},
-        {nazev:'Mandle uzené', kod:'89', pct:15},
-        {nazev:'Mandle loupané pražené solené', kod:'101', pct:15}
-      ],
-      nc: 175.39, mix: 20,
-      note: 'Kód 1028 · 6 druhů slaných ořechů all in one.'
-    },
-    {
-      name: 'Slaný mix EXCLUSIVE (kód 5511)',
-      items: [
-        {nazev:'Mandle loupané pražené solené', kod:'101', pct:30},
-        {nazev:'Kešu jádra pražená solená', kod:'116', pct:30},
-        {nazev:'Arašídy loupané pražené solené', kod:'56', pct:30},
-        {nazev:'Makadamové ořechy pražené solené', kod:'4893', pct:10}
-      ],
-      nc: 197.98, mix: 20,
-      note: 'Kód 5511 · prémiový slaný mix s makadamovými.'
-    },
-    {
-      name: 'Tropická směs (kód 2423)',
-      items: [
-        {nazev:'Ananas kandovaný kostky', kod:'2744', pct:25},
-        {nazev:'Rozinky sultánky', kod:'227', pct:25},
-        {nazev:'Banánové chipsy sušené plátky', kod:'170', pct:20},
-        {nazev:'Kokosové kostky sladké', kod:'2753', pct:15},
-        {nazev:'Papája kandovaná kostky', kod:'2747', pct:15}
-      ],
-      nc: 103.93, mix: 20,
-      note: 'Kód 2423 · 5 druhů tropického sušeného ovoce.'
-    }
-  ]
-};
-
-function load(){
-  try{
-    const s=localStorage.getItem(STORE_KEY);
-    if(s){
-      data=JSON.parse(s);
-      // migrate: fill empty channels + add missing recipes from defaults
-      ['alza','vilgain','nutworld'].forEach(ch=>{
-        if(!data[ch]||data[ch].length===0){
-          data[ch]=DEFAULT_DATA[ch];
-        } else {
-          const existingNames=new Set(data[ch].map(r=>r.name));
-          DEFAULT_DATA[ch].forEach(r=>{ if(!existingNames.has(r.name)) data[ch].push(r); });
-        }
-      });
-      save();
-    } else { data=DEFAULT_DATA; save(); }
-  }catch(e){ data=DEFAULT_DATA; }
-  renderAll();
-}
-
-function save(){
-  try{ localStorage.setItem(STORE_KEY, JSON.stringify(data)); }catch(e){}
-}
-
-function renderAll(){
-  ['alza','vilgain','nutworld'].forEach(ch=>renderChannel(ch));
-}
-
-function renderChannel(ch){
-  const el=document.getElementById('recipes-'+ch);
-  const list=data[ch]||[];
-  if(!list.length){
-    el.innerHTML=`<div class="empty-state"><div class="empty-icon">📭</div><div>Zatím žádné receptury pro tento kanál.<br>Klikni <strong>+ Přidat recepturu</strong>.</div></div>`;
-    return;
-  }
-  el.innerHTML=list.map((r,i)=>renderRecipe(r,i,ch)).join('');
-}
-
-function renderRecipe(r,i,ch){
-  const kg20=r.items.map(it=>`<tr>
-    <td>${it.nazev}<span class="kod-badge">${it.kod}</span></td>
-    <td class="pct">${it.pct}%</td>
-    <td class="num">${(it.pct*10).toFixed(0)} g</td>
-    <td class="num">${(it.pct*0.2).toFixed(2).replace('.',',')} kg</td>
-    <td class="num">${(it.pct*0.2*(r.nc/100)*0+0).toFixed(0)}</td>
-  </tr>`).join('');
-  const totalNC=r.nc+r.mix;
-  return `<div class="recipe-card">
-    <div class="recipe-header" onclick="toggleBody('rb-${ch}-${i}')">
-      <div>
-        <div class="recipe-title">${r.name}</div>
-        <div class="recipe-meta">${r.items.length} složek${r.note?' · '+r.note:''}</div>
-      </div>
-      <div style="text-align:right">
-        <div class="recipe-nc">${totalNC.toFixed(2).replace('.',',')} Kč/kg</div>
-        <div class="recipe-nc-label">NC s mícháním</div>
-      </div>
-      <div class="edit-btns" onclick="event.stopPropagation()">
-        <button class="btn-sm btn-print-one" onclick="printOne('${ch}',${i})">🖨</button>
-        <button class="btn-sm btn-edit" onclick="editRecipe('${ch}',${i})">✏️</button>
-        <button class="btn-sm btn-move" onclick="moveRecipe('${ch}',${i})">↔</button>
-        <button class="btn-sm btn-del" onclick="deleteRecipe('${ch}',${i})">🗑</button>
-      </div>
-    </div>
-    <div class="recipe-body" id="rb-${ch}-${i}">
-      <table>
-        <thead><tr>
-          <th>Surovina</th>
-          <th class="num">%</th>
-          <th class="num">1 kg</th>
-          <th class="num">20 kg</th>
-        </tr></thead>
-        <tbody>
-          ${r.items.map(it=>`<tr>
-            <td>${it.nazev}<span class="kod-badge">${it.kod}</span></td>
-            <td class="pct">${it.pct}%</td>
-            <td class="num">${(it.pct*10).toFixed(it.pct%1?1:0)} g</td>
-            <td class="num">${(it.pct*0.2).toFixed(it.pct%1?2:1).replace('.',',')} kg</td>
-          </tr>`).join('')}
-          <tr class="total">
-            <td><strong>CELKEM suroviny</strong></td>
-            <td class="pct">100%</td>
-            <td class="num">1 000 g</td>
-            <td class="num">20,0 kg</td>
-          </tr>
-          ${r.mix>0?`<tr class="mixing"><td>+ Míchání</td><td></td><td class="num">+${r.mix} Kč/kg</td><td class="num">+${r.mix*20} Kč</td></tr>`:''}
-          <tr class="total-final">
-            <td>NC CELKEM</td>
-            <td></td>
-            <td class="num">${r.nc.toFixed(2).replace('.',',')} Kč/kg</td>
-            <td class="num">${(totalNC*20).toFixed(0)} Kč</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-  </div>`;
-}
-
-function toggleBody(id){
-  const el=document.getElementById(id);
-  if(el) el.style.display=el.style.display==='none'?'':'none';
-}
-
-function switchTab(tab, btn){
-  activeTab=tab;
-  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
-  btn.classList.add('active');
-  document.querySelectorAll('.channel').forEach(c=>c.classList.remove('active'));
-  document.getElementById('ch-'+tab).classList.add('active');
-}
-
-let dialogChannel='nutworld';
-function openAddDialog(ch, idx=null){
-  dialogChannel=ch; editIdx=idx;
-  const r=idx!==null?data[ch][idx]:null;
-  document.getElementById('dialog-title').textContent=r?'Upravit recepturu':'Nová receptura';
-  document.getElementById('f-name').value=r?r.name:'';
-  document.getElementById('f-items').value=r?r.items.map(it=>`${it.nazev};${it.kod};${it.pct}`).join('\n'):'';
-  document.getElementById('f-nc').value=r?r.nc:'';
-  document.getElementById('f-mix').value=r?r.mix:20;
-  document.getElementById('f-note').value=r?r.note:'';
-  document.getElementById('dialog').style.display='block';
-}
-function closeDialog(){ document.getElementById('dialog').style.display='none'; editIdx=null; }
-
-function saveRecipe(){
-  const name=document.getElementById('f-name').value.trim();
-  if(!name){alert('Zadej název');return;}
-  const lines=document.getElementById('f-items').value.trim().split('\n').filter(l=>l.trim());
-  const items=lines.map(l=>{const p=l.split(';');return{nazev:(p[0]||'').trim(),kod:(p[1]||'').trim(),pct:parseFloat((p[2]||'0').replace(',','.'))};}).filter(x=>x.nazev);
-  const nc=parseFloat(document.getElementById('f-nc').value)||0;
-  const mix=parseFloat(document.getElementById('f-mix').value)||0;
-  const note=document.getElementById('f-note').value.trim();
-  const recipe={name,items,nc,mix,note};
-  if(editIdx!==null) data[dialogChannel][editIdx]=recipe;
-  else data[dialogChannel].push(recipe);
-  save(); renderChannel(dialogChannel); closeDialog();
-}
-
-function deleteRecipe(ch,i){
-  if(!confirm('Smazat recepturu '+data[ch][i].name+'?'))return;
-  data[ch].splice(i,1); save(); renderChannel(ch);
-}
-
-function editRecipe(ch,i){ openAddDialog(ch,i); }
-
-function moveRecipe(ch,i){
-  const targets=['alza','vilgain','nutworld'].filter(x=>x!==ch);
-  const dest=prompt('Přesunout do (alza / vilgain / nutworld):\n'+targets.join(', '));
-  if(!dest||!data[dest])return;
-  data[dest].push(data[ch][i]);
-  data[ch].splice(i,1);
-  save(); renderAll();
-}
-
-function filterRecipes(q) {
-  q = q.trim().toLowerCase();
-  const clearBtn = document.getElementById('search-clear');
-  clearBtn.hidden = !q;
-
-  if (!q) {
-    // restore normal tab view
-    document.getElementById('tabs-row').style.display = '';
-    document.querySelectorAll('.channel').forEach(ch => {
-      ch.classList.toggle('active', ch.id === 'ch-' + activeTab);
-    });
-    document.querySelectorAll('.recipe-card').forEach(c => c.classList.remove('search-hidden'));
-    document.querySelectorAll('.search-empty').forEach(e => e.remove());
-    return;
-  }
-
-  // search mode: show all channels, hide non-matching cards
-  document.getElementById('tabs-row').style.display = 'none';
-  document.querySelectorAll('.channel').forEach(ch => ch.classList.add('active'));
-  document.querySelectorAll('.search-empty').forEach(e => e.remove());
-
-  ['alza','vilgain','nutworld'].forEach(ch => {
-    const list = data[ch] || [];
-    let visCount = 0;
-    list.forEach((r, i) => {
-      const card = document.getElementById('rb-' + ch + '-' + i);
-      if (!card) return;
-      const wrap = card.closest('.recipe-card');
-      const matches = nwHledej(q, r.name, r.items.map(it => it.nazev + ' ' + it.kod).join(' '));
-      wrap.classList.toggle('search-hidden', !matches);
-      if (matches) visCount++;
-    });
-    const container = document.getElementById('recipes-' + ch);
-    const existing = container.querySelector('.search-empty');
-    if (existing) existing.remove();
-    if (visCount === 0 && list.length > 0) {
-      container.insertAdjacentHTML('beforeend', '<div class="search-empty">Žádná receptura neodpovídá hledání.</div>');
-    }
-  });
-}
-
-function clearSearch() {
-  const inp = document.getElementById('search-input');
-  inp.value = '';
-  filterRecipes('');
-  inp.focus();
-}
-
-function printOne(ch, i) {
-  const r = data[ch][i];
-  if (!r) return;
-  const totalNC = r.nc + r.mix;
-  const chLabel = {alza:'Alza', vilgain:'Vilgain', nutworld:'Nutworld'}[ch] || ch;
-
-  const rows = r.items.map(it => {
-    const g1 = (it.pct * 10).toFixed(it.pct % 1 ? 1 : 0);
-    const kg20 = (it.pct * 0.2).toFixed(it.pct % 1 ? 2 : 1).replace('.', ',');
-    return `<tr><td>${it.nazev} <span class="kb">${it.kod}</span></td><td class="r">${it.pct}%</td><td class="r">${g1} g</td><td class="r">${kg20} kg</td></tr>`;
-  }).join('');
-
-  const mixRow = r.mix > 0
-    ? `<tr class="mix-r"><td>+ Míchání</td><td></td><td class="r">+${r.mix} Kč/kg</td><td class="r">+${r.mix * 20} Kč</td></tr>`
-    : '';
-
-  const html = `<!doctype html><html><head><meta charset="utf-8">
-<title>${r.name}</title>
-<link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@700;800&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
-<style>
-*{box-sizing:border-box;margin:0;padding:0}
-@page{margin:0;size:A4 portrait}
-body{font-family:'Source Sans 3',Arial,sans-serif;background:#fff;width:210mm;min-height:297mm;padding:28mm 22mm 20mm;color:#1a0e05}
-.eyebrow{font-family:'Exo 2',sans-serif;font-size:9pt;font-weight:700;letter-spacing:2.5px;text-transform:uppercase;color:#a07050;margin-bottom:6px}
-h1{font-family:'Exo 2',sans-serif;font-size:28pt;font-weight:800;color:#5c381f;line-height:1.1;text-wrap:balance;margin-bottom:14px}
-.note{font-size:9pt;color:#a07050;margin-bottom:22px}
-table{width:100%;border-collapse:collapse;font-size:11pt}
-th{font-family:'Exo 2',sans-serif;font-size:8.5pt;letter-spacing:1px;text-transform:uppercase;color:#a07850;padding:7px 10px;text-align:left;border-bottom:2px solid #f0e6d8}
-th.r{text-align:right}
-td{padding:8px 10px;border-bottom:1px solid #f5ede4}
-td.r{text-align:right;font-variant-numeric:tabular-nums;font-weight:600;color:#5c381f}
-.kb{background:#f1e6da;border-radius:3px;padding:1px 5px;font-size:8.5pt;font-family:monospace;color:#83502e;margin-left:4px}
-tr.tot td{font-weight:700;color:#5c381f;border-top:2px solid #d4c0a8;border-bottom:none;background:#fdf8f3}
-tr.mix-r td{color:#83502e;font-style:italic;font-size:10pt}
-tr.final td{background:#5c381f;color:#fff;font-family:'Exo 2',sans-serif;font-weight:800}
-tr.final td.r{color:#f7ab31}
-.footer{position:fixed;bottom:16mm;left:22mm;right:22mm;display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e2ceb4;padding-top:7px}
-.brand{font-family:'Exo 2',sans-serif;font-size:14pt;font-weight:800;color:#5c381f}
-.brand em{color:#a07050;font-style:normal;font-weight:600}
-.fnote{font-size:8pt;color:#a07050;text-align:right}
-</style></head><body>
-<div class="eyebrow">${chLabel} · receptura</div>
-<h1>${r.name}</h1>
-${r.note ? `<div class="note">${r.note}</div>` : ''}
-<table>
-<thead><tr><th>Surovina</th><th class="r">%</th><th class="r">1 kg</th><th class="r">20 kg</th></tr></thead>
-<tbody>
-${rows}
-<tr class="tot"><td><strong>CELKEM suroviny</strong></td><td class="r">100%</td><td class="r">1 000 g</td><td class="r">20,0 kg</td></tr>
-${mixRow}
-<tr class="final"><td>NC CELKEM</td><td></td><td class="r">${r.nc.toFixed(2).replace('.', ',')} Kč/kg</td><td class="r">${(totalNC * 20).toFixed(0)} Kč / 20 kg</td></tr>
-</tbody></table>
-<div class="footer">
-  <div class="brand">Nut<em>world</em></div>
-  <div class="fnote">NC s mícháním: ${totalNC.toFixed(2).replace('.', ',')} Kč/kg<br>${r.items.length} složek · vytisknuto ${new Date().toLocaleDateString('cs-CZ')}</div>
+</head>
+<body><div class="w">
+<div class="top"><a class="back" href="/">← Nástroje</a><h1>🧮 Receptury směsí</h1></div>
+<div class="sub">Stejné receptury jako v Deníku míchání (smesi.csv + firemní směsi). Změna receptury = řekni Claudovi, ne tady.</div>
+<div class="bar">
+  <input type="search" id="q" placeholder="Hledat směs nebo surovinu (kód, název)…" autocomplete="off">
+  <label style="font-size:13px;color:#83502e">Namíchat <input type="number" id="kg" min="0.1" step="0.5" value="20"> kg</label>
 </div>
-<script>window.onload=()=>{window.print();}<\/script>
-</body></html>`;
+<div class="chips" id="chips"></div>
+<div id="out"><div class="msg">Načítám receptury…</div></div>
+</div>
+<script>
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const num = (v, d = 2) => Number(v).toLocaleString('cs-CZ', {minimumFractionDigits: d, maximumFractionDigits: d});
+const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+let ALL = [], grp = '', ceny = false;
+const skup = r => r.firma || r.skupina || 'Klasické směsi';
 
-  const w = window.open('', '_blank');
-  if (w) { w.document.write(html); w.document.close(); }
+function draw() {
+  const kg = Math.max(0, parseFloat(String(document.getElementById('kg').value).replace(',', '.')) || 0);
+  const words = fold(document.getElementById('q').value).split(/\s+/).filter(Boolean);
+  const list = ALL.filter(r => (!grp || skup(r) === grp) && words.every(w =>
+    fold(r.kod + ' ' + r.nazev + ' ' + skup(r) + ' ' + r.slozeni.map(s => s.kod + ' ' + s.nazev).join(' ')).includes(w)));
+  document.getElementById('out').innerHTML = list.length ? list.map(r => {
+    const tot = r.slozeni.reduce((a, s) => a + s.podil, 0) || 100;
+    const rows = r.slozeni.map(s => {
+      const g1 = s.podil / tot * 1000, kgx = s.podil / tot * kg;
+      return `<tr><td>${esc(s.nazev)} <span class="k">${esc(s.kod)}</span></td><td class="r">${num(s.podil / tot * 100, 1)} %</td>
+        <td class="r">${num(g1, 0)} g</td><td class="r">${num(kgx, kgx < 10 ? 2 : 1)} kg</td>${ceny ? `<td class="r nc">${s.nc ? num(s.nc) + ' Kč' : '—'}</td>` : ''}</tr>`;
+    }).join('');
+    return `<div class="card"><div class="h">${esc(r.nazev)} <span class="k">${esc(r.kod)}</span><span class="tag">${esc(skup(r))}</span></div>
+      <table><tr><th>Surovina</th><th class="r">Podíl</th><th class="r">na 1 kg</th><th class="r">na ${num(kg, kg % 1 ? 1 : 0)} kg</th>${ceny ? '<th class="r">NC Kč/kg</th>' : ''}</tr>${rows}
+      ${ceny ? `<tr class="sum"><td colspan="4">NC směsi</td><td class="r nc">${r.nc ? num(r.nc) + ' Kč/kg' : '—'}</td></tr>` : ''}</table></div>`;
+  }).join('') : '<div class="msg">Nic nenalezeno.</div>';
 }
 
-load();
+function chips() {
+  const g = [...new Set(ALL.map(skup))].sort((a, b) => a.localeCompare(b, 'cs'));
+  const el = document.getElementById('chips');
+  el.innerHTML = ['', ...g].map(x => `<span class="chip${x === grp ? ' on' : ''}" data-g="${esc(x)}">${esc(x || 'Vše')} ${x ? '' : '(' + ALL.length + ')'}</span>`).join('');
+  el.querySelectorAll('.chip').forEach(c => c.onclick = () => { grp = c.dataset.g; chips(); draw(); });
+}
+
+(async () => {
+  try {
+    const r = await fetch('/api/sklad/smesi', {credentials: 'same-origin', cache: 'no-store'});
+    if (!r.ok) throw new Error(r.status === 403 ? 'Receptury pro tvou roli nejsou.' : 'Receptury se nepodařilo načíst (' + r.status + ').');
+    ALL = await r.json();
+    ceny = ALL.some(x => 'nc' in x);
+    const pre = new URLSearchParams(location.search).get('q');
+    if (pre) document.getElementById('q').value = pre;
+    chips(); draw();
+  } catch (e) { document.getElementById('out').innerHTML = '<div class="msg">' + esc(e.message) + '</div>'; }
+})();
+document.getElementById('q').addEventListener('input', draw);
+document.getElementById('kg').addEventListener('input', draw);
 </script>
 <script src="nw-asistent.js" defer></script>
 </body>
